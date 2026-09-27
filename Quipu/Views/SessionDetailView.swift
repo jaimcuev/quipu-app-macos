@@ -1,0 +1,587 @@
+import SwiftUI
+
+struct SessionDetailView: View {
+    @EnvironmentObject private var model: AppModel
+    let session: MeetingSession
+    @State private var tab = DetailTab.report
+    @State private var confirmDelete = false
+    @State private var transcriptSearch = ""
+    @State private var showingSpeakerManager = false
+    @State private var showingReportPicker = false
+
+    enum DetailTab: String, CaseIterable {
+        case report = "Reportes"
+        case transcript = "Transcripción"
+        case audio = "Audio"
+
+        var systemImage: String {
+            switch self {
+            case .report: "doc.text"
+            case .transcript: "text.quote"
+            case .audio: "waveform"
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SessionHeader(session: session)
+            Divider()
+
+            Group {
+                switch tab {
+                case .report:
+                    ReportContent(
+                        session: session,
+                        processingStage: model.processingStage,
+                        retranscribe: { Task { await model.retranscribe(session) } },
+                        generateReport: { showingReportPicker = true },
+                        cancelProcessing: { model.cancelProcessing() }
+                    )
+                case .transcript:
+                    TranscriptContent(
+                        transcript: session.transcript,
+                        searchText: $transcriptSearch,
+                        speakerChoices: speakerChoices
+                    ) { from, to in
+                        Task { await model.renameSpeaker(in: session, from: from, to: to) }
+                    }
+                case .audio:
+                    AudioContent(session: session) { model.openFolder(session) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.default, value: tab)
+        }
+        .navigationTitle(session.title)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Contenido", selection: $tab) {
+                    ForEach(DetailTab.allCases, id: \.self) {
+                        Label($0.rawValue, systemImage: $0.systemImage).tag($0)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .labelStyle(.iconOnly)
+                .frame(width: 120)
+                .help("Cambiar entre reportes, transcripción y audio")
+            }
+            ToolbarItemGroup {
+                Button {
+                    Task { await model.retranscribe(session) }
+                } label: {
+                    Label(
+                        session.transcript == nil ? "Transcribir y generar" : "Volver a transcribir",
+                        systemImage: "waveform.and.mic"
+                    )
+                }
+                .disabled(
+                    model.isBusy ||
+                    (session.microphoneFileName == nil && session.systemAudioFileName == nil)
+                )
+                .help(session.transcript == nil ? "Transcribir el audio y generar un reporte" : "Volver a transcribir el audio de esta reunión")
+
+                Button {
+                    showingReportPicker = true
+                } label: {
+                    Label("Generar reportes", systemImage: "doc.badge.plus")
+                }
+                .disabled(model.isBusy || session.transcript == nil)
+                .help("Elegir plantillas para generar nuevos reportes")
+
+                Button { model.openFolder(session) } label: {
+                    Label("Abrir carpeta", systemImage: "folder")
+                }
+                .help("Mostrar los archivos de esta reunión en Finder")
+
+                Menu {
+                    Button("Reporte Markdown…") { model.exportReport(session) }
+                        .disabled(session.reportRecords.isEmpty)
+                    Button("Transcripción de texto…") { model.exportTranscript(session) }
+                        .disabled(session.transcript == nil)
+                    Button("Subtítulos SRT…") { model.exportSubtitles(session) }
+                        .disabled(session.transcript == nil)
+                    Button("Imprimir / Guardar como PDF…") { model.printReport(session) }
+                        .disabled(session.reportRecords.isEmpty)
+                    Divider()
+                    Button("Copiar reporte") { model.copyReport(session) }
+                        .disabled(session.reportRecords.isEmpty)
+                } label: {
+                    Label("Exportar", systemImage: "square.and.arrow.up")
+                }
+                .help("Exportar reporte, transcripción o subtítulos")
+
+                Menu {
+                    Button("Gestionar hablantes…") { showingSpeakerManager = true }
+                        .disabled(session.transcript == nil)
+                    Divider()
+                    Button("Eliminar permanentemente", role: .destructive) {
+                        confirmDelete = true
+                    }
+                } label: {
+                    Label("Más", systemImage: "ellipsis.circle")
+                }
+                .help("Más acciones")
+            }
+        }
+        .confirmationDialog(
+            "¿Eliminar esta reunión permanentemente?",
+            isPresented: $confirmDelete,
+            titleVisibility: .visible
+        ) {
+            Button("Eliminar reunión", role: .destructive) {
+                Task { await model.delete(session) }
+            }
+        } message: {
+            Text("Se eliminarán los reportes, la transcripción y los archivos de audio. Esta acción no se puede deshacer.")
+        }
+        .sheet(isPresented: $showingSpeakerManager) {
+            SpeakerManagerSheet(speakers: speakerChoices) { mapping in
+                await model.renameSpeakers(in: session, mapping: mapping)
+            }
+        }
+        .sheet(isPresented: $showingReportPicker) {
+            ReportTemplatePickerSheet(templates: model.reportTemplates) { templates, provider in
+                showingReportPicker = false
+                Task { await model.generateReports(session, templates: templates, provider: provider) }
+            }
+        }
+    }
+
+    private var speakerChoices: [String] {
+        Array(Set(["Tú", "Hablante 1", "Hablante 2"] + session.participants +
+            (session.transcript?.segments.map(\.speaker) ?? []))).sorted()
+    }
+}
+
+private struct SessionHeader: View {
+    let session: MeetingSession
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(session.startedAt.formatted(date: .long, time: .shortened))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    Label(session.duration.clock, systemImage: "clock")
+                    Label(participantsText, systemImage: "person.2")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer()
+            StatusBadge(status: session.status)
+        }
+        .padding([.horizontal, .top])
+        .padding(.bottom, 14)
+    }
+
+    private var participantsText: String {
+        session.participants.isEmpty ? "Sin participantes" : session.participants.formatted()
+    }
+}
+
+private struct ReportContent: View {
+    @EnvironmentObject private var model: AppModel
+    let session: MeetingSession
+    let processingStage: ProcessingStage?
+    let retranscribe: () -> Void
+    let generateReport: () -> Void
+    let cancelProcessing: () -> Void
+    @State private var selectedReportID: UUID?
+
+    var body: some View {
+        if let record = selectedRecord {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    let report = record.report
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 8) {
+                            HStack(spacing: 6) {
+                                Text("Reporte")
+                                    .foregroundStyle(.secondary)
+                                Picker("Reporte", selection: reportSelection) {
+                                    ForEach(session.reportRecords) { item in
+                                        Text(item.templateName).tag(item.id)
+                                    }
+                                }
+                                .labelsHidden()
+                                .fixedSize()
+                            }
+                            if session.status == .processing {
+                                ProgressView().controlSize(.small)
+                            }
+                            Spacer()
+                            Menu {
+                                Menu("Regenerar") {
+                                    ForEach(MeetingAnalysisProvider.allCases) { provider in
+                                        Button(providerMenuLabel(provider)) {
+                                            Task { await model.regenerateReport(session, record: record, provider: provider) }
+                                        }
+                                    }
+                                }
+                                Button("Copiar") { model.copyReport(record, from: session) }
+                                Button("Exportar Markdown…") { model.exportReport(record, from: session) }
+                                Button("Imprimir / Guardar como PDF…") { model.printReport(record, from: session) }
+                                Divider()
+                                Button("Eliminar reporte", role: .destructive) {
+                                    Task { await model.deleteReport(record, from: session) }
+                                }
+                            } label: {
+                                Label("Acciones", systemImage: "ellipsis.circle")
+                            }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                            .help("Regenerar, copiar o exportar este reporte")
+                        }
+                        Divider()
+                        HStack(spacing: 12) {
+                            Label(record.templateName, systemImage: "doc.text")
+                            Text(record.generatedAt.formatted(date: .abbreviated, time: .shortened))
+                            if let engine = report.engine {
+                                Label("Generado con \(engine)", systemImage: "sparkles")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                    .quipuCard()
+
+                    ForEach(report.sections) { section in
+                        switch section.kind {
+                        case .text:
+                            ReportSection(title: section.title, items: [section.text], bullets: false)
+                        case .list:
+                            ReportSection(title: section.title, items: section.items)
+                        }
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+        } else if session.status == .processing {
+            ProcessingStateView(stage: processingStage, cancel: cancelProcessing)
+        } else if session.status == .failed {
+            VStack(spacing: 12) {
+                EmptyStateView(
+                    title: "No se pudo procesar la reunión",
+                    systemImage: "exclamationmark.triangle",
+                    message: session.errorMessage
+                )
+                HStack {
+                    Button("Volver a transcribir", action: retranscribe)
+                    .disabled(session.microphoneFileName == nil && session.systemAudioFileName == nil)
+                }
+            }
+        } else {
+            VStack(spacing: 12) {
+                EmptyStateView(
+                    title: "Aún no hay reportes",
+                    systemImage: "doc.badge.plus",
+                    message: session.transcript == nil
+                        ? "Primero debe completarse la transcripción."
+                        : "Elige una o varias plantillas para analizar esta reunión."
+                )
+                Button("Generar reportes", action: generateReport)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(session.transcript == nil)
+            }
+        }
+    }
+
+    private var selectedRecord: MeetingReportRecord? {
+        session.reportRecords.first { $0.id == selectedReportID } ?? session.reportRecords.last
+    }
+
+    private func providerMenuLabel(_ provider: MeetingAnalysisProvider) -> String {
+        model.runtimeStatus.state(for: provider) == .ready ? provider.name : "\(provider.name) (no disponible)"
+    }
+
+    private var reportSelection: Binding<UUID> {
+        Binding(
+            get: { selectedRecord?.id ?? UUID() },
+            set: { selectedReportID = $0 }
+        )
+    }
+}
+
+private struct ReportTemplatePickerSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let templates: [ReportTemplate]
+    let generate: ([ReportTemplate], MeetingAnalysisProvider) -> Void
+    @State private var selectedIDs: Set<UUID>
+    @State private var selectedProvider: MeetingAnalysisProvider
+
+    init(templates: [ReportTemplate], generate: @escaping ([ReportTemplate], MeetingAnalysisProvider) -> Void) {
+        self.templates = templates
+        self.generate = generate
+        _selectedIDs = State(initialValue: [ReportTemplate.general.id])
+        _selectedProvider = State(initialValue: .codex)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Generar reportes").font(.title2.bold())
+            Text("Puedes ejecutar varias plantillas sobre la misma transcripción.")
+                .foregroundStyle(.secondary)
+            Picker("Motor", selection: $selectedProvider) {
+                ForEach(MeetingAnalysisProvider.allCases) { provider in
+                    Text(providerLabel(provider)).tag(provider)
+                }
+            }
+            .onAppear { selectedProvider = model.analysisProvider }
+            List(templates) { template in
+                Toggle(isOn: selectionBinding(for: template.id)) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(template.name).fontWeight(.medium)
+                            if template.isBuiltIn {
+                                Text("Incluida").font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                        Text(template.instructions)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+                .toggleStyle(.checkbox)
+                .padding(.vertical, 4)
+            }
+            .frame(minHeight: 220)
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Generar \(selectedIDs.count == 1 ? "reporte" : "reportes")") {
+                    generate(templates.filter { selectedIDs.contains($0.id) }, selectedProvider)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selectedIDs.isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 520, height: 400)
+    }
+
+    private func selectionBinding(for id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { selectedIDs.contains(id) },
+            set: { selected in
+                if selected { selectedIDs.insert(id) } else { selectedIDs.remove(id) }
+            }
+        )
+    }
+
+    private func providerLabel(_ provider: MeetingAnalysisProvider) -> String {
+        model.runtimeStatus.state(for: provider) == .ready ? provider.name : "\(provider.name) (no disponible)"
+    }
+}
+
+private struct TranscriptContent: View {
+    let transcript: MeetingTranscript?
+    @Binding var searchText: String
+    let speakerChoices: [String]
+    let renameSpeaker: (String, String) -> Void
+
+    var body: some View {
+        if let transcript {
+            List(filteredSegments(from: transcript)) { segment in
+                HStack(alignment: .top, spacing: 14) {
+                    Text(segment.startTime.timestamp)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 42, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Menu(segment.speaker) {
+                            ForEach(speakerChoices, id: \.self) { name in
+                                Button(name) { renameSpeaker(segment.speaker, name) }
+                            }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .font(.caption.bold())
+                        .fixedSize()
+                        .foregroundStyle(speakerColor(for: segment.speaker))
+                        Text(segment.text).textSelection(.enabled)
+                    }
+                }
+                .padding(.vertical, 5)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Text("Motor: \(transcript.engine)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+            }
+            .searchable(text: $searchText, prompt: "Buscar en la transcripción")
+        } else {
+            EmptyStateView(title: "Sin transcripción", systemImage: "text.quote")
+        }
+    }
+
+    private func filteredSegments(from transcript: MeetingTranscript) -> [TranscriptSegment] {
+        guard !searchText.isEmpty else { return transcript.segments }
+        return transcript.segments.filter {
+            $0.speaker.localizedCaseInsensitiveContains(searchText) ||
+            $0.text.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private static let speakerPalette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal]
+
+    private func speakerColor(for name: String) -> Color {
+        let hash = name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
+        return Self.speakerPalette[abs(hash) % Self.speakerPalette.count]
+    }
+}
+
+private struct AudioContent: View {
+    let session: MeetingSession
+    let openFolder: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            AudioFileRow(title: "Micrófono", fileName: session.microphoneFileName, icon: "mic")
+            AudioFileRow(title: "Audio del sistema", fileName: session.systemAudioFileName, icon: "speaker.wave.2")
+            Text("Las fuentes se guardan por separado dentro de la carpeta local de esta sesión.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Button("Mostrar archivos en Finder", action: openFolder)
+            Spacer()
+        }
+        .padding(24)
+        .frame(maxWidth: 560, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct ProcessingStateView: View {
+    let stage: ProcessingStage?
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+            Text(stage?.label ?? "Procesando reunión…").font(.headline)
+            Text("Puedes seguir usando Quipu; la reunión se actualizará al terminar.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Button("Cancelar", action: cancel)
+        }
+    }
+}
+
+private struct StatusBadge: View {
+    let status: MeetingSession.Status
+
+    var body: some View {
+        Text(status.label)
+            .font(.caption.bold())
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(color.opacity(0.12), in: Capsule())
+            .foregroundStyle(color)
+    }
+
+    private var color: Color {
+        switch status {
+        case .completed: .green
+        case .failed, .recording: .red
+        case .processing: .orange
+        }
+    }
+}
+
+private struct ReportSection: View {
+    let title: String
+    let items: [String]
+    var bullets = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title).font(.title3.bold())
+            if items.isEmpty {
+                Text("No se identificaron elementos.").foregroundStyle(.secondary)
+            } else {
+                ForEach(items.indices, id: \.self) { index in
+                    HStack(alignment: .top) {
+                        if bullets { Text("•").foregroundStyle(.secondary) }
+                        Text(items[index]).textSelection(.enabled)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct AudioFileRow: View {
+    let title: String
+    let fileName: String?
+    let icon: String
+
+    var body: some View {
+        HStack {
+            Image(systemName: icon).frame(width: 24).foregroundStyle(.tint)
+            VStack(alignment: .leading) {
+                Text(title).fontWeight(.medium)
+                Text(fileName ?? "No conservado").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: fileName == nil ? "minus.circle" : "checkmark.circle.fill")
+                .foregroundStyle(fileName == nil ? Color.secondary : Color.green)
+        }
+        .quipuCard()
+    }
+}
+
+private struct SpeakerManagerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let speakers: [String]
+    let rename: ([String: String]) async -> Void
+    @State private var replacements: [String: String]
+
+    init(speakers: [String], rename: @escaping ([String: String]) async -> Void) {
+        self.speakers = speakers
+        self.rename = rename
+        _replacements = State(initialValue: Dictionary(uniqueKeysWithValues: speakers.map { ($0, $0) }))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Gestionar hablantes").font(.title2.bold())
+            Text("Los cambios se aplicarán a todos los segmentos de cada hablante.")
+                .foregroundStyle(.secondary)
+            Form {
+                ForEach(speakers, id: \.self) { speaker in
+                    TextField(speaker, text: Binding(
+                        get: { replacements[speaker] ?? speaker },
+                        set: { replacements[speaker] = $0 }
+                    ))
+                }
+            }
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Guardar") {
+                    Task {
+                        let mapping = Dictionary(uniqueKeysWithValues: speakers.compactMap { speaker -> (String, String)? in
+                            let replacement = (replacements[speaker] ?? speaker)
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !replacement.isEmpty, replacement != speaker else { return nil }
+                            return (speaker, replacement)
+                        })
+                        await rename(mapping)
+                        dismiss()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+        .frame(width: 420)
+    }
+}

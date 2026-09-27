@@ -1,0 +1,212 @@
+{
+  ".codex/hooks.json": {
+    "mtime": 1790524155.2203941,
+    "seen": 1790529124.995069,
+    "ast_hash": "005ac71c84af2cae38e255e2b9de2411",
+    "semantic_hash": "005ac71c84af2cae38e255e2b9de2411"
+  },
+  "Quipu/Assets.xcassets/AccentColor.colorset/Contents.json": {
+    "mtime": 1790357793.7661698,
+    "seen": 1790529124.995072,
+    "ast_hash": "55019f7265dde0a78318b0807f98e847",
+    "semantic_hash": "55019f7265dde0a78318b0807f98e847"
+  },
+  "Quipu/Assets.xcassets/AppIcon.appiconset/Contents.json": {
+    "mtime": 1790357794.929155,
+    "seen": 1790529124.995074,
+    "ast_hash": "312293803cc066cebe794885fe1ddcfe",
+    "semantic_hash": "312293803cc066cebe794885fe1ddcfe"
+  },
+  "Quipu/Assets.xcassets/Contents.json": {
+    "mtime": 1790357793.7683663,
+    "seen": 1790529124.995075,
+    "ast_hash": "9deb2ada1cc834bbebf8bbad9c8978a1",
+    "semantic_hash": "9deb2ada1cc834bbebf8bbad9c8978a1"
+  },
+  "Quipu/ContentView.swift": {
+    "mtime": 1790534869.3433168,
+    "seen": 1790537548.107393,
+    "ast_hash": "075c6f1c7617c8cfa2c83c08ae14f46c",
+    "semantic_hash": ""
+  },
+  "Quipu/Models/MeetingModels.swift": {
+    "mtime": 1790537451.0675087,
+    "seen": 1790537548.107393,
+    "ast_hash": "d7ea78f46ae362a779f01dde010ee927",
+    "semantic_hash": ""
+  },
+  "Quipu/QuipuApp.swift": {
+    "mtime": 1790371616.139009,
+    "seen": 1790529124.9950771,
+    "ast_hash": "eb949f8f3f33529d371fdac251188e34",
+    "semantic_hash": "eb949f8f3f33529d371fdac251188e34"
+  },
+  "Quipu/Services/ActivityBasedSpeakerAttributionService.swift": {
+    "mtime": 1790523974.0693126,
+    "seen": 1790529124.9950788,
+    "ast_hash": "ebbb2a984e7f95f0a5a127a76e5eb680",
+    "semantic_hash": "ebbb2a984e7f95f0a5a127a76e5eb680"
+  },
+  "Quipu/Services/AudioPreparationService.swift": {
+    "mtime": 1790359658.0670524,
+    "seen": 1790529124.99508,
+    "ast_hash": "56e7e91635313ed5020c5da97d0dda54",
+    "semantic_hash": "56e7e91635313ed5020c5da97d0dda54"
+  },
+  "Quipu/Services/LocalMeetingRepository.swift": {
+    "mtime": 1790534252.5676854,
+    "seen": 1790537548.1073978,
+    "ast_hash": "f16f728b53bb753f3b31fe7e3395c016",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/MicrophoneCaptureService.swift": {
+    "mtime": 1790357968.9343808,
+    "seen": 1790529124.995084,
+    "ast_hash": "9dae65467427632770eb5b2ce109d9d0",
+    "semantic_hash": "9dae65467427632770eb5b2ce109d9d0"
+  },
+  "Quipu/Services/ProcessingServices.swift": {
+    "mtime": 1790538488.2925053,
+    "seen": 1790540006.394339,
+    "ast_hash": "78f67712ea812e4ff37d8f2048cee944",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/RuntimeDiagnosticsService.swift": {
+    "mtime": 1790538515.8482616,
+    "seen": 1790540006.39434,
+    "ast_hash": "79242b8981d5ef05ee93d0f3daf0a073",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/ServiceProtocols.swift": {
+    "mtime": 1790538484.7583165,
+    "seen": 1790540006.3943412,
+    "ast_hash": "db725c3ab6c093a58ecea634b27b7fde",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/SystemAudioCaptureService.swift": {
+    "mtime": 1790358367.8630013,
+    "seen": 1790529124.9950862,
+    "ast_hash": "62061238ec4cd4af33bed30c7a3f67cb",
+    "semantic_hash": "62061238ec4cd4af33bed30c7a3f67cb"
+  },
+  "Quipu/ViewModels/AppModel.swift": {
+    "mtime": 1790538543.9926465,
+    "seen": 1790540006.394342,
+    "ast_hash": "cf04c4135c333493aeb456557aa9bc6f",
+    "semantic_hash": ""
+  },
+  "Quipu/Views/MenuBarView.swift": {
+    "mtime": 1790534874.9461558,
+    "seen": 1790537548.107403,
+    "ast_hash": "34973c55b428a7cd2f2230a415e1052f",
+    "semantic_hash": ""
+  },
+  "Quipu/Views/PreferencesView.swift": {
+    "mtime": 1790538566.6408036,
+    "seen": 1790540006.3943439,
+    "ast_hash": "8cfd26586552d5b4d38951b379caa460",
+    "semantic_hash": ""
+  },
+  "Quipu/Views/SessionDetailView.swift": {
+    "mtime": 1790537424.629359,
+    "seen": 1790537548.107405,
+    "ast_hash": "91c017728710d1137bc1693186d90fb8",
+    "semantic_hash": ""
+  },
+  "Quipu/Views/StartRecordingSheet.swift": {
+    "mtime": 1790534907.0724518,
+    "seen": 1790537548.107405,
+    "ast_hash": "f00518dc1641d8d108a915ffd5f4a276",
+    "semantic_hash": ""
+  },
+  "QuipuTests/QuipuTests.swift": {
+    "mtime": 1790537530.6015928,
+    "seen": 1790537548.1074061,
+    "ast_hash": "8ae77d0a7ba3e7787325982c1af33c43",
+    "semantic_hash": ""
+  },
+  "QuipuUITests/QuipuUITests.swift": {
+    "mtime": 1790357795.2952154,
+    "seen": 1790529124.995092,
+    "ast_hash": "8494950de45ef2603fa2a285edea653c",
+    "semantic_hash": "8494950de45ef2603fa2a285edea653c"
+  },
+  ".codex/skills/graphify/SKILL.md": {
+    "mtime": 1790524155.2193873,
+    "seen": 1790529124.995093,
+    "ast_hash": "fc528b44f3f54efcbe64be1e967630ae",
+    "semantic_hash": "fc528b44f3f54efcbe64be1e967630ae"
+  },
+  ".codex/skills/graphify/references/add-watch.md": {
+    "mtime": 1790524057.6732976,
+    "seen": 1790529124.995094,
+    "ast_hash": "c1f65eb4102ad515149303c7f296b718",
+    "semantic_hash": "c1f65eb4102ad515149303c7f296b718"
+  },
+  ".codex/skills/graphify/references/exports.md": {
+    "mtime": 1790524057.676611,
+    "seen": 1790529124.995094,
+    "ast_hash": "9da2a2152e60a22f07f05fed5158f287",
+    "semantic_hash": "9da2a2152e60a22f07f05fed5158f287"
+  },
+  ".codex/skills/graphify/references/extraction-spec.md": {
+    "mtime": 1790524057.6769674,
+    "seen": 1790529124.995095,
+    "ast_hash": "bf895ec4d4e40f5f66f7d31c2a9bd4a7",
+    "semantic_hash": "bf895ec4d4e40f5f66f7d31c2a9bd4a7"
+  },
+  ".codex/skills/graphify/references/github-and-merge.md": {
+    "mtime": 1790524057.6771667,
+    "seen": 1790529124.995096,
+    "ast_hash": "cde13df085e4c492aeb7ba298a996d0d",
+    "semantic_hash": "cde13df085e4c492aeb7ba298a996d0d"
+  },
+  ".codex/skills/graphify/references/hooks.md": {
+    "mtime": 1790524057.6773245,
+    "seen": 1790529124.995096,
+    "ast_hash": "3f545db6ce646650bb9de588f5512a27",
+    "semantic_hash": "3f545db6ce646650bb9de588f5512a27"
+  },
+  ".codex/skills/graphify/references/query.md": {
+    "mtime": 1790524057.6776252,
+    "seen": 1790529124.9950972,
+    "ast_hash": "3c46f8ad006874260614ed8657d02307",
+    "semantic_hash": "3c46f8ad006874260614ed8657d02307"
+  },
+  ".codex/skills/graphify/references/transcribe.md": {
+    "mtime": 1790524057.6779644,
+    "seen": 1790529124.995098,
+    "ast_hash": "67b6a5fa6c0974e18f60db9f8932fbd8",
+    "semantic_hash": "67b6a5fa6c0974e18f60db9f8932fbd8"
+  },
+  ".codex/skills/graphify/references/update.md": {
+    "mtime": 1790524057.6782372,
+    "seen": 1790529124.9950988,
+    "ast_hash": "9378bd03d56baaf78bd738ab3848f142",
+    "semantic_hash": "9378bd03d56baaf78bd738ab3848f142"
+  },
+  "AGENTS.md": {
+    "mtime": 1790524155.2201068,
+    "seen": 1790529124.9950988,
+    "ast_hash": "6a47d64fcc136324ca395065a707ef76",
+    "semantic_hash": "6a47d64fcc136324ca395065a707ef76"
+  },
+  "README.md": {
+    "mtime": 1790525356.9678032,
+    "seen": 1790529124.9951,
+    "ast_hash": "98145f51f8e91530acb40b4adbfcbb86",
+    "semantic_hash": "98145f51f8e91530acb40b4adbfcbb86"
+  },
+  "Quipu/Services/KeychainService.swift": {
+    "mtime": 1790534079.7006013,
+    "seen": 1790534189.648447,
+    "ast_hash": "7d0feb17803692cee39a662a8d7b8f48",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/LocalPyannoteDiarizationService.swift": {
+    "mtime": 1790538881.2521236,
+    "seen": 1790540006.394337,
+    "ast_hash": "42d2587459f43c5e9276f0ec6da0ff38",
+    "semantic_hash": ""
+  }
+}

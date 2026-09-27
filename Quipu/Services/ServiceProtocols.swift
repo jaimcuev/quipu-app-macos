@@ -1,0 +1,61 @@
+import Foundation
+
+struct AudioCaptureStatus: Sendable {
+    enum SourceState: String, Sendable {
+        case inactive
+        case requestingPermission
+        case recording
+        case unavailable
+        case failed
+
+        var label: String {
+            switch self {
+            case .inactive: "Inactivo"
+            case .requestingPermission: "Solicitando permiso"
+            case .recording: "Grabando"
+            case .unavailable: "Sin permiso"
+            case .failed: "Error"
+            }
+        }
+    }
+
+    var microphone: SourceState = .inactive
+    var systemAudio: SourceState = .inactive
+    var microphoneLevel: Float = 0
+    var systemAudioLevel: Float = 0
+}
+
+protocol AudioCaptureService: AnyObject, Sendable {
+    var levelHandler: (@Sendable (Float) -> Void)? { get set }
+    func requestPermission() async -> Bool
+    func startRecording(to url: URL) async throws
+    func stopRecording() async
+}
+
+protocol TranscriptionService: Sendable {
+    func transcribe(microphoneURL: URL?, systemAudioURL: URL?, duration: TimeInterval) async throws -> MeetingTranscript
+}
+
+protocol SpeakerDiarizationService: Sendable {
+    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> MeetingTranscript
+}
+
+protocol MeetingAnalysisService: Sendable {
+    func analyze(
+        session: MeetingSession,
+        transcript: MeetingTranscript,
+        template: ReportTemplate
+    ) async throws -> MeetingReport
+}
+
+protocol MeetingRepository: Sendable {
+    func sessions() async throws -> [MeetingSession]
+    func create(_ session: MeetingSession) async throws -> URL
+    func save(_ session: MeetingSession) async throws
+    func delete(id: UUID) async throws
+    func directory(for id: UUID) -> URL
+}
+
+protocol CalendarMeetingProvider: Sendable {
+    func suggestedParticipants(near date: Date) async throws -> [String]
+}

@@ -1,0 +1,646 @@
+import AppKit
+import AVFoundation
+import Combine
+import CoreGraphics
+import Foundation
+import os
+import UniformTypeIdentifiers
+
+enum ProcessingStage: Equatable {
+    case preparingSources
+    case transcribing
+    case identifyingSpeakers
+    case generatingReport
+
+    var label: String {
+        switch self {
+        case .preparingSources: "Preparando fuentes de audio…"
+        case .transcribing: "Transcribiendo audio…"
+        case .identifyingSpeakers: "Identificando hablantes…"
+        case .generatingReport: "Generando reporte…"
+        }
+    }
+}
+
+/// Holds the recording elapsed-time tick in its own small `ObservableObject`, separate from
+/// `AppModel`. `AppModel` bundles a lot of state (the full session list, transcripts, etc.); if
+/// the once-per-second tick lived on it as `@Published`, every view observing `AppModel` —
+/// including the whole session list in `ContentView` — would re-evaluate its body every second
+/// while recording. Only the small view that actually displays the clock (`RecordingControl` /
+/// `RecordingElapsedLabel`) observes this object instead.
+@MainActor
+final class RecordingElapsedTimer: ObservableObject {
+    @Published fileprivate(set) var value: TimeInterval = 0
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    enum RecordingPhase: Equatable {
+        case idle
+        case preparing
+        case recording
+        case processing
+        case failed(String)
+    }
+
+    private static let logger = Logger(subsystem: "com.morph.Quipu", category: "AppModel")
+
+    @Published private(set) var sessions: [MeetingSession] = []
+    @Published var selection: UUID?
+    @Published private(set) var phase: RecordingPhase = .idle
+    @Published private(set) var captureStatus = AudioCaptureStatus()
+    @Published private(set) var processingStage: ProcessingStage?
+    @Published var alertMessage: String?
+    @Published var isPresentingRecordingSetup = false
+    @Published var keepAudioAfterProcessing = true
+    @Published var analysisProvider: MeetingAnalysisProvider {
+        didSet { UserDefaults.standard.set(analysisProvider.rawValue, forKey: "analysisProvider") }
+    }
+    @Published private(set) var reportTemplates: [ReportTemplate]
+    @Published private(set) var runtimeStatus = LocalRuntimeStatus.checking
+
+    let elapsedTimer = RecordingElapsedTimer()
+    var elapsed: TimeInterval { elapsedTimer.value }
+
+    private let repository: any MeetingRepository
+    private let microphone: any AudioCaptureService
+    private let systemAudio: any AudioCaptureService
+    private let processingPipeline: MeetingProcessingPipeline
+    private let analysisOverride: (any MeetingAnalysisService)?
+    private let exportService = ReportExportService()
+    private let templateStore = ReportTemplateStore()
+    private var currentSession: MeetingSession?
+    private var timer: Timer?
+    private var activeTask: Task<Void, Never>?
+
+    init(
+        repository: any MeetingRepository = LocalMeetingRepository(),
+        microphone: any AudioCaptureService = MicrophoneCaptureService(),
+        systemAudio: any AudioCaptureService = SystemAudioCaptureService(),
+        transcription: any TranscriptionService = LocalWhisperTranscriptionService(),
+        diarization: any SpeakerDiarizationService = LocalPyannoteDiarizationService(),
+        analysis: (any MeetingAnalysisService)? = nil
+    ) {
+        self.analysisProvider = MeetingAnalysisProvider(
+            rawValue: UserDefaults.standard.string(forKey: "analysisProvider") ?? "codex"
+        ) ?? .codex
+        self.reportTemplates = ReportTemplateStore().load()
+        self.repository = repository
+        self.microphone = microphone
+        self.systemAudio = systemAudio
+        self.processingPipeline = MeetingProcessingPipeline(transcription: transcription, diarization: diarization)
+        self.analysisOverride = analysis
+
+        self.microphone.levelHandler = { [weak self] value in
+            Task { @MainActor in self?.captureStatus.microphoneLevel = value }
+        }
+        self.systemAudio.levelHandler = { [weak self] value in
+            Task { @MainActor in self?.captureStatus.systemAudioLevel = value }
+        }
+    }
+
+    var selectedSession: MeetingSession? {
+        sessions.first { $0.id == selection }
+    }
+
+    var isRecording: Bool { phase == .recording }
+
+    var isBusy: Bool {
+        switch phase {
+        case .preparing, .recording, .processing: true
+        case .idle, .failed: false
+        }
+    }
+
+    var microphonePermissionGranted: Bool {
+        AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    }
+
+    var screenPermissionGranted: Bool {
+        CGPreflightScreenCaptureAccess()
+    }
+
+    /// Cancels the recording/transcription/report-generation operation currently in flight, if
+    /// any. Every CLI-backed service registers its running `Process` with a cancellation token
+    /// (see `runCancellable` in ProcessExecution.swift) that gets terminated when this task is
+    /// cancelled — previously a hung or merely slow operation had no way to be stopped short of
+    /// waiting for its timeout or force-quitting the app.
+    func cancelProcessing() {
+        activeTask?.cancel()
+    }
+
+    /// Runs `operation` as a Task this instance can cancel via `cancelProcessing()`, then awaits
+    /// it as if it had been called directly — callers don't need to change how they await it.
+    private func withCancellableTask(_ operation: @escaping () async -> Void) async {
+        let task = Task<Void, Never> { await operation() }
+        activeTask = task
+        await task.value
+        activeTask = nil
+    }
+
+    private func message(for error: Error) -> String {
+        error is CancellationError ? "Cancelado por el usuario." : error.localizedDescription
+    }
+
+    func launch() async {
+        async let sessions: Void = reload()
+        async let runtime: Void = refreshRuntimeStatus()
+        _ = await (sessions, runtime)
+    }
+
+    func refreshRuntimeStatus() async {
+        runtimeStatus = await RuntimeDiagnosticsService().check()
+    }
+
+    func reload() async {
+        do {
+            sessions = try await repository.sessions()
+            if selection == nil { selection = sessions.first?.id }
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func startRecording(title: String, participants: [String]) async {
+        guard phase == .idle || isFailure else { return }
+        phase = .preparing
+        processingStage = .preparingSources
+        captureStatus.microphone = .requestingPermission
+        captureStatus.systemAudio = .requestingPermission
+
+        let microphoneAllowed = await microphone.requestPermission()
+        captureStatus.microphone = microphoneAllowed ? .inactive : .unavailable
+        let systemAllowed = await systemAudio.requestPermission()
+        captureStatus.systemAudio = systemAllowed ? .inactive : .unavailable
+
+        guard microphoneAllowed || systemAllowed else {
+            phase = .failed("Quipu necesita al menos una fuente de audio disponible.")
+            return
+        }
+
+        var session = MeetingSession(
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Reunión \(Date.now.formatted(date: .abbreviated, time: .shortened))" : title,
+            participants: participants,
+            speakerActivity: []
+        )
+
+        do {
+            let folder = try await repository.create(session)
+            var startedSources = 0
+
+            if microphoneAllowed {
+                do {
+                    let name = "microphone.caf"
+                    try await microphone.startRecording(to: folder.appendingPathComponent(name))
+                    session.microphoneFileName = name
+                    captureStatus.microphone = .recording
+                    startedSources += 1
+                } catch {
+                    captureStatus.microphone = .failed
+                    alertMessage = error.localizedDescription
+                }
+            }
+
+            if systemAllowed {
+                do {
+                    let name = "system-audio.m4a"
+                    try await systemAudio.startRecording(to: folder.appendingPathComponent(name))
+                    session.systemAudioFileName = name
+                    captureStatus.systemAudio = .recording
+                    startedSources += 1
+                } catch {
+                    captureStatus.systemAudio = .failed
+                    alertMessage = error.localizedDescription
+                }
+            }
+
+            guard startedSources > 0 else {
+                session.status = .failed
+                session.errorMessage = "No fue posible iniciar ninguna fuente de audio."
+                try await repository.save(session)
+                phase = .failed(session.errorMessage!)
+                await reload()
+                return
+            }
+
+            currentSession = session
+            try await repository.save(session)
+            elapsedTimer.value = 0
+            phase = .recording
+            processingStage = nil
+            startTimer()
+            await reload()
+            selection = session.id
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    func stopRecording() async {
+        guard var session = currentSession, phase == .recording else { return }
+        timer?.invalidate()
+        timer = nil
+        session.duration = max(elapsed, Date.now.timeIntervalSince(session.startedAt))
+        if session.speakerActivity?.last?.speakers.isEmpty == false {
+            session.speakerActivity?.append(
+                SpeakerActivityEvent(
+                    timestamp: session.duration,
+                    speakers: [],
+                    source: .accessibility,
+                    confidence: 1
+                )
+            )
+        }
+        session.status = .processing
+        currentSession = session
+        phase = .processing
+        processingStage = .transcribing
+
+        async let micStop: Void = microphone.stopRecording()
+        async let systemStop: Void = systemAudio.stopRecording()
+        _ = await (micStop, systemStop)
+        captureStatus = AudioCaptureStatus()
+
+        await withCancellableTask { [weak self] in await self?.processSession(session) }
+    }
+
+    func retranscribe(_ session: MeetingSession) async {
+        guard phase == .idle || isFailure else { return }
+        guard session.microphoneFileName != nil || session.systemAudioFileName != nil else {
+            alertMessage = "Esta sesión ya no conserva archivos de audio para volver a transcribir."
+            return
+        }
+        var processingSession = session
+        processingSession.status = .processing
+        processingSession.errorMessage = nil
+        phase = .processing
+        processingStage = .transcribing
+        await saveIgnoringErrors(processingSession)
+        await reload()
+        selection = session.id
+        await withCancellableTask { [weak self] in await self?.processSession(processingSession) }
+    }
+
+    func generateReports(_ session: MeetingSession, templates: [ReportTemplate], provider: MeetingAnalysisProvider? = nil) async {
+        guard phase == .idle || isFailure else { return }
+        guard let transcript = session.transcript else {
+            alertMessage = "Esta sesión todavía no tiene una transcripción para generar el reporte."
+            return
+        }
+        guard !templates.isEmpty else { return }
+        let service = analysisService(for: provider ?? analysisProvider)
+
+        var processingSession = session
+        processingSession.status = .processing
+        processingSession.errorMessage = nil
+        phase = .processing
+        processingStage = .generatingReport
+        await saveIgnoringErrors(processingSession)
+        await reload()
+        selection = session.id
+
+        var failures: [String] = []
+        var wasCancelled = false
+        await withCancellableTask {
+            for template in templates {
+                do {
+                    let report = try await service.analyze(
+                        session: processingSession,
+                        transcript: transcript,
+                        template: template
+                    )
+                    processingSession.addReport(MeetingReportRecord(
+                        templateID: template.id,
+                        templateName: template.name,
+                        templateInstructions: template.instructions,
+                        report: report
+                    ))
+                    try await self.repository.save(processingSession)
+                } catch is CancellationError {
+                    wasCancelled = true
+                    break
+                } catch {
+                    failures.append("\(template.name): \(error.localizedDescription)")
+                }
+            }
+        }
+        processingSession.status = wasCancelled ? .failed : .completed
+        if wasCancelled { processingSession.errorMessage = "Generación de reportes cancelada." }
+        await saveIgnoringErrors(processingSession)
+        phase = .idle
+        processingStage = nil
+        await reload()
+        selection = session.id
+        if !wasCancelled, !failures.isEmpty { alertMessage = failures.joined(separator: "\n") }
+    }
+
+    func regenerateReport(_ session: MeetingSession, record: MeetingReportRecord, provider: MeetingAnalysisProvider? = nil) async {
+        let template = reportTemplates.first { $0.id == record.templateID } ?? ReportTemplate(
+            id: record.templateID ?? UUID(),
+            name: record.templateName,
+            instructions: record.templateInstructions ?? ReportTemplate.general.instructions,
+            sections: record.report.sections.map { ReportSectionSpec(key: $0.key, title: $0.title, kind: $0.kind) }
+        )
+        guard let transcript = session.transcript else { return }
+        guard phase == .idle || isFailure else { return }
+        var processingSession = session
+        processingSession.status = .processing
+        phase = .processing
+        processingStage = .generatingReport
+        await saveIgnoringErrors(processingSession)
+        await reload()
+        selection = session.id
+
+        await withCancellableTask { [weak self] in
+            guard let self else { return }
+            do {
+                let report = try await self.analysisService(for: provider ?? self.analysisProvider).analyze(
+                    session: processingSession,
+                    transcript: transcript,
+                    template: template
+                )
+                processingSession.replaceReport(MeetingReportRecord(
+                    id: record.id,
+                    templateID: template.id,
+                    templateName: template.name,
+                    templateInstructions: template.instructions,
+                    report: report
+                ))
+                processingSession.status = .completed
+                processingSession.errorMessage = nil
+                try await self.repository.save(processingSession)
+                self.phase = .idle
+            } catch {
+                processingSession.status = .completed
+                await self.saveIgnoringErrors(processingSession)
+                self.phase = .idle
+                if !(error is CancellationError) {
+                    self.alertMessage = error.localizedDescription
+                }
+            }
+        }
+        processingStage = nil
+        await reload()
+        selection = session.id
+    }
+
+    func regenerateReport(_ session: MeetingSession) async {
+        await generateReports(session, templates: [.general])
+    }
+
+    func deleteReport(_ record: MeetingReportRecord, from session: MeetingSession) async {
+        var updated = session
+        updated.removeReport(id: record.id)
+        do {
+            try await repository.save(updated)
+            await reload()
+            selection = session.id
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func importAudio() async {
+        guard !isBusy else {
+            alertMessage = "Espera a que termine la grabación o el procesamiento actual."
+            return
+        }
+
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = "El audio se transcribirá localmente. Después podrás elegir una o varias plantillas para generar reportes."
+        panel.prompt = "Importar audio"
+        guard panel.runModal() == .OK, let sourceURL = panel.url else { return }
+
+        let hasScopedAccess = sourceURL.startAccessingSecurityScopedResource()
+        defer {
+            if hasScopedAccess { sourceURL.stopAccessingSecurityScopedResource() }
+        }
+
+        var session = MeetingSession(
+            title: sourceURL.deletingPathExtension().lastPathComponent,
+            duration: await Self.audioDuration(at: sourceURL),
+            status: .processing
+        )
+        let fileExtension = sourceURL.pathExtension.lowercased()
+        let importedName = fileExtension.isEmpty ? "imported-audio" : "imported-audio.\(fileExtension)"
+        session.systemAudioFileName = importedName
+        phase = .processing
+        processingStage = .transcribing
+
+        do {
+            let folder = try await repository.create(session)
+            let destinationURL = folder.appendingPathComponent(importedName)
+            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            try await repository.save(session)
+            await reload()
+            selection = session.id
+            await withCancellableTask { [weak self] in await self?.processSession(session) }
+        } catch {
+            session.status = .failed
+            session.errorMessage = error.localizedDescription
+            await saveIgnoringErrors(session)
+            processingStage = nil
+            phase = .failed(error.localizedDescription)
+            await reload()
+            selection = session.id
+        }
+    }
+
+    private func processSession(_ originalSession: MeetingSession) async {
+        var session = originalSession
+        do {
+            try await repository.save(session)
+            let folder = repository.directory(for: session.id)
+            let microphoneURL = session.microphoneFileName.map { folder.appendingPathComponent($0) }
+            let systemURL = session.systemAudioFileName.map { folder.appendingPathComponent($0) }
+            session.transcript = try await processingPipeline.run(
+                microphoneURL: microphoneURL,
+                systemAudioURL: systemURL,
+                duration: session.duration,
+                speakerActivity: session.speakerActivity ?? [],
+                onStageChange: { [weak self] stage in self?.processingStage = stage }
+            )
+            session.status = .completed
+            try await repository.save(session)
+
+            if !keepAudioAfterProcessing {
+                for url in [microphoneURL, systemURL].compactMap({ $0 }) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+                session.microphoneFileName = nil
+                session.systemAudioFileName = nil
+                try await repository.save(session)
+            }
+            currentSession = nil
+            phase = .idle
+            processingStage = nil
+            await reload()
+            selection = session.id
+        } catch {
+            session.status = .failed
+            session.errorMessage = message(for: error)
+            await saveIgnoringErrors(session)
+            currentSession = nil
+            processingStage = nil
+            phase = .failed(message(for: error))
+            await reload()
+            selection = session.id
+        }
+    }
+
+    func delete(_ session: MeetingSession) async {
+        do {
+            try await repository.delete(id: session.id)
+            if selection == session.id { selection = nil }
+            await reload()
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func renameSpeaker(in session: MeetingSession, from oldName: String, to newName: String) async {
+        await renameSpeakers(in: session, mapping: [oldName: newName])
+    }
+
+    /// Applies every `oldName: newName` pair in `mapping` to the transcript in one mutation and
+    /// saves once. `SpeakerManagerSheet` renames several speakers in a single batch; calling
+    /// `renameSpeaker` once per pair there used to save after each one from the same stale
+    /// `session` snapshot, so every save but the last silently undid the ones before it.
+    func renameSpeakers(in session: MeetingSession, mapping: [String: String]) async {
+        guard var transcript = session.transcript, !mapping.isEmpty else { return }
+        transcript.segments = transcript.segments.map { segment in
+            var updated = segment
+            if let newName = mapping[segment.speaker] { updated.speaker = newName }
+            return updated
+        }
+        var updatedSession = session
+        updatedSession.transcript = transcript
+        do {
+            try await repository.save(updatedSession)
+            await reload()
+            selection = session.id
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func openFolder(_ session: MeetingSession) {
+        exportService.openFolder(repository.directory(for: session.id))
+    }
+
+    func exportReport(_ session: MeetingSession) {
+        guard let record = session.reportRecords.last else { return }
+        exportReport(record, from: session)
+    }
+
+    func exportReport(_ record: MeetingReportRecord, from session: MeetingSession) {
+        if let error = exportService.exportReport(record, from: session) { alertMessage = error }
+    }
+
+    func exportTranscript(_ session: MeetingSession) {
+        if let error = exportService.exportTranscript(session) { alertMessage = error }
+    }
+
+    func exportSubtitles(_ session: MeetingSession) {
+        if let error = exportService.exportSubtitles(session) { alertMessage = error }
+    }
+
+    func printReport(_ session: MeetingSession) {
+        guard let record = session.reportRecords.last else { return }
+        printReport(record, from: session)
+    }
+
+    func printReport(_ record: MeetingReportRecord, from session: MeetingSession) {
+        exportService.printReport(record, from: session)
+    }
+
+    func copyReport(_ session: MeetingSession) {
+        guard let record = session.reportRecords.last else { return }
+        copyReport(record, from: session)
+    }
+
+    func copyReport(_ record: MeetingReportRecord, from session: MeetingSession) {
+        exportService.copyReport(record, from: session)
+    }
+
+    func saveReportTemplate(_ template: ReportTemplate) {
+        var value = template
+        value.name = value.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        value.instructions = value.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.name.isEmpty, !value.instructions.isEmpty else { return }
+        if let index = reportTemplates.firstIndex(where: { $0.id == value.id }) {
+            guard !reportTemplates[index].isBuiltIn else { return }
+            reportTemplates[index] = value
+        } else {
+            reportTemplates.append(value)
+        }
+        templateStore.persist(reportTemplates)
+    }
+
+    func deleteReportTemplate(_ template: ReportTemplate) {
+        guard !template.isBuiltIn else { return }
+        reportTemplates.removeAll { $0.id == template.id }
+        templateStore.persist(reportTemplates)
+    }
+
+    private static func audioDuration(at url: URL) async -> TimeInterval {
+        let asset = AVURLAsset(url: url)
+        guard let duration = try? await asset.load(.duration), duration.isNumeric else { return 0 }
+        return max(0, duration.seconds)
+    }
+
+    private func analysisService(for provider: MeetingAnalysisProvider) -> any MeetingAnalysisService {
+        if let analysisOverride { return analysisOverride }
+        switch provider {
+        case .codex:
+            return CodexCLIMeetingAnalysisService()
+        case .claude:
+            return ClaudeCLIMeetingAnalysisService()
+        case .bob:
+            return BobShellMeetingAnalysisService()
+        }
+    }
+
+    /// Persists `session`, logging (instead of silently swallowing) any failure. Used at call
+    /// sites where a save failure shouldn't block the recording/processing flow but previously
+    /// went through `try?` with no trace at all — leaving the user with no way to know their
+    /// session's on-disk state had fallen out of sync with what the UI showed.
+    private func saveIgnoringErrors(_ session: MeetingSession) async {
+        do {
+            try await repository.save(session)
+        } catch {
+            Self.logger.error("No se pudo guardar la sesión \(session.id.uuidString, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    func resetError() {
+        if isFailure { phase = .idle }
+    }
+
+    private var isFailure: Bool {
+        if case .failed = phase { true } else { false }
+    }
+
+    private func startTimer() {
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, let session = self.currentSession else { return }
+                self.elapsedTimer.value = Date.now.timeIntervalSince(session.startedAt)
+            }
+        }
+    }
+
+    private static func mergingNames(_ lhs: [String], _ rhs: [String]) -> [String] {
+        var keys: Set<String> = []
+        return (lhs + rhs).filter { name in
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return false }
+            let key = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            return keys.insert(key).inserted
+        }
+    }
+}
