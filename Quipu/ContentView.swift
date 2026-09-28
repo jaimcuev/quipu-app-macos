@@ -68,6 +68,13 @@ struct ContentView: View {
                         .contextMenu {
                             Button("Editar título…") { sessionBeingRenamed = session }
                                 .disabled(model.isBusy)
+                            if session.status == .failed,
+                               session.microphoneFileName != nil || session.systemAudioFileName != nil {
+                                Button("Reintentar procesamiento", systemImage: "arrow.clockwise") {
+                                    Task { await model.retranscribe(session) }
+                                }
+                                .disabled(model.isBusy)
+                            }
                             Button("Abrir carpeta") { model.openFolder(session) }
                             Menu("Exportar") {
                                 Button("Reporte Markdown…") { model.exportReport(session) }
