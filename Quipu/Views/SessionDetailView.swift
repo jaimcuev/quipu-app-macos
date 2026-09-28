@@ -511,10 +511,11 @@ private struct TranscriptContent: View {
     @State private var editingSegment: TranscriptSegment?
     @State private var editedText = ""
     @State private var copiedMessage: String?
+    @State private var selectedSegmentID: UUID?
 
     var body: some View {
         if let transcript {
-            List(filteredSegments(from: transcript)) { segment in
+            List(filteredSegments(from: transcript), selection: $selectedSegmentID) { segment in
                 HStack(alignment: .top, spacing: 14) {
                     Text(segment.startTime.timestamp)
                         .font(.caption.monospacedDigit())
@@ -553,6 +554,7 @@ private struct TranscriptContent: View {
                     }
                 }
                 .padding(.vertical, 5)
+                .tag(segment.id)
             }
             .safeAreaInset(edge: .top) {
                 VStack(spacing: 0) {
@@ -567,8 +569,20 @@ private struct TranscriptContent: View {
                         .foregroundStyle(diarizationStatus.isSuccessful ? Color.secondary : Color.orange)
                     }
                     HStack {
-                        Button("Deshacer", systemImage: "arrow.uturn.backward", action: undo).disabled(!canUndo)
-                        Button("Rehacer", systemImage: "arrow.uturn.forward", action: redo).disabled(!canRedo)
+                        Button("Deshacer", systemImage: "arrow.uturn.backward", action: undo)
+                            .disabled(!canUndo)
+                            .keyboardShortcut("z", modifiers: .command)
+                        Button("Rehacer", systemImage: "arrow.uturn.forward", action: redo)
+                            .disabled(!canRedo)
+                            .keyboardShortcut("z", modifiers: [.command, .shift])
+                        Button("Copiar segmento", systemImage: "doc.on.doc") {
+                            guard let selectedSegmentID,
+                                  let segment = transcript.segments.first(where: { $0.id == selectedSegmentID }) else { return }
+                            copySegment(segment)
+                            copiedMessage = "Segmento copiado"
+                        }
+                        .disabled(selectedSegmentID == nil)
+                        .keyboardShortcut("c", modifiers: .command)
                         Button("Copiar transcripción", systemImage: "doc.on.doc") {
                             copyTranscript()
                             copiedMessage = "Transcripción copiada"
