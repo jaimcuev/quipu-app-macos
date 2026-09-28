@@ -12,7 +12,7 @@ struct MenuBarView: View {
                 Label("Micrófono: \(model.captureStatus.microphone.label)", systemImage: "mic")
                 Label("Audio del sistema: \(model.captureStatus.systemAudio.label)", systemImage: "speaker.wave.2")
                 Divider()
-                Button("Detener y procesar") {
+                Button("Detener grabación") {
                     Task { await model.stopRecording() }
                 }
             } else if model.phase == .processing || model.phase == .preparing {

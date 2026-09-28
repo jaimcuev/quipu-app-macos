@@ -230,7 +230,7 @@ private struct GeneralSettingsView: View {
                         )
                         Divider().padding(.leading, 26)
                         ProviderStatusRow(
-                            name: "IBM Bob",
+                            name: "IBM Bob CLI",
                             state: model.runtimeStatus.bob,
                             path: model.runtimeStatus.bobExecutablePath,
                             loginCommand: "bob --accept-license"
@@ -238,7 +238,7 @@ private struct GeneralSettingsView: View {
                     }
                 }
 
-                SettingsGroup(title: "IBM Bob", systemImage: "key.fill", tint: .indigo) {
+                SettingsGroup(title: "IBM Bob CLI", systemImage: "key.fill", tint: .indigo) {
                     BobAPIKeyField()
                 }
 
@@ -507,7 +507,7 @@ private struct BobAPIKeyField: View {
                         .font(.system(size: 14))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("API key")
-                        Text("Configurada · Necesaria para generar reportes con IBM Bob")
+                        Text("Configurada · Necesaria para generar reportes con IBM Bob CLI")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -523,7 +523,7 @@ private struct BobAPIKeyField: View {
             } else {
                 Text("API key")
                 HStack(spacing: 8) {
-                    SecureField("Pega tu API key de IBM Bob", text: $input)
+                    SecureField("Pega tu API key de IBM Bob CLI", text: $input)
                         .textFieldStyle(.roundedBorder)
                     Button("Guardar") {
                         KeychainService().set(input, forAccount: RuntimeDiagnosticsService.bobAPIKeyAccount)
@@ -538,7 +538,7 @@ private struct BobAPIKeyField: View {
                             .buttonStyle(.borderless)
                     }
                 }
-                Text("Necesaria para generar reportes con IBM Bob. Se guarda de forma segura en el llavero de macOS.")
+                Text("Necesaria para generar reportes con IBM Bob CLI. Se guarda de forma segura en el llavero de macOS.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

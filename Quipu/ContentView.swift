@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var filter = SessionFilter.all
     @State private var searchIndex: [UUID: String] = [:]
+    @State private var sessionBeingRenamed: MeetingSession?
 
     var body: some View {
         NavigationSplitView {
@@ -63,6 +64,8 @@ struct ContentView: View {
                     SessionRow(session: session)
                         .tag(session.id)
                         .contextMenu {
+                            Button("Editar título…") { sessionBeingRenamed = session }
+                                .disabled(model.isBusy)
                             Button("Abrir carpeta") { model.openFolder(session) }
                             Menu("Exportar") {
                                 Button("Reporte Markdown…") { model.exportReport(session) }
@@ -113,6 +116,11 @@ struct ContentView: View {
         .searchable(text: $searchText, placement: .sidebar, prompt: "Buscar reuniones")
         .sheet(isPresented: $model.isPresentingRecordingSetup) {
             StartRecordingSheet().environmentObject(model)
+        }
+        .sheet(item: $sessionBeingRenamed) { session in
+            RenameSessionSheet(session: session) { title in
+                await model.rename(session, to: title)
+            }
         }
         .alert("Quipu", isPresented: alertBinding) {
             Button("Aceptar") {
@@ -168,6 +176,45 @@ struct ContentView: View {
     }
 }
 
+struct RenameSessionSheet: View {
+    let session: MeetingSession
+    let rename: (String) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+
+    init(session: MeetingSession, rename: @escaping (String) async -> Void) {
+        self.session = session
+        self.rename = rename
+        _title = State(initialValue: session.title)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Editar título").font(.title2.bold())
+            TextField("Título de la llamada", text: $title)
+                .onSubmit(save)
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }
+                Button("Guardar", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 360)
+    }
+
+    private func save() {
+        let value = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        Task {
+            await rename(value)
+            dismiss()
+        }
+    }
+}
+
 private enum SessionFilter: String, CaseIterable, Identifiable {
     case all
     case completed
@@ -189,7 +236,7 @@ private enum SessionFilter: String, CaseIterable, Identifiable {
         switch self {
         case .all: true
         case .completed: status == .completed
-        case .active: status == .recording || status == .processing
+        case .active: status == .recording || status == .readyToProcess || status == .processing
         case .failed: status == .failed
         }
     }
@@ -226,7 +273,7 @@ private struct RecordingControl: View {
                     Label("Detener \(elapsedTimer.value.clock)", systemImage: "stop.circle.fill")
                         .foregroundStyle(.red)
                 }
-                .help("Detener la grabación y procesar la reunión")
+                .help("Detener y guardar la grabación; podrás procesarla cuando quieras")
             case .preparing, .processing:
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
@@ -280,6 +327,7 @@ private struct SessionRow: View {
     private var statusIcon: String {
         switch session.status {
         case .recording: "record.circle"
+        case .readyToProcess: "pause.circle"
         case .processing: "gearshape.2"
         case .completed: "checkmark.circle"
         case .failed: "exclamationmark.triangle"
@@ -290,6 +338,7 @@ private struct SessionRow: View {
         switch session.status {
         case .completed: .green
         case .failed, .recording: .red
+        case .readyToProcess: .blue
         case .processing: .orange
         }
     }

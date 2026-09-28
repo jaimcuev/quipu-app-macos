@@ -31,6 +31,22 @@ struct QuipuTests {
         #expect(afterDelete.isEmpty)
     }
 
+    @MainActor
+    @Test func renamingSessionPersistsTheNewTitle() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuRenameTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let original = MeetingSession(title: "Título inicial", status: .completed)
+        _ = try await repository.create(original)
+        let model = AppModel(repository: repository)
+
+        await model.reload()
+        await model.rename(original, to: "  Llamada con cliente  ")
+
+        #expect(model.sessions.first?.title == "Llamada con cliente")
+        #expect(try await repository.sessions().first?.title == "Llamada con cliente")
+    }
+
     @Test func reportMarkdownIncludesExpectedSections() {
         let transcript = MeetingTranscript(
             segments: [
@@ -81,7 +97,7 @@ struct QuipuTests {
     }
 
     @MainActor
-    @Test func recordingStateCompletesPipeline() async throws {
+    @Test func stoppingRecordingLeavesItReadyForManualProcessing() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuipuStateTests-\(UUID().uuidString)", isDirectory: true)
         let repository = LocalMeetingRepository(rootURL: root)
@@ -103,9 +119,40 @@ struct QuipuTests {
         await model.stopRecording()
         #expect(model.phase == .idle)
         #expect(microphone.stopped)
+        #expect(model.sessions.first?.status == .readyToProcess)
+        #expect(model.sessions.first?.transcript == nil)
+        #expect(model.sessions.first?.reportRecords.isEmpty == true)
+
+        guard let savedSession = model.sessions.first else {
+            Issue.record("No se guardó la sesión detenida")
+            return
+        }
+        await model.retranscribe(savedSession)
         #expect(model.sessions.first?.status == .completed)
         #expect(model.sessions.first?.transcript != nil)
-        #expect(model.sessions.first?.reportRecords.isEmpty == true)
+    }
+
+    @MainActor
+    @Test func aNewRecordingCanStartAfterSavingAnUnprocessedOne() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuSequentialRecordingTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let model = AppModel(
+            repository: repository,
+            microphone: StubCaptureService(permission: true),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: MockTranscriptionService(),
+            analysis: StubAnalysisService()
+        )
+
+        await model.startRecording(title: "Primera", participants: [])
+        await model.stopRecording()
+        await model.startRecording(title: "Segunda", participants: [])
+
+        #expect(model.phase == .recording)
+        #expect(model.sessions.count == 2)
+        #expect(model.sessions.contains(where: { $0.title == "Primera" && $0.status == .readyToProcess }))
+        #expect(model.sessions.contains(where: { $0.title == "Segunda" && $0.status == .recording }))
     }
 
     @MainActor
@@ -143,6 +190,54 @@ struct QuipuTests {
         #expect(model.sessions.first?.transcript?.engine == transcript.engine)
         #expect(model.sessions.first?.reportRecords.last?.report.engine == "IA de prueba")
         #expect(model.sessions.first?.reportRecords.last?.templateName == "Reporte general")
+    }
+
+    @MainActor
+    @Test func regeneratingAnExistingReportKeepsThePreviousVersion() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuReportVersionTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let transcript = MeetingTranscript(
+            segments: [TranscriptSegment(startTime: 0, endTime: 4, speaker: "Ana", text: "Revisar la propuesta")],
+            engine: "Transcripción existente"
+        )
+        let original = MeetingReportRecord(
+            templateID: ReportTemplate.general.id,
+            templateName: ReportTemplate.general.name,
+            templateInstructions: ReportTemplate.general.instructions,
+            report: MeetingReport(
+                title: "Versión inicial",
+                date: .now,
+                duration: 4,
+                participants: ["Ana"],
+                sections: []
+            )
+        )
+        var session = MeetingSession(title: "Historial de reportes", status: .completed, transcript: transcript)
+        session.addReport(original)
+        _ = try await repository.create(session)
+
+        let model = AppModel(
+            repository: repository,
+            microphone: StubCaptureService(permission: false),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: TranscriptionMustNotRunService(),
+            analysis: StubAnalysisService()
+        )
+
+        await model.launch()
+        guard let savedSession = model.sessions.first,
+              let savedOriginal = savedSession.reportRecords.first else {
+            Issue.record("La sesión de prueba no se cargó")
+            return
+        }
+        await model.regenerateReport(savedSession, record: savedOriginal)
+
+        let versions = model.sessions.first?.reportRecords ?? []
+        #expect(versions.count == 2)
+        #expect(versions.contains(where: { $0.id == original.id }))
+        #expect(versions.last?.id != original.id)
+        #expect(versions.last?.templateID == ReportTemplate.general.id)
     }
 
     @MainActor
@@ -341,10 +436,15 @@ struct QuipuTests {
         )
 
         await model.startRecording(title: "Prueba", participants: [])
-        let stopTask = Task { await model.stopRecording() }
+        await model.stopRecording()
+        guard let session = model.sessions.first else {
+            Issue.record("No se guardó la sesión antes de procesarla")
+            return
+        }
+        let processingTask = Task { await model.retranscribe(session) }
         try await Task.sleep(for: .milliseconds(100))
         model.cancelProcessing()
-        await stopTask.value
+        await processingTask.value
 
         #expect(model.phase == .failed("Cancelado por el usuario."))
         #expect(model.sessions.first?.status == .failed)

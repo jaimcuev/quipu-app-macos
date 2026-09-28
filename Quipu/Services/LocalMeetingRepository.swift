@@ -9,6 +9,7 @@ actor LocalMeetingRepository: MeetingRepository {
     }
 
     private static let logger = Logger(subsystem: "com.morph.Quipu", category: "LocalMeetingRepository")
+    private static let legacyMigrationMarker = ".legacy-sandbox-migration-complete"
 
     private let rootURL: URL
     private let fileManager: FileManager
@@ -134,20 +135,27 @@ actor LocalMeetingRepository: MeetingRepository {
 
     private func migrateSandboxSessionsIfNeeded() throws {
         guard shouldMigrateLegacySessions else { return }
+        let migrationMarker = rootURL.appendingPathComponent(Self.legacyMigrationMarker)
+        guard !fileManager.fileExists(atPath: migrationMarker.path) else { return }
+
         let legacyRoot = fileManager.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Containers/com.morph.Quipu/Data/Library/Application Support/Quipu/Sessions", isDirectory: true)
-        guard legacyRoot.standardizedFileURL != rootURL.standardizedFileURL,
-              fileManager.fileExists(atPath: legacyRoot.path) else { return }
-        let folders = try fileManager.contentsOfDirectory(
-            at: legacyRoot,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles]
-        )
-        for source in folders {
-            let destination = rootURL.appendingPathComponent(source.lastPathComponent, isDirectory: true)
-            guard !fileManager.fileExists(atPath: destination.path) else { continue }
-            try fileManager.copyItem(at: source, to: destination)
+
+        if legacyRoot.standardizedFileURL != rootURL.standardizedFileURL,
+           fileManager.fileExists(atPath: legacyRoot.path) {
+            let folders = try fileManager.contentsOfDirectory(
+                at: legacyRoot,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles]
+            )
+            for source in folders {
+                let destination = rootURL.appendingPathComponent(source.lastPathComponent, isDirectory: true)
+                guard !fileManager.fileExists(atPath: destination.path) else { continue }
+                try fileManager.copyItem(at: source, to: destination)
+            }
         }
+
+        try Data().write(to: migrationMarker, options: .atomic)
     }
 
     private func atomicWrite(_ data: Data, to url: URL) throws {

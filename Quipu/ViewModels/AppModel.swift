@@ -251,17 +251,17 @@ final class AppModel: ObservableObject {
                 )
             )
         }
-        session.status = .processing
-        currentSession = session
-        phase = .processing
-        processingStage = .transcribing
-
         async let micStop: Void = microphone.stopRecording()
         async let systemStop: Void = systemAudio.stopRecording()
         _ = await (micStop, systemStop)
         captureStatus = AudioCaptureStatus()
-
-        await withCancellableTask { [weak self] in await self?.processSession(session) }
+        session.status = .readyToProcess
+        currentSession = nil
+        await saveIgnoringErrors(session)
+        phase = .idle
+        processingStage = nil
+        await reload()
+        selection = session.id
     }
 
     func retranscribe(_ session: MeetingSession) async {
@@ -359,8 +359,7 @@ final class AppModel: ObservableObject {
                     transcript: transcript,
                     template: template
                 )
-                processingSession.replaceReport(MeetingReportRecord(
-                    id: record.id,
+                processingSession.addReport(MeetingReportRecord(
                     templateID: template.id,
                     templateName: template.name,
                     templateInstructions: template.instructions,
@@ -496,6 +495,25 @@ final class AppModel: ObservableObject {
             try await repository.delete(id: session.id)
             if selection == session.id { selection = nil }
             await reload()
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func rename(_ session: MeetingSession, to title: String) async {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            alertMessage = "El título de la llamada no puede estar vacío."
+            return
+        }
+        guard title != session.title else { return }
+
+        var updatedSession = session
+        updatedSession.title = title
+        do {
+            try await repository.save(updatedSession)
+            await reload()
+            selection = session.id
         } catch {
             alertMessage = error.localizedDescription
         }

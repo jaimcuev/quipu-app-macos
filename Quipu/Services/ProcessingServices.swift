@@ -358,13 +358,13 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
         var errorDescription: String? {
             switch self {
             case .missingExecutable:
-                "No se encontró IBM Bob (bobshell)."
+                "No se encontró IBM Bob CLI (bobshell)."
             case .missingAPIKey:
-                "Falta configurar la API key de IBM Bob. Agrégala en Preferencias → General."
+                "Falta configurar la API key de IBM Bob CLI. Agrégala en Preferencias → General."
             case .unavailable(let detail):
-                "IBM Bob no pudo generar el reporte: \(detail)"
+                "IBM Bob CLI no pudo generar el reporte: \(detail)"
             case .invalidResponse:
-                "IBM Bob devolvió un reporte con formato no válido."
+                "IBM Bob CLI devolvió un reporte con formato no válido."
             }
         }
     }
@@ -466,7 +466,7 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
             duration: session.duration,
             participants: session.participants,
             sections: ReportSectionContent.parse(from: object, specs: template.sections),
-            engine: "IBM Bob"
+            engine: "IBM Bob CLI"
         )
     }
 

@@ -8,6 +8,7 @@ struct SessionDetailView: View {
     @State private var transcriptSearch = ""
     @State private var showingSpeakerManager = false
     @State private var showingReportPicker = false
+    @State private var showingRenameSheet = false
 
     enum DetailTab: String, CaseIterable {
         case report = "Reportes"
@@ -72,7 +73,8 @@ struct SessionDetailView: View {
                     Task { await model.retranscribe(session) }
                 } label: {
                     Label(
-                        session.transcript == nil ? "Transcribir y generar" : "Volver a transcribir",
+                        session.status == .readyToProcess ? "Procesar grabación" :
+                            (session.transcript == nil ? "Transcribir y generar" : "Volver a transcribir"),
                         systemImage: "waveform.and.mic"
                     )
                 }
@@ -80,7 +82,9 @@ struct SessionDetailView: View {
                     model.isBusy ||
                     (session.microphoneFileName == nil && session.systemAudioFileName == nil)
                 )
-                .help(session.transcript == nil ? "Transcribir el audio y generar un reporte" : "Volver a transcribir el audio de esta reunión")
+                .help(session.status == .readyToProcess
+                    ? "Procesar esta grabación ahora"
+                    : (session.transcript == nil ? "Transcribir el audio y generar un reporte" : "Volver a transcribir el audio de esta reunión"))
 
                 Button {
                     showingReportPicker = true
@@ -113,6 +117,8 @@ struct SessionDetailView: View {
                 .help("Exportar reporte, transcripción o subtítulos")
 
                 Menu {
+                    Button("Editar título…") { showingRenameSheet = true }
+                        .disabled(model.isBusy)
                     Button("Gestionar hablantes…") { showingSpeakerManager = true }
                         .disabled(session.transcript == nil)
                     Divider()
@@ -145,6 +151,11 @@ struct SessionDetailView: View {
             ReportTemplatePickerSheet(templates: model.reportTemplates) { templates, provider in
                 showingReportPicker = false
                 Task { await model.generateReports(session, templates: templates, provider: provider) }
+            }
+        }
+        .sheet(isPresented: $showingRenameSheet) {
+            RenameSessionSheet(session: session) { title in
+                await model.rename(session, to: title)
             }
         }
     }
@@ -190,6 +201,7 @@ private struct ReportContent: View {
     let generateReport: () -> Void
     let cancelProcessing: () -> Void
     @State private var selectedReportID: UUID?
+    @State private var selectedTemplateKey: String?
 
     var body: some View {
         if let record = selectedRecord {
@@ -198,12 +210,22 @@ private struct ReportContent: View {
                     let report = record.report
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 8) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 12) {
                                 Text("Reporte")
                                     .foregroundStyle(.secondary)
-                                Picker("Reporte", selection: reportSelection) {
-                                    ForEach(session.reportRecords) { item in
-                                        Text(item.templateName).tag(item.id)
+                                Picker("Reporte", selection: templateSelection) {
+                                    ForEach(reportGroups) { group in
+                                        Text(group.templateName).tag(group.id)
+                                    }
+                                }
+                                .labelsHidden()
+                                .fixedSize()
+
+                                Text("Versión")
+                                    .foregroundStyle(.secondary)
+                                Picker("Versión", selection: reportSelection) {
+                                    ForEach(selectedGroup?.records ?? []) { item in
+                                        Text(versionLabel(for: item)).tag(item.id)
                                     }
                                 }
                                 .labelsHidden()
@@ -263,6 +285,16 @@ private struct ReportContent: View {
             }
         } else if session.status == .processing {
             ProcessingStateView(stage: processingStage, cancel: cancelProcessing)
+        } else if session.status == .readyToProcess {
+            VStack(spacing: 12) {
+                EmptyStateView(
+                    title: "Grabación lista",
+                    systemImage: "pause.circle",
+                    message: "El audio está guardado. Puedes iniciar otra reunión o procesar esta cuando te convenga."
+                )
+                Button("Procesar grabación", action: retranscribe)
+                    .buttonStyle(.borderedProminent)
+            }
         } else if session.status == .failed {
             VStack(spacing: 12) {
                 EmptyStateView(
@@ -292,7 +324,19 @@ private struct ReportContent: View {
     }
 
     private var selectedRecord: MeetingReportRecord? {
-        session.reportRecords.first { $0.id == selectedReportID } ?? session.reportRecords.last
+        selectedGroup?.records.first { $0.id == selectedReportID } ?? selectedGroup?.records.first
+    }
+
+    private var selectedGroup: ReportGroup? {
+        if let selectedTemplateKey,
+           let group = reportGroups.first(where: { $0.id == selectedTemplateKey }) {
+            return group
+        }
+        if let selectedReportID,
+           let group = reportGroups.first(where: { group in group.records.contains(where: { $0.id == selectedReportID }) }) {
+            return group
+        }
+        return reportGroups.first
     }
 
     private func providerMenuLabel(_ provider: MeetingAnalysisProvider) -> String {
@@ -305,6 +349,56 @@ private struct ReportContent: View {
             set: { selectedReportID = $0 }
         )
     }
+
+    private var templateSelection: Binding<String> {
+        Binding(
+            get: { selectedGroup?.id ?? "" },
+            set: { templateKey in
+                selectedTemplateKey = templateKey
+                selectedReportID = reportGroups.first(where: { $0.id == templateKey })?.records.first?.id
+            }
+        )
+    }
+
+    private var reportGroups: [ReportGroup] {
+        let groupedRecords = Dictionary(grouping: session.reportRecords, by: reportKey(for:))
+        return groupedRecords.compactMap { key, records in
+            guard let firstRecord = records.first else { return nil }
+            return ReportGroup(
+                id: key,
+                templateName: firstRecord.templateName,
+                records: records.sorted { lhs, rhs in
+                    lhs.generatedAt == rhs.generatedAt
+                        ? lhs.id.uuidString > rhs.id.uuidString
+                        : lhs.generatedAt > rhs.generatedAt
+                }
+            )
+        }
+        .sorted { lhs, rhs in
+            let lhsDate = lhs.records.first?.generatedAt ?? .distantPast
+            let rhsDate = rhs.records.first?.generatedAt ?? .distantPast
+            return lhsDate == rhsDate
+                ? lhs.templateName.localizedCaseInsensitiveCompare(rhs.templateName) == .orderedAscending
+                : lhsDate > rhsDate
+        }
+    }
+
+    private func reportKey(for record: MeetingReportRecord) -> String {
+        record.templateName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+    }
+
+    private func versionLabel(for record: MeetingReportRecord) -> String {
+        let version = (selectedGroup?.records.firstIndex(where: { $0.id == record.id }) ?? 0) + 1
+        return "Versión \(version)"
+    }
+}
+
+private struct ReportGroup: Identifiable {
+    let id: String
+    let templateName: String
+    let records: [MeetingReportRecord]
 }
 
 private struct ReportTemplatePickerSheet: View {
@@ -491,6 +585,7 @@ private struct StatusBadge: View {
         switch status {
         case .completed: .green
         case .failed, .recording: .red
+        case .readyToProcess: .blue
         case .processing: .orange
         }
     }

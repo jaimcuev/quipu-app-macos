@@ -11,7 +11,7 @@ enum MeetingAnalysisProvider: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .codex: "Codex CLI"
         case .claude: "Claude CLI"
-        case .bob: "IBM Bob"
+        case .bob: "IBM Bob CLI"
         }
     }
 }
@@ -143,6 +143,7 @@ struct MeetingReportRecord: Identifiable, Codable, Hashable, Sendable {
 struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     enum Status: String, Codable, Sendable {
         case recording
+        case readyToProcess
         case processing
         case completed
         case failed
@@ -150,6 +151,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         var label: String {
             switch self {
             case .recording: "Grabando"
+            case .readyToProcess: "Lista para procesar"
             case .processing: "Procesando"
             case .completed: "Completada"
             case .failed: "Error"

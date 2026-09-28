@@ -153,9 +153,9 @@ private struct RuntimeSummary: View {
         case .bob:
             return providerDetail(
                 model.runtimeStatus.bob,
-                ready: "IBM Bob",
+                ready: "IBM Bob CLI",
                 login: "ejecuta ‘bob --accept-license’",
-                missing: "IBM Bob no instalado"
+                missing: "IBM Bob CLI no instalado"
             )
         }
     }
