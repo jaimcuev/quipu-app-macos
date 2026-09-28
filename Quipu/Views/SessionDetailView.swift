@@ -37,7 +37,9 @@ struct SessionDetailView: View {
                         processingStage: model.processingStage,
                         retranscribe: { Task { await model.retranscribe(session) } },
                         generateReport: { showingReportPicker = true },
-                        cancelProcessing: { model.cancelProcessing() }
+                        cancelProcessing: { model.cancelProcessing() },
+                        openFolder: { model.openFolder(session) },
+                        copyError: { model.copyErrorMessage(for: session) }
                     )
                 case .transcript:
                     TranscriptContent(
@@ -219,6 +221,8 @@ private struct ReportContent: View {
     let retranscribe: () -> Void
     let generateReport: () -> Void
     let cancelProcessing: () -> Void
+    let openFolder: () -> Void
+    let copyError: () -> Void
     @State private var selectedReportID: UUID?
     @State private var selectedTemplateKey: String?
 
@@ -319,11 +323,17 @@ private struct ReportContent: View {
                 EmptyStateView(
                     title: "No se pudo procesar la reunión",
                     systemImage: "exclamationmark.triangle",
-                    message: session.errorMessage
+                    message: failureMessage
                 )
                 HStack {
-                    Button("Volver a transcribir", action: retranscribe)
-                    .disabled(session.microphoneFileName == nil && session.systemAudioFileName == nil)
+                    if hasRecoverableAudio {
+                        Button("Volver a transcribir", action: retranscribe)
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("Abrir carpeta", action: openFolder)
+                    if session.errorMessage != nil {
+                        Button("Copiar detalle", action: copyError)
+                    }
                 }
             }
         } else {
@@ -344,6 +354,16 @@ private struct ReportContent: View {
 
     private var selectedRecord: MeetingReportRecord? {
         selectedGroup?.records.first { $0.id == selectedReportID } ?? selectedGroup?.records.first
+    }
+
+    private var hasRecoverableAudio: Bool {
+        session.microphoneFileName != nil || session.systemAudioFileName != nil
+    }
+
+    private var failureMessage: String {
+        let message = session.errorMessage ?? "No se pudo completar el procesamiento de esta reunión."
+        guard !hasRecoverableAudio else { return message }
+        return "\(message)\n\nNo hay archivos de audio disponibles para volver a transcribir esta reunión."
     }
 
     private var selectedGroup: ReportGroup? {

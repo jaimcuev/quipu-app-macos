@@ -709,6 +709,11 @@ final class AppModel: ObservableObject {
         exportService.copyTranscriptSegment(segment)
     }
 
+    func copyErrorMessage(for session: MeetingSession) {
+        let message = session.errorMessage ?? "No se pudo completar el procesamiento de esta reunión."
+        exportService.copyText("Quipu – detalle de error\nReunión: \(session.title)\nEstado: \(session.status.label)\n\n\(message)")
+    }
+
     func saveReportTemplate(_ template: ReportTemplate) {
         var value = template
         value.name = value.name.trimmingCharacters(in: .whitespacesAndNewlines)

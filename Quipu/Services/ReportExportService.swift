@@ -57,6 +57,10 @@ struct ReportExportService {
         copy("[\(segment.startTime.timestamp)] \(segment.speaker): \(segment.text)")
     }
 
+    func copyText(_ text: String) {
+        copy(text)
+    }
+
     func openFolder(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
