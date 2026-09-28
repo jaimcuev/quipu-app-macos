@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var filter = SessionFilter.all
     @State private var searchIndex: [UUID: String] = [:]
     @State private var sessionBeingRenamed: MeetingSession?
+    @State private var sessionPendingDeletion: MeetingSession?
 
     var body: some View {
         NavigationSplitView {
@@ -80,7 +81,7 @@ struct ContentView: View {
                             }
                             Divider()
                             Button("Eliminar permanentemente", role: .destructive) {
-                                Task { await model.delete(session) }
+                                sessionPendingDeletion = session
                             }
                         }
                 }
@@ -123,6 +124,18 @@ struct ContentView: View {
                 await model.rename(session, to: title)
             }
         }
+        .confirmationDialog(
+            "¿Eliminar esta reunión permanentemente?",
+            isPresented: deletionConfirmationBinding,
+            presenting: sessionPendingDeletion
+        ) { session in
+            Button("Eliminar reunión", role: .destructive) {
+                Task { await model.delete(session) }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: { _ in
+            Text("Se eliminarán los reportes, la transcripción y los archivos de audio. Esta acción no se puede deshacer.")
+        }
         .alert("Quipu", isPresented: alertBinding) {
             Button("Aceptar") {
                 model.alertMessage = nil
@@ -158,6 +171,13 @@ struct ContentView: View {
 
     private var alertBinding: Binding<Bool> {
         Binding(get: { model.alertMessage != nil }, set: { if !$0 { model.alertMessage = nil } })
+    }
+
+    private var deletionConfirmationBinding: Binding<Bool> {
+        Binding(
+            get: { sessionPendingDeletion != nil },
+            set: { if !$0 { sessionPendingDeletion = nil } }
+        )
     }
 
     private var sessionSelection: Binding<UUID?> {
