@@ -73,6 +73,8 @@ final class AppModel: ObservableObject {
     private var currentSession: MeetingSession?
     private var timer: Timer?
     private var activeTask: Task<Void, Never>?
+    private var transcriptUndoHistory: [UUID: [[TranscriptSegment]]] = [:]
+    private var transcriptRedoHistory: [UUID: [[TranscriptSegment]]] = [:]
     private var microphoneLastAudibleAt: Date?
     private var systemAudioLastAudibleAt: Date?
 
@@ -584,6 +586,75 @@ final class AppModel: ObservableObject {
         updatedSession.transcript = transcript
         do {
             try await repository.save(updatedSession)
+            await reload()
+            selection = session.id
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    func editTranscriptSegment(in session: MeetingSession, id: UUID, text: String) async {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else {
+            alertMessage = "El texto del segmento no puede estar vacío."
+            return
+        }
+        await mutateTranscript(in: session) { transcript in
+            guard let index = transcript.segments.firstIndex(where: { $0.id == id }) else { return false }
+            guard transcript.segments[index].text != text else { return false }
+            transcript.segments[index].text = text
+            return true
+        }
+    }
+
+    func canUndoTranscript(in session: MeetingSession) -> Bool {
+        !(transcriptUndoHistory[session.id] ?? []).isEmpty
+    }
+
+    func canRedoTranscript(in session: MeetingSession) -> Bool {
+        !(transcriptRedoHistory[session.id] ?? []).isEmpty
+    }
+
+    func undoTranscriptEdit(in session: MeetingSession) async {
+        guard var undo = transcriptUndoHistory[session.id], let previous = undo.popLast(),
+              let current = sessions.first(where: { $0.id == session.id })?.transcript else { return }
+        transcriptUndoHistory[session.id] = undo
+        transcriptRedoHistory[session.id, default: []].append(current.segments)
+        await replaceTranscript(in: session, segments: previous)
+    }
+
+    func redoTranscriptEdit(in session: MeetingSession) async {
+        guard var redo = transcriptRedoHistory[session.id], let next = redo.popLast(),
+              let current = sessions.first(where: { $0.id == session.id })?.transcript else { return }
+        transcriptRedoHistory[session.id] = redo
+        transcriptUndoHistory[session.id, default: []].append(current.segments)
+        await replaceTranscript(in: session, segments: next)
+    }
+
+    private func mutateTranscript(
+        in session: MeetingSession,
+        mutation: (inout MeetingTranscript) -> Bool
+    ) async {
+        guard var updated = sessions.first(where: { $0.id == session.id }),
+              var transcript = updated.transcript,
+              mutation(&transcript)
+        else { return }
+        transcriptUndoHistory[session.id, default: []].append(updated.transcript?.segments ?? [])
+        transcriptRedoHistory[session.id] = []
+        updated.transcript = transcript
+        await saveTranscript(updated)
+    }
+
+    private func replaceTranscript(in session: MeetingSession, segments: [TranscriptSegment]) async {
+        guard var updated = sessions.first(where: { $0.id == session.id }), var transcript = updated.transcript else { return }
+        transcript.segments = segments
+        updated.transcript = transcript
+        await saveTranscript(updated)
+    }
+
+    private func saveTranscript(_ session: MeetingSession) async {
+        do {
+            try await repository.save(session)
             await reload()
             selection = session.id
         } catch {

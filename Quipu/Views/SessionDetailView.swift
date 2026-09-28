@@ -46,7 +46,14 @@ struct SessionDetailView: View {
                         diarizationDetail: session.diarizationDetail,
                         detectedSpeakerCount: session.detectedSpeakerCount,
                         searchText: $transcriptSearch,
-                        speakerChoices: speakerChoices
+                        speakerChoices: speakerChoices,
+                        canUndo: model.canUndoTranscript(in: session),
+                        canRedo: model.canRedoTranscript(in: session),
+                        editSegment: { segment, text in
+                            Task { await model.editTranscriptSegment(in: session, id: segment.id, text: text) }
+                        },
+                        undo: { Task { await model.undoTranscriptEdit(in: session) } },
+                        redo: { Task { await model.redoTranscriptEdit(in: session) } }
                     ) { from, to in
                         Task { await model.renameSpeaker(in: session, from: from, to: to) }
                     }
@@ -491,7 +498,14 @@ private struct TranscriptContent: View {
     let detectedSpeakerCount: Int?
     @Binding var searchText: String
     let speakerChoices: [String]
+    let canUndo: Bool
+    let canRedo: Bool
+    let editSegment: (TranscriptSegment, String) -> Void
+    let undo: () -> Void
+    let redo: () -> Void
     let renameSpeaker: (String, String) -> Void
+    @State private var editingSegment: TranscriptSegment?
+    @State private var editedText = ""
 
     var body: some View {
         if let transcript {
@@ -511,34 +525,45 @@ private struct TranscriptContent: View {
                         .font(.caption.bold())
                         .fixedSize()
                         .foregroundStyle(speakerColor(for: segment.speaker))
-                        Text(segment.text).textSelection(.enabled)
+                        HStack(alignment: .top, spacing: 6) {
+                            Text(segment.text).textSelection(.enabled)
+                            Spacer(minLength: 0)
+                            Button {
+                                editingSegment = segment
+                                editedText = segment.text
+                            } label: {
+                                Image(systemName: "pencil")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Editar este segmento")
+                        }
                     }
                 }
                 .padding(.vertical, 5)
             }
             .safeAreaInset(edge: .top) {
-                if let diarizationStatus {
-                    HStack(spacing: 8) {
-                        Image(systemName: diarizationStatus.isSuccessful ? "person.2.badge.gearshape" : "exclamationmark.triangle")
-                        Text(diarizationStatus.label)
-                            .font(.caption.bold())
-                        if let detectedSpeakerCount {
-                            Text("· \(detectedSpeakerCount) detectado\(detectedSpeakerCount == 1 ? "" : "s")")
-                                .font(.caption)
+                VStack(spacing: 0) {
+                    if let diarizationStatus {
+                        HStack(spacing: 8) {
+                            Image(systemName: diarizationStatus.isSuccessful ? "person.2.badge.gearshape" : "exclamationmark.triangle")
+                            Text(diarizationStatus.label).font(.caption.bold())
+                            if let detectedSpeakerCount { Text("· \(detectedSpeakerCount) detectado\(detectedSpeakerCount == 1 ? "" : "s")").font(.caption) }
+                            if let diarizationDetail { Text("— \(diarizationDetail)").font(.caption).lineLimit(2) }
+                            Spacer(minLength: 0)
                         }
-                        if let diarizationDetail {
-                            Text("— \(diarizationDetail)")
-                                .font(.caption)
-                                .lineLimit(2)
-                        }
-                        Spacer(minLength: 0)
+                        .foregroundStyle(diarizationStatus.isSuccessful ? Color.secondary : Color.orange)
                     }
-                    .foregroundStyle(diarizationStatus.isSuccessful ? Color.secondary : Color.orange)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
+                    HStack {
+                        Button("Deshacer", systemImage: "arrow.uturn.backward", action: undo).disabled(!canUndo)
+                        Button("Rehacer", systemImage: "arrow.uturn.forward", action: redo).disabled(!canRedo)
+                        Spacer()
+                    }
+                    .font(.caption)
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
             }
             .safeAreaInset(edge: .bottom) {
                 Text("Motor: \(transcript.engine)")
@@ -549,6 +574,13 @@ private struct TranscriptContent: View {
                     .background(.bar)
             }
             .searchable(text: $searchText, prompt: "Buscar en la transcripción")
+            .sheet(item: $editingSegment) { segment in
+                TranscriptSegmentEditor(
+                    segment: segment,
+                    text: $editedText,
+                    save: { editSegment(segment, editedText) }
+                )
+            }
         } else {
             EmptyStateView(title: "Sin transcripción", systemImage: "text.quote")
         }
@@ -567,6 +599,29 @@ private struct TranscriptContent: View {
     private func speakerColor(for name: String) -> Color {
         let hash = name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
         return Self.speakerPalette[abs(hash) % Self.speakerPalette.count]
+    }
+}
+
+private struct TranscriptSegmentEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let segment: TranscriptSegment
+    @Binding var text: String
+    let save: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Editar segmento \(segment.startTime.timestamp)").font(.headline)
+            TextEditor(text: $text).font(.body).frame(minHeight: 140)
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Guardar") { save(); dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 520)
     }
 }
 

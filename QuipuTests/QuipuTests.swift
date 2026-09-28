@@ -98,6 +98,29 @@ struct QuipuTests {
         #expect(result.diarizationStatus == .unavailable)
     }
 
+    @MainActor
+    @Test func editingTranscriptCanBeUndoneAndRedone() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuTranscriptEditTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let segment = TranscriptSegment(startTime: 0, endTime: 2, speaker: "Ana", text: "Texto inicial")
+        let session = MeetingSession(title: "Edición", status: .completed, transcript: MeetingTranscript(segments: [segment], engine: "Prueba"))
+        _ = try await repository.create(session)
+        let model = AppModel(repository: repository)
+        await model.launch()
+
+        await model.editTranscriptSegment(in: session, id: segment.id, text: "Texto corregido")
+        #expect(model.sessions.first?.transcript?.segments.first?.text == "Texto corregido")
+        #expect(model.canUndoTranscript(in: session))
+
+        await model.undoTranscriptEdit(in: session)
+        #expect(model.sessions.first?.transcript?.segments.first?.text == "Texto inicial")
+        #expect(model.canRedoTranscript(in: session))
+
+        await model.redoTranscriptEdit(in: session)
+        #expect(model.sessions.first?.transcript?.segments.first?.text == "Texto corregido")
+    }
+
     @Test func codexLoginDetectionAcceptsAuthenticatedOutputAndRejectsLoggedOutOutput() {
         let authenticated = Data("WARNING: PATH aliases unavailable\nLogged in using ChatGPT\n".utf8)
         let loggedOut = Data("Not logged in\n".utf8)

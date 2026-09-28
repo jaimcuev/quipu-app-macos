@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct PreferencesView: View {
@@ -26,6 +27,8 @@ struct PreferencesView: View {
                     switch selection {
                     case .general:
                         GeneralSettingsView()
+                    case .permissions:
+                        PermissionsSettingsView()
                     case .templates:
                         ReportTemplatesSettingsView()
                     }
@@ -75,6 +78,7 @@ private struct SettingsSidebar: View {
 
 private enum SettingsSection: String, CaseIterable, Identifiable {
     case general
+    case permissions
     case templates
 
     var id: Self { self }
@@ -82,6 +86,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: "General"
+        case .permissions: "Permisos"
         case .templates: "Plantillas"
         }
     }
@@ -89,6 +94,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: "gearshape.fill"
+        case .permissions: "hand.raised.fill"
         case .templates: "doc.text.fill"
         }
     }
@@ -96,6 +102,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .general: .gray
+        case .permissions: .green
         case .templates: .blue
         }
     }
@@ -252,6 +259,102 @@ private struct GeneralSettingsView: View {
             .padding(24)
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .top)
+        }
+    }
+}
+
+private struct PermissionsSettingsView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var microphoneGranted = false
+    @State private var screenCaptureGranted = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                SettingsGroup(
+                    title: "Permisos de captura",
+                    systemImage: "hand.raised.fill",
+                    tint: .green,
+                    trailing: {
+                        Button {
+                            refreshPermissionStatus()
+                        } label: {
+                            Label("Actualizar", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderless)
+                        .font(.callout)
+                    }
+                ) {
+                    Text("Consulta qué puede usar Quipu en esta Mac o cambia los permisos cuando lo necesites. Los cambios se hacen en Ajustes del Sistema de macOS.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+
+                    PermissionSettingsRow(
+                        title: "Micrófono",
+                        detail: "Permite grabar tu voz y el sonido que llegue a tu micrófono.",
+                        isGranted: microphoneGranted,
+                        settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+                    )
+
+                    Divider()
+
+                    PermissionSettingsRow(
+                        title: "Grabación de pantalla",
+                        detail: "Permite capturar el audio de las apps y llamadas en tu Mac.",
+                        isGranted: screenCaptureGranted,
+                        settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
+                    )
+                }
+
+                SettingsGroup(title: "Desactivar permisos", systemImage: "pause.circle.fill", tint: .orange) {
+                    Text("Para quitar un permiso temporalmente, abre Gestionar en la fila correspondiente y desactiva Quipu. Vuelve a activarlo allí cuando quieras grabar otra vez.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 640, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+        .onAppear(perform: refreshPermissionStatus)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshPermissionStatus()
+        }
+    }
+
+    private func refreshPermissionStatus() {
+        microphoneGranted = model.microphonePermissionGranted
+        screenCaptureGranted = model.screenPermissionGranted
+    }
+}
+
+private struct PermissionSettingsRow: View {
+    let title: String
+    let detail: String
+    let isGranted: Bool
+    let settingsURL: String
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: isGranted ? "checkmark.circle.fill" : "xmark.circle.fill")
+                .font(.title3)
+                .foregroundStyle(isGranted ? .green : .orange)
+                .frame(width: 24)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fontWeight(.medium)
+                Text(isGranted ? "Permitido · \(detail)" : "No permitido · \(detail)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 12)
+
+            Button("Gestionar") {
+                guard let url = URL(string: settingsURL) else { return }
+                NSWorkspace.shared.open(url)
+            }
+            .controlSize(.small)
         }
     }
 }
