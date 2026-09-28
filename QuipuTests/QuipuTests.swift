@@ -77,6 +77,26 @@ struct QuipuTests {
         #expect(report.markdown(transcript: transcript).contains("## Transcripción"))
     }
 
+    @Test func processingPipelineAlignsEachSourceToItsCaptureStart() async throws {
+        let pipeline = MeetingProcessingPipeline(
+            transcription: DualTrackTranscriptionService(),
+            diarization: PassthroughDiarizationService()
+        )
+
+        let transcript = try await pipeline.run(
+            microphoneURL: nil,
+            systemAudioURL: nil,
+            duration: 30,
+            microphoneStartOffset: 0.2,
+            systemAudioStartOffset: 1.4,
+            speakerActivity: [],
+            onStageChange: { _ in }
+        )
+
+        #expect(transcript.segments[0].startTime == 0.2)
+        #expect(transcript.segments[1].startTime == 1.4)
+    }
+
     @Test func codexLoginDetectionAcceptsAuthenticatedOutputAndRejectsLoggedOutOutput() {
         let authenticated = Data("WARNING: PATH aliases unavailable\nLogged in using ChatGPT\n".utf8)
         let loggedOut = Data("Not logged in\n".utf8)
@@ -130,6 +150,48 @@ struct QuipuTests {
         await model.retranscribe(savedSession)
         #expect(model.sessions.first?.status == .completed)
         #expect(model.sessions.first?.transcript != nil)
+    }
+
+    @MainActor
+    @Test func launchRecoversAnInterruptedRecordingWhenAudioExists() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuRecoveryTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let interrupted = MeetingSession(
+            title: "Grabación interrumpida",
+            status: .recording,
+            microphoneFileName: "microphone.caf"
+        )
+        let folder = try await repository.create(interrupted)
+        FileManager.default.createFile(atPath: folder.appendingPathComponent("microphone.caf").path, contents: Data([0]))
+
+        let model = AppModel(repository: repository)
+        await model.launch()
+
+        #expect(model.sessions.first?.status == .readyToProcess)
+        #expect(model.sessions.first?.errorMessage?.contains("interrumpió") == true)
+    }
+
+    @MainActor
+    @Test func launchRecoversInterruptedProcessingWithTranscript() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuProcessingRecoveryTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let transcript = MeetingTranscript(segments: [], engine: "whisper.cpp · local")
+        let interrupted = MeetingSession(
+            title: "Reporte interrumpido",
+            status: .processing,
+            transcript: transcript
+        )
+        _ = try await repository.create(interrupted)
+
+        let model = AppModel(repository: repository)
+        await model.launch()
+
+        #expect(model.sessions.first?.status == .completed)
+        #expect(model.sessions.first?.transcript?.segments == transcript.segments)
+        #expect(model.sessions.first?.transcript?.engine == transcript.engine)
+        #expect(model.sessions.first?.errorMessage?.contains("transcripción") == true)
     }
 
     @MainActor
@@ -547,6 +609,22 @@ private struct TranscriptionMustNotRunService: TranscriptionService {
         duration: TimeInterval
     ) async throws -> MeetingTranscript {
         throw CancellationError()
+    }
+}
+
+private struct DualTrackTranscriptionService: TranscriptionService {
+    func transcribe(
+        microphoneURL: URL?,
+        systemAudioURL: URL?,
+        duration: TimeInterval
+    ) async throws -> MeetingTranscript {
+        MeetingTranscript(
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 2, speaker: "Tú", text: "Micrófono"),
+                TranscriptSegment(startTime: 0, endTime: 2, speaker: "Hablante 1", text: "Sistema")
+            ],
+            engine: "Prueba"
+        )
     }
 }
 

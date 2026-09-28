@@ -180,6 +180,13 @@ private struct SessionHeader: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                if let message = session.errorMessage,
+                   session.status == .readyToProcess || session.status == .completed {
+                    Label(message, systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             StatusBadge(status: session.status)

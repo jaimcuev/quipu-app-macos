@@ -167,6 +167,10 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     var status: Status
     var microphoneFileName: String?
     var systemAudioFileName: String?
+    /// Wall-clock markers captured immediately after each recorder starts. They let the
+    /// transcript place independently-recorded sources on the same meeting timeline.
+    var microphoneStartedAt: Date?
+    var systemAudioStartedAt: Date?
     var speakerActivity: [SpeakerActivityEvent]?
     var transcript: MeetingTranscript?
     var reports: [MeetingReportRecord]?
@@ -183,6 +187,8 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         status: Status = .recording,
         microphoneFileName: String? = nil,
         systemAudioFileName: String? = nil,
+        microphoneStartedAt: Date? = nil,
+        systemAudioStartedAt: Date? = nil,
         speakerActivity: [SpeakerActivityEvent]? = nil,
         transcript: MeetingTranscript? = nil,
         reports: [MeetingReportRecord]? = nil,
@@ -197,6 +203,8 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         self.status = status
         self.microphoneFileName = microphoneFileName
         self.systemAudioFileName = systemAudioFileName
+        self.microphoneStartedAt = microphoneStartedAt
+        self.systemAudioStartedAt = systemAudioStartedAt
         self.speakerActivity = speakerActivity
         self.transcript = transcript
         self.reports = reports

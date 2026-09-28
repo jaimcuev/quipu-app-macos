@@ -154,7 +154,8 @@ final class AppModel: ObservableObject {
 
     func reload() async {
         do {
-            sessions = try await repository.sessions()
+            let storedSessions = try await repository.sessions()
+            sessions = try await recoverInterruptedSessions(in: storedSessions)
             if selection == nil { selection = sessions.first?.id }
         } catch {
             alertMessage = error.localizedDescription
@@ -193,6 +194,11 @@ final class AppModel: ObservableObject {
                     let name = "microphone.caf"
                     try await microphone.startRecording(to: folder.appendingPathComponent(name))
                     session.microphoneFileName = name
+                    session.microphoneStartedAt = .now
+                    // Persist each source as soon as it starts. If Quipu is interrupted while
+                    // the second source is being configured, the first recording remains
+                    // discoverable and can be recovered on the next launch.
+                    try await repository.save(session)
                     captureStatus.microphone = .recording
                     startedSources += 1
                 } catch {
@@ -206,6 +212,8 @@ final class AppModel: ObservableObject {
                     let name = "system-audio.m4a"
                     try await systemAudio.startRecording(to: folder.appendingPathComponent(name))
                     session.systemAudioFileName = name
+                    session.systemAudioStartedAt = .now
+                    try await repository.save(session)
                     captureStatus.systemAudio = .recording
                     startedSources += 1
                 } catch {
@@ -459,6 +467,8 @@ final class AppModel: ObservableObject {
                 microphoneURL: microphoneURL,
                 systemAudioURL: systemURL,
                 duration: session.duration,
+                microphoneStartOffset: session.microphoneStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
+                systemAudioStartOffset: session.systemAudioStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
                 speakerActivity: session.speakerActivity ?? [],
                 onStageChange: { [weak self] stage in self?.processingStage = stage }
             )
@@ -632,6 +642,53 @@ final class AppModel: ObservableObject {
         } catch {
             Self.logger.error("No se pudo guardar la sesión \(session.id.uuidString, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// A process cannot reliably finalize its audio containers after an app crash or a forced
+    /// quit. On the next launch, turn those stale in-progress states into an actionable state
+    /// instead of leaving a meeting permanently labelled as recording/processing. Sessions with
+    /// a transcript keep it; sessions with recoverable audio can be transcribed again.
+    private func recoverInterruptedSessions(in storedSessions: [MeetingSession]) async throws -> [MeetingSession] {
+        var recovered = storedSessions
+
+        for index in recovered.indices {
+            var session = recovered[index]
+            // `reload()` is also used to refresh the sidebar while a recording is active.
+            // That live in-memory session is not abandoned, so it must never be recovered.
+            guard session.id != currentSession?.id else { continue }
+            let folder = repository.directory(for: session.id)
+            let hasAudio = [session.microphoneFileName, session.systemAudioFileName]
+                .compactMap { $0 }
+                .contains { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) }
+
+            switch session.status {
+            case .recording:
+                if hasAudio {
+                    session.status = .readyToProcess
+                    session.errorMessage = "La grabación se interrumpió antes de cerrarse. Revisa el audio y vuelve a procesarla."
+                } else {
+                    session.status = .failed
+                    session.errorMessage = "La grabación se interrumpió y no se encontró un archivo de audio recuperable."
+                }
+            case .processing:
+                if session.transcript != nil {
+                    session.status = .completed
+                    session.errorMessage = "El procesamiento se interrumpió después de guardar la transcripción. Puedes generar o volver a generar reportes."
+                } else if hasAudio {
+                    session.status = .readyToProcess
+                    session.errorMessage = "El procesamiento se interrumpió. El audio quedó guardado y puedes reintentarlo."
+                } else {
+                    session.status = .failed
+                    session.errorMessage = "El procesamiento se interrumpió y no se encontró audio ni transcripción para recuperar."
+                }
+            case .readyToProcess, .completed, .failed:
+                continue
+            }
+
+            try await repository.save(session)
+            recovered[index] = session
+        }
+        return recovered
     }
 
     func resetError() {
