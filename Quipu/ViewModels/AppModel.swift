@@ -701,6 +701,14 @@ final class AppModel: ObservableObject {
         exportService.copyReport(record, from: session)
     }
 
+    func copyTranscript(_ session: MeetingSession) {
+        exportService.copyTranscript(session)
+    }
+
+    func copyTranscriptSegment(_ segment: TranscriptSegment) {
+        exportService.copyTranscriptSegment(segment)
+    }
+
     func saveReportTemplate(_ template: ReportTemplate) {
         var value = template
         value.name = value.name.trimmingCharacters(in: .whitespacesAndNewlines)

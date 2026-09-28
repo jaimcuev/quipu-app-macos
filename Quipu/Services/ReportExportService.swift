@@ -48,6 +48,15 @@ struct ReportExportService {
         NSPasteboard.general.setString(record.report.markdown(transcript: session.transcript), forType: .string)
     }
 
+    func copyTranscript(_ session: MeetingSession) {
+        guard let transcript = session.transcript else { return }
+        copy(transcript.plainText)
+    }
+
+    func copyTranscriptSegment(_ segment: TranscriptSegment) {
+        copy("[\(segment.startTime.timestamp)] \(segment.speaker): \(segment.text)")
+    }
+
     func openFolder(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
@@ -64,5 +73,10 @@ struct ReportExportService {
         } catch {
             return error.localizedDescription
         }
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }

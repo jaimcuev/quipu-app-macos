@@ -53,7 +53,9 @@ struct SessionDetailView: View {
                             Task { await model.editTranscriptSegment(in: session, id: segment.id, text: text) }
                         },
                         undo: { Task { await model.undoTranscriptEdit(in: session) } },
-                        redo: { Task { await model.redoTranscriptEdit(in: session) } }
+                        redo: { Task { await model.redoTranscriptEdit(in: session) } },
+                        copyTranscript: { model.copyTranscript(session) },
+                        copySegment: { segment in model.copyTranscriptSegment(segment) }
                     ) { from, to in
                         Task { await model.renameSpeaker(in: session, from: from, to: to) }
                     }
@@ -503,9 +505,12 @@ private struct TranscriptContent: View {
     let editSegment: (TranscriptSegment, String) -> Void
     let undo: () -> Void
     let redo: () -> Void
+    let copyTranscript: () -> Void
+    let copySegment: (TranscriptSegment) -> Void
     let renameSpeaker: (String, String) -> Void
     @State private var editingSegment: TranscriptSegment?
     @State private var editedText = ""
+    @State private var copiedMessage: String?
 
     var body: some View {
         if let transcript {
@@ -536,6 +541,14 @@ private struct TranscriptContent: View {
                             }
                             .buttonStyle(.borderless)
                             .help("Editar este segmento")
+                            Button {
+                                copySegment(segment)
+                                copiedMessage = "Segmento copiado"
+                            } label: {
+                                Image(systemName: "doc.on.doc")
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Copiar este segmento")
                         }
                     }
                 }
@@ -556,7 +569,12 @@ private struct TranscriptContent: View {
                     HStack {
                         Button("Deshacer", systemImage: "arrow.uturn.backward", action: undo).disabled(!canUndo)
                         Button("Rehacer", systemImage: "arrow.uturn.forward", action: redo).disabled(!canRedo)
+                        Button("Copiar transcripción", systemImage: "doc.on.doc") {
+                            copyTranscript()
+                            copiedMessage = "Transcripción copiada"
+                        }
                         Spacer()
+                        if let copiedMessage { Text(copiedMessage).foregroundStyle(.secondary) }
                     }
                     .font(.caption)
                 }
