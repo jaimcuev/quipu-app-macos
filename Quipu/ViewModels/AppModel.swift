@@ -49,6 +49,7 @@ final class AppModel: ObservableObject {
     @Published var selection: UUID?
     @Published private(set) var phase: RecordingPhase = .idle
     @Published private(set) var captureStatus = AudioCaptureStatus()
+    @Published private(set) var captureSilenceWarning: String?
     @Published private(set) var processingStage: ProcessingStage?
     @Published var alertMessage: String?
     @Published var isPresentingRecordingSetup = false
@@ -72,6 +73,11 @@ final class AppModel: ObservableObject {
     private var currentSession: MeetingSession?
     private var timer: Timer?
     private var activeTask: Task<Void, Never>?
+    private var microphoneLastAudibleAt: Date?
+    private var systemAudioLastAudibleAt: Date?
+
+    private static let silenceAlertThreshold: TimeInterval = 60
+    private static let audibleLevelThreshold: Float = 0.02
 
     init(
         repository: any MeetingRepository = LocalMeetingRepository(),
@@ -92,10 +98,10 @@ final class AppModel: ObservableObject {
         self.analysisOverride = analysis
 
         self.microphone.levelHandler = { [weak self] value in
-            Task { @MainActor in self?.captureStatus.microphoneLevel = value }
+            Task { @MainActor in self?.recordLevel(value, from: .microphone) }
         }
         self.systemAudio.levelHandler = { [weak self] value in
-            Task { @MainActor in self?.captureStatus.systemAudioLevel = value }
+            Task { @MainActor in self?.recordLevel(value, from: .systemAudio) }
         }
     }
 
@@ -200,6 +206,7 @@ final class AppModel: ObservableObject {
                     // discoverable and can be recovered on the next launch.
                     try await repository.save(session)
                     captureStatus.microphone = .recording
+                    microphoneLastAudibleAt = .now
                     startedSources += 1
                 } catch {
                     captureStatus.microphone = .failed
@@ -215,6 +222,7 @@ final class AppModel: ObservableObject {
                     session.systemAudioStartedAt = .now
                     try await repository.save(session)
                     captureStatus.systemAudio = .recording
+                    systemAudioLastAudibleAt = .now
                     startedSources += 1
                 } catch {
                     captureStatus.systemAudio = .failed
@@ -263,6 +271,9 @@ final class AppModel: ObservableObject {
         async let systemStop: Void = systemAudio.stopRecording()
         _ = await (micStop, systemStop)
         captureStatus = AudioCaptureStatus()
+        captureSilenceWarning = nil
+        microphoneLastAudibleAt = nil
+        systemAudioLastAudibleAt = nil
         session.status = .readyToProcess
         currentSession = nil
         await saveIgnoringErrors(session)
@@ -709,8 +720,45 @@ final class AppModel: ObservableObject {
             Task { @MainActor in
                 guard let self, let session = self.currentSession else { return }
                 self.elapsedTimer.value = Date.now.timeIntervalSince(session.startedAt)
+                self.updateCaptureSilenceWarning(now: .now)
             }
         }
+    }
+
+    private enum CaptureSource {
+        case microphone
+        case systemAudio
+    }
+
+    private func recordLevel(_ value: Float, from source: CaptureSource) {
+        switch source {
+        case .microphone:
+            captureStatus.microphoneLevel = value
+            if value >= Self.audibleLevelThreshold { microphoneLastAudibleAt = .now }
+        case .systemAudio:
+            captureStatus.systemAudioLevel = value
+            if value >= Self.audibleLevelThreshold { systemAudioLastAudibleAt = .now }
+        }
+    }
+
+    /// Silence is preserved in the recording; this only warns after sustained absence of
+    /// audible signal so the user can verify the selected capture source before stopping.
+    private func updateCaptureSilenceWarning(now: Date) {
+        var silentSources: [String] = []
+        if captureStatus.microphone == .recording,
+           let lastAudible = microphoneLastAudibleAt,
+           now.timeIntervalSince(lastAudible) >= Self.silenceAlertThreshold {
+            silentSources.append("micrófono")
+        }
+        if captureStatus.systemAudio == .recording,
+           let lastAudible = systemAudioLastAudibleAt,
+           now.timeIntervalSince(lastAudible) >= Self.silenceAlertThreshold {
+            silentSources.append("audio del sistema")
+        }
+        let warning = silentSources.isEmpty
+            ? nil
+            : "No se detecta señal audible en \(silentSources.joined(separator: " y ")) desde hace más de un minuto."
+        if captureSilenceWarning != warning { captureSilenceWarning = warning }
     }
 
     private static func mergingNames(_ lhs: [String], _ rhs: [String]) -> [String] {

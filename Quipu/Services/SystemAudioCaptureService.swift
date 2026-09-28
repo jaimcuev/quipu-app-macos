@@ -122,6 +122,35 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
     }
 
     private static func audioLevel(_ sampleBuffer: CMSampleBuffer) -> Float {
-        sampleBuffer.numSamples > 0 ? 0.35 : 0
+        guard let formatDescription = CMSampleBufferGetFormatDescription(sampleBuffer),
+              let streamDescription = CMAudioFormatDescriptionGetStreamBasicDescription(formatDescription)?.pointee,
+              streamDescription.mFormatID == kAudioFormatLinearPCM,
+              streamDescription.mBitsPerChannel == 32,
+              streamDescription.mFormatFlags & kAudioFormatFlagIsFloat != 0,
+              let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer)
+        else { return 0 }
+
+        var byteCount = 0
+        var dataPointer: UnsafeMutablePointer<Int8>?
+        guard CMBlockBufferGetDataPointer(
+            blockBuffer,
+            atOffset: 0,
+            lengthAtOffsetOut: nil,
+            totalLengthOut: &byteCount,
+            dataPointerOut: &dataPointer
+        ) == noErr,
+        let dataPointer,
+        byteCount >= MemoryLayout<Float>.size
+        else { return 0 }
+
+        let samples = UnsafeRawPointer(dataPointer).assumingMemoryBound(to: Float.self)
+        let sampleCount = byteCount / MemoryLayout<Float>.size
+        var sum: Float = 0
+        for index in 0 ..< sampleCount {
+            let sample = samples[index]
+            sum += sample * sample
+        }
+        let rms = sqrt(sum / Float(sampleCount))
+        return min(1, max(0, (20 * log10(max(rms, 0.000_001)) + 60) / 60))
     }
 }

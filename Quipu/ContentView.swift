@@ -34,6 +34,7 @@ struct ContentView: View {
                         phase: model.phase,
                         elapsedTimer: model.elapsedTimer,
                         processingStage: model.processingStage,
+                        captureSilenceWarning: model.captureSilenceWarning,
                         startRecording: { model.isPresentingRecordingSetup = true },
                         stopRecording: { Task { await model.stopRecording() } },
                         cancelProcessing: { model.cancelProcessing() }
@@ -261,6 +262,7 @@ private struct RecordingControl: View {
     let phase: AppModel.RecordingPhase
     @ObservedObject var elapsedTimer: RecordingElapsedTimer
     let processingStage: ProcessingStage?
+    let captureSilenceWarning: String?
     let startRecording: () -> Void
     let stopRecording: () -> Void
     let cancelProcessing: () -> Void
@@ -269,9 +271,18 @@ private struct RecordingControl: View {
         Group {
             switch phase {
             case .recording:
-                Button(action: stopRecording) {
-                    Label("Detener \(elapsedTimer.value.clock)", systemImage: "stop.circle.fill")
-                        .foregroundStyle(.red)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Button(action: stopRecording) {
+                        Label("Detener \(elapsedTimer.value.clock)", systemImage: "stop.circle.fill")
+                            .foregroundStyle(.red)
+                    }
+                    if let captureSilenceWarning {
+                        Label(captureSilenceWarning, systemImage: "exclamationmark.triangle")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                            .frame(maxWidth: 320, alignment: .trailing)
+                            .multilineTextAlignment(.trailing)
+                    }
                 }
                 .help("Detener y guardar la grabación; podrás procesarla cuando quieras")
             case .preparing, .processing:
