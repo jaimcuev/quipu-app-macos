@@ -193,7 +193,7 @@ private struct SessionHeader: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 if let message = session.errorMessage,
-                   session.status == .readyToProcess || session.status == .completed {
+                   session.status == .readyToProcess {
                     Label(message, systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundStyle(.orange)

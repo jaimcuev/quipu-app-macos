@@ -804,6 +804,7 @@ final class AppModel: ObservableObject {
     /// a transcript keep it; sessions with recoverable audio can be transcribed again.
     private func recoverInterruptedSessions(in storedSessions: [MeetingSession]) async throws -> [MeetingSession] {
         var recovered = storedSessions
+        let legacyRecoveredTranscriptMessage = "El procesamiento se interrumpió después de guardar la transcripción. Puedes generar o volver a generar reportes."
 
         for index in recovered.indices {
             var session = recovered[index]
@@ -827,7 +828,10 @@ final class AppModel: ObservableObject {
             case .processing:
                 if session.transcript != nil {
                     session.status = .completed
-                    session.errorMessage = "El procesamiento se interrumpió después de guardar la transcripción. Puedes generar o volver a generar reportes."
+                    // The transcript makes this session fully usable. Persisting an
+                    // error for it made completed sessions look broken and could
+                    // destabilize the navigation layout when the message rendered.
+                    session.errorMessage = nil
                 } else if hasAudio {
                     session.status = .readyToProcess
                     session.errorMessage = "El procesamiento se interrumpió. El audio quedó guardado y puedes reintentarlo."
@@ -835,6 +839,9 @@ final class AppModel: ObservableObject {
                     session.status = .failed
                     session.errorMessage = "El procesamiento se interrumpió y no se encontró audio ni transcripción para recuperar."
                 }
+            case .completed where session.errorMessage == legacyRecoveredTranscriptMessage:
+                // Clean up the informational recovery message saved by older builds.
+                session.errorMessage = nil
             case .readyToProcess, .completed, .failed:
                 continue
             }

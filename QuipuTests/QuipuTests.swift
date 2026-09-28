@@ -215,7 +215,7 @@ struct QuipuTests {
         #expect(model.sessions.first?.status == .completed)
         #expect(model.sessions.first?.transcript?.segments == transcript.segments)
         #expect(model.sessions.first?.transcript?.engine == transcript.engine)
-        #expect(model.sessions.first?.errorMessage?.contains("transcripción") == true)
+        #expect(model.sessions.first?.errorMessage == nil)
     }
 
     @MainActor
