@@ -51,7 +51,7 @@ struct ContentView: View {
                         .layoutPriority(1)
                     Picker("Mostrar", selection: $filter) {
                         ForEach(SessionFilter.allCases) { filter in
-                            Text(filter.title).tag(filter)
+                            Text("\(filter.compactTitle) \(filter.count(in: model.sessions))").tag(filter)
                         }
                     }
                     .labelsHidden()
@@ -251,6 +251,19 @@ private enum SessionFilter: String, CaseIterable, Identifiable {
         case .active: "En curso"
         case .failed: "Con error"
         }
+    }
+
+    /// Short labels keep the count visible in the narrow segmented sidebar control.
+    var compactTitle: String {
+        switch self {
+        case .active: "Curso"
+        case .failed: "Error"
+        case .all, .completed: title
+        }
+    }
+
+    func count(in sessions: [MeetingSession]) -> Int {
+        sessions.count { includes($0.status) }
     }
 
     func includes(_ status: MeetingSession.Status) -> Bool {
