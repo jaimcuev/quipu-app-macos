@@ -17,7 +17,7 @@ struct MeetingProcessingPipeline {
         systemAudioStartOffset: TimeInterval,
         speakerActivity: [SpeakerActivityEvent],
         onStageChange: (ProcessingStage) -> Void
-    ) async throws -> MeetingTranscript {
+    ) async throws -> MeetingProcessingResult {
         var transcript = try await transcription.transcribe(
             microphoneURL: microphoneURL,
             systemAudioURL: systemAudioURL,
@@ -29,8 +29,17 @@ struct MeetingProcessingPipeline {
             systemAudioStartOffset: systemAudioStartOffset
         )
         onStageChange(.identifyingSpeakers)
-        transcript = try await diarization.diarize(transcript, systemAudioURL: systemAudioURL)
-        return speakerAttribution.apply(to: transcript, events: speakerActivity, sessionDuration: duration)
+        let diarizationResult = try await diarization.diarize(transcript, systemAudioURL: systemAudioURL)
+        return MeetingProcessingResult(
+            transcript: speakerAttribution.apply(
+                to: diarizationResult.transcript,
+                events: speakerActivity,
+                sessionDuration: duration
+            ),
+            diarizationStatus: diarizationResult.status,
+            diarizationDetail: diarizationResult.detail,
+            detectedSpeakerCount: diarizationResult.detectedSpeakerCount
+        )
     }
 
     /// Whisper reports time relative to each input file. Quipu writes microphone and system
@@ -62,4 +71,11 @@ struct MeetingProcessingPipeline {
         }
         return aligned
     }
+}
+
+struct MeetingProcessingResult: Sendable {
+    var transcript: MeetingTranscript
+    var diarizationStatus: SpeakerDiarizationStatus
+    var diarizationDetail: String
+    var detectedSpeakerCount: Int?
 }

@@ -19,7 +19,14 @@ struct MockTranscriptionService: TranscriptionService {
 }
 
 struct PassthroughDiarizationService: SpeakerDiarizationService {
-    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> MeetingTranscript { transcript }
+    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> DiarizationResult {
+        DiarizationResult(
+            transcript: transcript,
+            status: .unavailable,
+            detail: "No se configuró un motor de identificación de hablantes.",
+            detectedSpeakerCount: nil
+        )
+    }
 }
 
 struct LocalWhisperTranscriptionService: TranscriptionService {

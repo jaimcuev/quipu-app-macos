@@ -42,6 +42,9 @@ struct SessionDetailView: View {
                 case .transcript:
                     TranscriptContent(
                         transcript: session.transcript,
+                        diarizationStatus: session.diarizationStatus,
+                        diarizationDetail: session.diarizationDetail,
+                        detectedSpeakerCount: session.detectedSpeakerCount,
                         searchText: $transcriptSearch,
                         speakerChoices: speakerChoices
                     ) { from, to in
@@ -483,6 +486,9 @@ private struct ReportTemplatePickerSheet: View {
 
 private struct TranscriptContent: View {
     let transcript: MeetingTranscript?
+    let diarizationStatus: SpeakerDiarizationStatus?
+    let diarizationDetail: String?
+    let detectedSpeakerCount: Int?
     @Binding var searchText: String
     let speakerChoices: [String]
     let renameSpeaker: (String, String) -> Void
@@ -509,6 +515,30 @@ private struct TranscriptContent: View {
                     }
                 }
                 .padding(.vertical, 5)
+            }
+            .safeAreaInset(edge: .top) {
+                if let diarizationStatus {
+                    HStack(spacing: 8) {
+                        Image(systemName: diarizationStatus.isSuccessful ? "person.2.badge.gearshape" : "exclamationmark.triangle")
+                        Text(diarizationStatus.label)
+                            .font(.caption.bold())
+                        if let detectedSpeakerCount {
+                            Text("· \(detectedSpeakerCount) detectado\(detectedSpeakerCount == 1 ? "" : "s")")
+                                .font(.caption)
+                        }
+                        if let diarizationDetail {
+                            Text("— \(diarizationDetail)")
+                                .font(.caption)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(diarizationStatus.isSuccessful ? Color.secondary : Color.orange)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+                }
             }
             .safeAreaInset(edge: .bottom) {
                 Text("Motor: \(transcript.engine)")

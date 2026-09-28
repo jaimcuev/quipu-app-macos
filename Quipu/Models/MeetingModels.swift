@@ -140,6 +140,26 @@ struct MeetingReportRecord: Identifiable, Codable, Hashable, Sendable {
     var report: MeetingReport
 }
 
+enum SpeakerDiarizationStatus: String, Codable, Hashable, Sendable {
+    case applied
+    case notNeeded
+    case unavailable
+    case failed
+    case noSpeakersDetected
+
+    var label: String {
+        switch self {
+        case .applied: "Hablantes identificados"
+        case .notNeeded: "Identificación de hablantes no necesaria"
+        case .unavailable: "Identificación de hablantes no disponible"
+        case .failed: "No se pudo identificar hablantes"
+        case .noSpeakersDetected: "No se detectaron hablantes distintos"
+        }
+    }
+
+    var isSuccessful: Bool { self == .applied || self == .notNeeded }
+}
+
 struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     enum Status: String, Codable, Sendable {
         case recording
@@ -171,6 +191,9 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     /// transcript place independently-recorded sources on the same meeting timeline.
     var microphoneStartedAt: Date?
     var systemAudioStartedAt: Date?
+    var diarizationStatus: SpeakerDiarizationStatus?
+    var diarizationDetail: String?
+    var detectedSpeakerCount: Int?
     var speakerActivity: [SpeakerActivityEvent]?
     var transcript: MeetingTranscript?
     var reports: [MeetingReportRecord]?
@@ -189,6 +212,9 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         systemAudioFileName: String? = nil,
         microphoneStartedAt: Date? = nil,
         systemAudioStartedAt: Date? = nil,
+        diarizationStatus: SpeakerDiarizationStatus? = nil,
+        diarizationDetail: String? = nil,
+        detectedSpeakerCount: Int? = nil,
         speakerActivity: [SpeakerActivityEvent]? = nil,
         transcript: MeetingTranscript? = nil,
         reports: [MeetingReportRecord]? = nil,
@@ -205,6 +231,9 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         self.systemAudioFileName = systemAudioFileName
         self.microphoneStartedAt = microphoneStartedAt
         self.systemAudioStartedAt = systemAudioStartedAt
+        self.diarizationStatus = diarizationStatus
+        self.diarizationDetail = diarizationDetail
+        self.detectedSpeakerCount = detectedSpeakerCount
         self.speakerActivity = speakerActivity
         self.transcript = transcript
         self.reports = reports

@@ -4,9 +4,9 @@ import Foundation
 /// distinct speakers using pyannote.audio, running fully offline in a local Python venv
 /// at ~/Library/Application Support/Quipu/pyannote-venv (see RuntimeDiagnosticsService).
 ///
-/// Any missing prerequisite (venv, model, HF token, or a processing failure) causes this
-/// service to silently fall back to the original transcript rather than failing the whole
-/// pipeline — diarization is an enhancement, not a requirement for a usable transcript.
+/// Any missing prerequisite (venv, model, HF token, or a processing failure) preserves the
+/// original transcript rather than failing the whole pipeline. The outcome is returned so the
+/// UI can clearly distinguish that fallback from successful speaker identification.
 struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
     private struct DiarizationTurn: Decodable {
         let start: Double
@@ -19,7 +19,7 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
 
     private let preparation = AudioPreparationService()
 
-    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> MeetingTranscript {
+    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> DiarizationResult {
         try await runCancellable { token in
             try diarizeLocally(transcript, systemAudioURL: systemAudioURL, cancellationToken: token)
         }
@@ -32,13 +32,19 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
         _ transcript: MeetingTranscript,
         systemAudioURL: URL?,
         cancellationToken: ProcessCancellationToken
-    ) throws -> MeetingTranscript {
-        guard let systemAudioURL, FileManager.default.fileExists(atPath: systemAudioURL.path) else { return transcript }
-        guard transcript.segments.contains(where: { $0.speaker.localizedCaseInsensitiveContains("Hablante") }) else {
-            return transcript
+    ) throws -> DiarizationResult {
+        guard let systemAudioURL, FileManager.default.fileExists(atPath: systemAudioURL.path) else {
+            return result(transcript, .notNeeded, "La sesión no tiene audio del sistema para separar voces.")
         }
-        guard let pythonURL = RuntimeDiagnosticsService.pyannotePythonURL() else { return transcript }
-        guard let token = RuntimeDiagnosticsService.hfToken() else { return transcript }
+        guard transcript.segments.contains(where: { $0.speaker.localizedCaseInsensitiveContains("Hablante") }) else {
+            return result(transcript, .notNeeded, "La transcripción ya no contiene etiquetas genéricas de hablante.")
+        }
+        guard let pythonURL = RuntimeDiagnosticsService.pyannotePythonURL() else {
+            return result(transcript, .unavailable, "No se encontró el entorno local de pyannote.")
+        }
+        guard let token = RuntimeDiagnosticsService.hfToken() else {
+            return result(transcript, .unavailable, "Falta el token de Hugging Face necesario para el modelo local.")
+        }
 
         let folder = systemAudioURL.deletingLastPathComponent()
         let inputURL = folder.appendingPathComponent("diarize-input.wav")
@@ -54,11 +60,13 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
             try preparation.prepare(inputURL: systemAudioURL, outputURL: inputURL)
             try Self.writeScriptIfNeeded()
         } catch {
-            return transcript
+            return result(transcript, .failed, "No se pudo preparar el audio para identificar hablantes.")
         }
 
         FileManager.default.createFile(atPath: logURL.path, contents: nil)
-        guard let logHandle = try? FileHandle(forWritingTo: logURL) else { return transcript }
+        guard let logHandle = try? FileHandle(forWritingTo: logURL) else {
+            return result(transcript, .failed, "No se pudo iniciar el registro de diarización.")
+        }
         defer { try? logHandle.close() }
 
         let process = Process()
@@ -80,7 +88,7 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
             try process.waitUntilExit(timeout: Self.timeout)
         } catch {
             if cancellationToken.wasCancelled { throw CancellationError() }
-            return transcript
+            return result(transcript, .failed, "Pyannote no pudo completar la identificación de hablantes.")
         }
         if cancellationToken.wasCancelled { throw CancellationError() }
 
@@ -88,9 +96,28 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
               let data = try? Data(contentsOf: outputURL),
               let turns = try? JSONDecoder().decode([DiarizationTurn].self, from: data),
               !turns.isEmpty
-        else { return transcript }
+        else { return result(transcript, .noSpeakersDetected, "Pyannote no encontró voces separables en el audio del sistema.") }
 
-        return Self.apply(turns: turns, to: transcript)
+        return result(
+            Self.apply(turns: turns, to: transcript),
+            .applied,
+            "Pyannote separó las voces detectadas localmente.",
+            speakerCount: Set(turns.map(\.speaker)).count
+        )
+    }
+
+    private func result(
+        _ transcript: MeetingTranscript,
+        _ status: SpeakerDiarizationStatus,
+        _ detail: String,
+        speakerCount: Int? = nil
+    ) -> DiarizationResult {
+        DiarizationResult(
+            transcript: transcript,
+            status: status,
+            detail: detail,
+            detectedSpeakerCount: speakerCount
+        )
     }
 
     private static func apply(turns: [DiarizationTurn], to transcript: MeetingTranscript) -> MeetingTranscript {

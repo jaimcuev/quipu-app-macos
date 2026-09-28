@@ -463,7 +463,7 @@ final class AppModel: ObservableObject {
             let folder = repository.directory(for: session.id)
             let microphoneURL = session.microphoneFileName.map { folder.appendingPathComponent($0) }
             let systemURL = session.systemAudioFileName.map { folder.appendingPathComponent($0) }
-            session.transcript = try await processingPipeline.run(
+            let result = try await processingPipeline.run(
                 microphoneURL: microphoneURL,
                 systemAudioURL: systemURL,
                 duration: session.duration,
@@ -472,6 +472,10 @@ final class AppModel: ObservableObject {
                 speakerActivity: session.speakerActivity ?? [],
                 onStageChange: { [weak self] stage in self?.processingStage = stage }
             )
+            session.transcript = result.transcript
+            session.diarizationStatus = result.diarizationStatus
+            session.diarizationDetail = result.diarizationDetail
+            session.detectedSpeakerCount = result.detectedSpeakerCount
             session.status = .completed
             try await repository.save(session)
 

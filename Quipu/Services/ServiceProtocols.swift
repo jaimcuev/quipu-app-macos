@@ -37,7 +37,14 @@ protocol TranscriptionService: Sendable {
 }
 
 protocol SpeakerDiarizationService: Sendable {
-    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> MeetingTranscript
+    func diarize(_ transcript: MeetingTranscript, systemAudioURL: URL?) async throws -> DiarizationResult
+}
+
+struct DiarizationResult: Sendable {
+    var transcript: MeetingTranscript
+    var status: SpeakerDiarizationStatus
+    var detail: String
+    var detectedSpeakerCount: Int?
 }
 
 protocol MeetingAnalysisService: Sendable {

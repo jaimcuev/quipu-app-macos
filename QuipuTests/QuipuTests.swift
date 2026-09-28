@@ -83,7 +83,7 @@ struct QuipuTests {
             diarization: PassthroughDiarizationService()
         )
 
-        let transcript = try await pipeline.run(
+        let result = try await pipeline.run(
             microphoneURL: nil,
             systemAudioURL: nil,
             duration: 30,
@@ -93,8 +93,9 @@ struct QuipuTests {
             onStageChange: { _ in }
         )
 
-        #expect(transcript.segments[0].startTime == 0.2)
-        #expect(transcript.segments[1].startTime == 1.4)
+        #expect(result.transcript.segments[0].startTime == 0.2)
+        #expect(result.transcript.segments[1].startTime == 1.4)
+        #expect(result.diarizationStatus == .unavailable)
     }
 
     @Test func codexLoginDetectionAcceptsAuthenticatedOutputAndRejectsLoggedOutOutput() {
