@@ -657,7 +657,11 @@ private final class StubCaptureService: AudioCaptureService, @unchecked Sendable
 
     func startRecording(to url: URL) async throws {
         started = true
-        try Data("audio".utf8).write(to: url)
+        let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1)!
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160)!
+        buffer.frameLength = 160
+        try file.write(from: buffer)
     }
 
     func stopRecording() async {

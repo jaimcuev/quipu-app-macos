@@ -576,8 +576,18 @@ private struct AudioContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            AudioFileRow(title: "Micrófono", fileName: session.microphoneFileName, icon: "mic")
-            AudioFileRow(title: "Audio del sistema", fileName: session.systemAudioFileName, icon: "speaker.wave.2")
+            AudioFileRow(
+                title: "Micrófono",
+                fileName: session.microphoneFileName,
+                validation: validation(for: session.microphoneFileName),
+                icon: "mic"
+            )
+            AudioFileRow(
+                title: "Audio del sistema",
+                fileName: session.systemAudioFileName,
+                validation: validation(for: session.systemAudioFileName),
+                icon: "speaker.wave.2"
+            )
             Text("Las fuentes se guardan por separado dentro de la carpeta local de esta sesión.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -587,6 +597,11 @@ private struct AudioContent: View {
         .padding(24)
         .frame(maxWidth: 560, alignment: .leading)
         .frame(maxWidth: .infinity)
+    }
+
+    private func validation(for fileName: String?) -> AudioFileValidation? {
+        guard let fileName else { return nil }
+        return session.audioValidations?.first { $0.fileName == fileName }
     }
 }
 
@@ -653,6 +668,7 @@ private struct ReportSection: View {
 private struct AudioFileRow: View {
     let title: String
     let fileName: String?
+    let validation: AudioFileValidation?
     let icon: String
 
     var body: some View {
@@ -661,12 +677,34 @@ private struct AudioFileRow: View {
             VStack(alignment: .leading) {
                 Text(title).fontWeight(.medium)
                 Text(fileName ?? "No conservado").font(.caption).foregroundStyle(.secondary)
+                if let validation {
+                    Text(validationDetail(validation))
+                        .font(.caption)
+                        .foregroundStyle(validation.status.isUsable ? Color.secondary : Color.orange)
+                }
             }
             Spacer()
-            Image(systemName: fileName == nil ? "minus.circle" : "checkmark.circle.fill")
-                .foregroundStyle(fileName == nil ? Color.secondary : Color.green)
+            Image(systemName: validationIcon)
+                .foregroundStyle(validationColor)
         }
         .quipuCard()
+    }
+
+    private var validationIcon: String {
+        guard let validation else { return fileName == nil ? "minus.circle" : "questionmark.circle" }
+        return validation.status.isUsable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+    }
+
+    private var validationColor: Color {
+        guard let validation else { return fileName == nil ? .secondary : .secondary }
+        return validation.status.isUsable ? .green : .orange
+    }
+
+    private func validationDetail(_ validation: AudioFileValidation) -> String {
+        var detail = validation.status.label
+        if let duration = validation.duration { detail += " · \(duration.clock)" }
+        if let byteCount = validation.byteCount { detail += " · \(ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file))" }
+        return detail
     }
 }
 

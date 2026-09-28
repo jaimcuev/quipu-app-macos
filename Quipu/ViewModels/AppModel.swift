@@ -275,6 +275,10 @@ final class AppModel: ObservableObject {
         microphoneLastAudibleAt = nil
         systemAudioLastAudibleAt = nil
         session.status = .readyToProcess
+        session.audioValidations = await Self.validateAudioFiles(
+            in: repository.directory(for: session.id),
+            fileNames: [session.microphoneFileName, session.systemAudioFileName]
+        )
         currentSession = nil
         await saveIgnoringErrors(session)
         phase = .idle
@@ -472,8 +476,25 @@ final class AppModel: ObservableObject {
         do {
             try await repository.save(session)
             let folder = repository.directory(for: session.id)
-            let microphoneURL = session.microphoneFileName.map { folder.appendingPathComponent($0) }
-            let systemURL = session.systemAudioFileName.map { folder.appendingPathComponent($0) }
+            let validations = await Self.validateAudioFiles(
+                in: folder,
+                fileNames: [session.microphoneFileName, session.systemAudioFileName]
+            )
+            session.audioValidations = validations
+            let microphoneURL = Self.usableURL(
+                named: session.microphoneFileName,
+                in: folder,
+                validations: validations
+            )
+            let systemURL = Self.usableURL(
+                named: session.systemAudioFileName,
+                in: folder,
+                validations: validations
+            )
+            guard microphoneURL != nil || systemURL != nil else {
+                throw AudioValidationError.noUsableAudio
+            }
+            try await repository.save(session)
             let result = try await processingPipeline.run(
                 microphoneURL: microphoneURL,
                 systemAudioURL: systemURL,
@@ -633,6 +654,45 @@ final class AppModel: ObservableObject {
         let asset = AVURLAsset(url: url)
         guard let duration = try? await asset.load(.duration), duration.isNumeric else { return 0 }
         return max(0, duration.seconds)
+    }
+
+    private enum AudioValidationError: LocalizedError {
+        case noUsableAudio
+
+        var errorDescription: String? {
+            "No se encontró ninguna pista de audio válida. Revisa los archivos de la sesión antes de reintentar."
+        }
+    }
+
+    private static func usableURL(
+        named fileName: String?,
+        in folder: URL,
+        validations: [AudioFileValidation]
+    ) -> URL? {
+        guard let fileName,
+              validations.first(where: { $0.fileName == fileName })?.status.isUsable == true
+        else { return nil }
+        return folder.appendingPathComponent(fileName)
+    }
+
+    private static func validateAudioFiles(in folder: URL, fileNames: [String?]) async -> [AudioFileValidation] {
+        var results: [AudioFileValidation] = []
+        for fileName in fileNames.compactMap({ $0 }) {
+            let url = folder.appendingPathComponent(fileName)
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                results.append(AudioFileValidation(fileName: fileName, status: .missing, duration: nil, byteCount: nil))
+                continue
+            }
+            let byteCount = ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value
+            guard (byteCount ?? 0) > 0 else {
+                results.append(AudioFileValidation(fileName: fileName, status: .empty, duration: nil, byteCount: byteCount))
+                continue
+            }
+            let duration = await audioDuration(at: url)
+            let status: AudioFileValidationStatus = duration > 0 ? .valid : .unreadable
+            results.append(AudioFileValidation(fileName: fileName, status: status, duration: duration > 0 ? duration : nil, byteCount: byteCount))
+        }
+        return results
     }
 
     private func analysisService(for provider: MeetingAnalysisProvider) -> any MeetingAnalysisService {

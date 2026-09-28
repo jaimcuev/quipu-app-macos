@@ -160,6 +160,31 @@ enum SpeakerDiarizationStatus: String, Codable, Hashable, Sendable {
     var isSuccessful: Bool { self == .applied || self == .notNeeded }
 }
 
+enum AudioFileValidationStatus: String, Codable, Hashable, Sendable {
+    case valid
+    case missing
+    case empty
+    case unreadable
+
+    var label: String {
+        switch self {
+        case .valid: "Lista para procesar"
+        case .missing: "Archivo no encontrado"
+        case .empty: "Sin audio utilizable"
+        case .unreadable: "No se puede abrir"
+        }
+    }
+
+    var isUsable: Bool { self == .valid }
+}
+
+struct AudioFileValidation: Codable, Hashable, Sendable {
+    var fileName: String
+    var status: AudioFileValidationStatus
+    var duration: TimeInterval?
+    var byteCount: Int64?
+}
+
 struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     enum Status: String, Codable, Sendable {
         case recording
@@ -191,6 +216,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     /// transcript place independently-recorded sources on the same meeting timeline.
     var microphoneStartedAt: Date?
     var systemAudioStartedAt: Date?
+    var audioValidations: [AudioFileValidation]?
     var diarizationStatus: SpeakerDiarizationStatus?
     var diarizationDetail: String?
     var detectedSpeakerCount: Int?
@@ -212,6 +238,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         systemAudioFileName: String? = nil,
         microphoneStartedAt: Date? = nil,
         systemAudioStartedAt: Date? = nil,
+        audioValidations: [AudioFileValidation]? = nil,
         diarizationStatus: SpeakerDiarizationStatus? = nil,
         diarizationDetail: String? = nil,
         detectedSpeakerCount: Int? = nil,
@@ -231,6 +258,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         self.systemAudioFileName = systemAudioFileName
         self.microphoneStartedAt = microphoneStartedAt
         self.systemAudioStartedAt = systemAudioStartedAt
+        self.audioValidations = audioValidations
         self.diarizationStatus = diarizationStatus
         self.diarizationDetail = diarizationDetail
         self.detectedSpeakerCount = detectedSpeakerCount
