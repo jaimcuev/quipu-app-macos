@@ -37,6 +37,7 @@ struct SessionDetailView: View {
                         processingStage: model.processingStage,
                         retranscribe: { Task { await model.retranscribe(session) } },
                         generateReport: { showingReportPicker = true },
+                        showTranscript: { tab = .transcript },
                         cancelProcessing: { model.cancelProcessing() },
                         openFolder: { model.openFolder(session) },
                         copyError: { model.copyErrorMessage(for: session) }
@@ -57,7 +58,8 @@ struct SessionDetailView: View {
                         undo: { Task { await model.undoTranscriptEdit(in: session) } },
                         redo: { Task { await model.redoTranscriptEdit(in: session) } },
                         copyTranscript: { model.copyTranscript(session) },
-                        copySegment: { segment in model.copyTranscriptSegment(segment) }
+                        copySegment: { segment in model.copyTranscriptSegment(segment) },
+                        processRecording: { Task { await model.retranscribe(session) } }
                     ) { from, to in
                         Task { await model.renameSpeaker(in: session, from: from, to: to) }
                     }
@@ -220,6 +222,7 @@ private struct ReportContent: View {
     let processingStage: ProcessingStage?
     let retranscribe: () -> Void
     let generateReport: () -> Void
+    let showTranscript: () -> Void
     let cancelProcessing: () -> Void
     let openFolder: () -> Void
     let copyError: () -> Void
@@ -345,9 +348,13 @@ private struct ReportContent: View {
                         ? "Primero debe completarse la transcripción."
                         : "Elige una o varias plantillas para analizar esta reunión."
                 )
-                Button("Generar reportes", action: generateReport)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(session.transcript == nil)
+                if session.transcript == nil {
+                    Button("Ver transcripción", action: showTranscript)
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button("Generar reportes", action: generateReport)
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
     }
@@ -527,6 +534,7 @@ private struct TranscriptContent: View {
     let redo: () -> Void
     let copyTranscript: () -> Void
     let copySegment: (TranscriptSegment) -> Void
+    let processRecording: () -> Void
     let renameSpeaker: (String, String) -> Void
     @State private var editingSegment: TranscriptSegment?
     @State private var editedText = ""
@@ -634,7 +642,15 @@ private struct TranscriptContent: View {
                 )
             }
         } else {
-            EmptyStateView(title: "Sin transcripción", systemImage: "text.quote")
+            VStack(spacing: 12) {
+                EmptyStateView(
+                    title: "Sin transcripción",
+                    systemImage: "text.quote",
+                    message: "Procesa la grabación para revisar, buscar y corregir la conversación."
+                )
+                Button("Procesar grabación", action: processRecording)
+                    .buttonStyle(.borderedProminent)
+            }
         }
     }
 
