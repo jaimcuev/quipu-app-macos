@@ -68,13 +68,39 @@ struct ContentView: View {
                 }
                 .overlay {
                     if filteredSessions.isEmpty {
-                        EmptyStateView(
-                            title: searchText.isEmpty ? "Sin reuniones" : "No hay resultados",
-                            systemImage: searchText.isEmpty ? "waveform.badge.mic" : "magnifyingglass",
-                            message: searchText.isEmpty
-                                ? "Tus grabaciones aparecerán aquí y permanecerán en esta Mac."
-                                : "Prueba con otro título, participante o fragmento de transcripción."
-                        )
+                        if searchText.isEmpty {
+                            if #available(macOS 14.0, *) {
+                                ContentUnavailableView {
+                                    Label("Sin reuniones", systemImage: "waveform.badge.mic")
+                                } description: {
+                                    Text("Tus grabaciones aparecerán aquí y permanecerán en esta Mac.")
+                                } actions: {
+                                    HStack {
+                                        Button("Importar audio") {
+                                            Task { await model.importAudio() }
+                                        }
+                                        Button("Iniciar grabación") {
+                                            model.isPresentingRecordingSetup = true
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                    }
+                                }
+                            } else {
+                                EmptyStateView(
+                                    title: "Sin reuniones",
+                                    systemImage: "waveform.badge.mic",
+                                    message: "Tus grabaciones aparecerán aquí y permanecerán en esta Mac."
+                                )
+                            }
+                        } else if #available(macOS 14.0, *) {
+                            ContentUnavailableView.search(text: searchText)
+                        } else {
+                            EmptyStateView(
+                                title: "No hay resultados",
+                                systemImage: "magnifyingglass",
+                                message: "Prueba con otro título, participante o fragmento de transcripción."
+                            )
+                        }
                     }
                 }
                 .id(filter)
