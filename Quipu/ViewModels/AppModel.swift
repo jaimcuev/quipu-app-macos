@@ -71,6 +71,10 @@ final class AppModel: ObservableObject {
     private let exportService = ReportExportService()
     private let templateStore = ReportTemplateStore()
     private var currentSession: MeetingSession?
+    /// The session currently owned by an in-app processing task. `reload()` also performs
+    /// crash recovery, so it must not mistake this persisted `.processing` state for a
+    /// process abandoned by a previous app launch.
+    private var activeProcessingSessionID: UUID?
     private var timer: Timer?
     private var activeTask: Task<Void, Never>?
     private var transcriptUndoHistory: [UUID: [[TranscriptSegment]]] = [:]
@@ -298,6 +302,7 @@ final class AppModel: ObservableObject {
         var processingSession = session
         processingSession.status = .processing
         processingSession.errorMessage = nil
+        activeProcessingSessionID = processingSession.id
         phase = .processing
         processingStage = .transcribing
         await saveIgnoringErrors(processingSession)
@@ -318,6 +323,7 @@ final class AppModel: ObservableObject {
         var processingSession = session
         processingSession.status = .processing
         processingSession.errorMessage = nil
+        activeProcessingSessionID = processingSession.id
         phase = .processing
         processingStage = .generatingReport
         await saveIgnoringErrors(processingSession)
@@ -352,6 +358,7 @@ final class AppModel: ObservableObject {
         processingSession.status = wasCancelled ? .failed : .completed
         if wasCancelled { processingSession.errorMessage = "Generación de reportes cancelada." }
         await saveIgnoringErrors(processingSession)
+        activeProcessingSessionID = nil
         phase = .idle
         processingStage = nil
         await reload()
@@ -370,6 +377,7 @@ final class AppModel: ObservableObject {
         guard phase == .idle || isFailure else { return }
         var processingSession = session
         processingSession.status = .processing
+        activeProcessingSessionID = processingSession.id
         phase = .processing
         processingStage = .generatingReport
         await saveIgnoringErrors(processingSession)
@@ -393,10 +401,12 @@ final class AppModel: ObservableObject {
                 processingSession.status = .completed
                 processingSession.errorMessage = nil
                 try await self.repository.save(processingSession)
+                self.activeProcessingSessionID = nil
                 self.phase = .idle
             } catch {
                 processingSession.status = .completed
                 await self.saveIgnoringErrors(processingSession)
+                self.activeProcessingSessionID = nil
                 self.phase = .idle
                 if !(error is CancellationError) {
                     self.alertMessage = error.localizedDescription
@@ -451,6 +461,7 @@ final class AppModel: ObservableObject {
         let fileExtension = sourceURL.pathExtension.lowercased()
         let importedName = fileExtension.isEmpty ? "imported-audio" : "imported-audio.\(fileExtension)"
         session.systemAudioFileName = importedName
+        activeProcessingSessionID = session.id
         phase = .processing
         processingStage = .transcribing
 
@@ -466,6 +477,7 @@ final class AppModel: ObservableObject {
             session.status = .failed
             session.errorMessage = error.localizedDescription
             await saveIgnoringErrors(session)
+            activeProcessingSessionID = nil
             processingStage = nil
             phase = .failed(error.localizedDescription)
             await reload()
@@ -522,6 +534,7 @@ final class AppModel: ObservableObject {
                 try await repository.save(session)
             }
             currentSession = nil
+            activeProcessingSessionID = nil
             phase = .idle
             processingStage = nil
             await reload()
@@ -531,6 +544,7 @@ final class AppModel: ObservableObject {
             session.errorMessage = message(for: error)
             await saveIgnoringErrors(session)
             currentSession = nil
+            activeProcessingSessionID = nil
             processingStage = nil
             phase = .failed(message(for: error))
             await reload()
@@ -815,7 +829,8 @@ final class AppModel: ObservableObject {
             var session = recovered[index]
             // `reload()` is also used to refresh the sidebar while a recording is active.
             // That live in-memory session is not abandoned, so it must never be recovered.
-            guard session.id != currentSession?.id else { continue }
+            guard session.id != currentSession?.id,
+                  session.id != activeProcessingSessionID else { continue }
             let folder = repository.directory(for: session.id)
             let hasAudio = [session.microphoneFileName, session.systemAudioFileName]
                 .compactMap { $0 }

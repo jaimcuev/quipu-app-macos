@@ -529,6 +529,11 @@ struct QuipuTests {
         }
         let processingTask = Task { await model.retranscribe(session) }
         try await Task.sleep(for: .milliseconds(100))
+        // `retranscribe` persists `.processing` and immediately reloads the list. That reload
+        // must not run crash recovery against the in-flight session and turn the detail view
+        // back into "Lista para procesar" while the header still says it is transcribing.
+        #expect(model.phase == .processing)
+        #expect(model.sessions.first?.status == .processing)
         model.cancelProcessing()
         await processingTask.value
 
