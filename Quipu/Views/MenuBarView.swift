@@ -11,6 +11,10 @@ struct MenuBarView: View {
                 RecordingElapsedLabel(elapsedTimer: model.elapsedTimer)
                 Label("Micrófono: \(model.captureStatus.microphone.label)", systemImage: "mic")
                 Label("Audio del sistema: \(model.captureStatus.systemAudio.label)", systemImage: "speaker.wave.2")
+                if let warning = model.captureSilenceWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
                 Divider()
                 Button("Detener grabación") {
                     Task { await model.stopRecording() }
@@ -19,7 +23,17 @@ struct MenuBarView: View {
                 Label(model.processingStage?.label ?? "Procesando…", systemImage: "gearshape.2")
                 Button("Cancelar") { model.cancelProcessing() }
             } else {
-                Label("Quipu está listo", systemImage: "lock.shield")
+                if let failedSession = model.sessions.first(where: { $0.status == .failed }) {
+                    Label("Una reunión necesita atención", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Button("Revisar reunión") {
+                        openWindow(id: "main")
+                        model.selection = failedSession.id
+                    }
+                    Divider()
+                } else {
+                    Label("Quipu está listo", systemImage: "lock.shield")
+                }
                 Button("Iniciar grabación…") {
                     openWindow(id: "main")
                     NSApplication.shared.activate(ignoringOtherApps: true)
