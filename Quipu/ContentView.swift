@@ -19,31 +19,6 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Button {
-                        Task { await model.importAudio() }
-                    } label: {
-                        Label("Importar audio", systemImage: "square.and.arrow.down")
-                    }
-                    .disabled(model.isBusy)
-                    .help("Importar un archivo de audio existente")
-                    .keyboardShortcut("i", modifiers: .command)
-
-                    Spacer()
-
-                    RecordingControl(
-                        phase: model.phase,
-                        elapsedTimer: model.elapsedTimer,
-                        processingStage: model.processingStage,
-                        captureSilenceWarning: model.captureSilenceWarning,
-                        startRecording: { model.isPresentingRecordingSetup = true },
-                        stopRecording: { Task { await model.stopRecording() } },
-                        cancelProcessing: { model.cancelProcessing() }
-                    )
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-
                 RecordingPrivacyBanner()
                 HStack(spacing: 10) {
                     Text("Mostrar")
@@ -51,11 +26,10 @@ struct ContentView: View {
                         .layoutPriority(1)
                     Picker("Mostrar", selection: $filter) {
                         ForEach(SessionFilter.allCases) { filter in
-                            Text("\(filter.compactTitle) \(filter.count(in: model.sessions))").tag(filter)
+                            Text("\(filter.title) (\(filter.count(in: model.sessions)))").tag(filter)
                         }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
+                    .pickerStyle(.menu)
                     .frame(maxWidth: .infinity)
                 }
                 .padding(.horizontal, 10)
@@ -123,6 +97,28 @@ struct ContentView: View {
         }
         .animation(.default, value: model.selection)
         .searchable(text: $searchText, placement: .sidebar, prompt: "Buscar reuniones")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    Task { await model.importAudio() }
+                } label: {
+                    Label("Importar audio", systemImage: "square.and.arrow.down")
+                }
+                .disabled(model.isBusy)
+                .help("Importar un archivo de audio existente")
+                .keyboardShortcut("i", modifiers: .command)
+
+                RecordingControl(
+                    phase: model.phase,
+                    elapsedTimer: model.elapsedTimer,
+                    processingStage: model.processingStage,
+                    captureSilenceWarning: model.captureSilenceWarning,
+                    startRecording: { model.isPresentingRecordingSetup = true },
+                    stopRecording: { Task { await model.stopRecording() } },
+                    cancelProcessing: { model.cancelProcessing() }
+                )
+            }
+        }
         .sheet(isPresented: $model.isPresentingRecordingSetup) {
             StartRecordingSheet().environmentObject(model)
         }
@@ -257,15 +253,6 @@ private enum SessionFilter: String, CaseIterable, Identifiable {
         case .completed: "Listas"
         case .active: "En curso"
         case .failed: "Con error"
-        }
-    }
-
-    /// Short labels keep the count visible in the narrow segmented sidebar control.
-    var compactTitle: String {
-        switch self {
-        case .active: "Curso"
-        case .failed: "Error"
-        case .all, .completed: title
         }
     }
 
