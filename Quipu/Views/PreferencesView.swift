@@ -176,6 +176,32 @@ private struct GeneralSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                SettingsGroup(title: "Preparación", systemImage: "checklist", tint: .blue) {
+                    Text("Comprueba aquí lo necesario para capturar reuniones y generar reportes.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    SetupStatusRow(
+                        title: "Micrófono",
+                        detail: model.microphonePermissionGranted ? "Permitido" : "Revisa Permisos",
+                        isReady: model.microphonePermissionGranted
+                    )
+                    SetupStatusRow(
+                        title: "Audio del sistema",
+                        detail: model.screenPermissionGranted ? "Permitido" : "Revisa Permisos",
+                        isReady: model.screenPermissionGranted
+                    )
+                    SetupStatusRow(
+                        title: "Transcripción local",
+                        detail: model.runtimeStatus.whisperReady ? "Lista" : "Requiere Whisper",
+                        isReady: model.runtimeStatus.whisperReady
+                    )
+                    SetupStatusRow(
+                        title: "Proveedor de reportes",
+                        detail: analysisProviderDetail,
+                        isReady: analysisProviderReady
+                    )
+                }
+
                 SettingsGroup(title: "Privacidad y almacenamiento", systemImage: "lock.shield.fill", tint: .green) {
                     Toggle("Conservar audio después de procesar", isOn: $model.keepAudioAfterProcessing)
                     Text("Al desactivar esta opción, Quipu elimina los archivos de audio al finalizar el procesamiento. Los reportes y la transcripción se conservan en esta Mac.")
@@ -260,6 +286,35 @@ private struct GeneralSettingsView: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .top)
         }
+    }
+
+    private var analysisProviderReady: Bool {
+        switch model.analysisProvider {
+        case .codex: model.runtimeStatus.codex == .ready
+        case .claude: model.runtimeStatus.claude == .ready
+        case .bob: model.runtimeStatus.bob == .ready
+        }
+    }
+
+    private var analysisProviderDetail: String {
+        analysisProviderReady ? "\(model.analysisProvider.name) listo" : "Revisa Motor de reportes"
+    }
+}
+
+private struct SetupStatusRow: View {
+    let title: String
+    let detail: String
+    let isReady: Bool
+
+    var body: some View {
+        LabeledContent(title) {
+            Label(
+                detail,
+                systemImage: isReady ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
+            )
+            .foregroundStyle(isReady ? .green : .orange)
+        }
+        .font(.callout)
     }
 }
 
