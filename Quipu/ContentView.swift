@@ -349,11 +349,21 @@ private struct RecordingControl: View {
                         .help("Cancelar la transcripción o generación de reportes en curso")
                 }
             case .idle, .failed:
-                Button(action: startRecording) {
-                    Label("Nueva grabación", systemImage: "record.circle")
+                if #available(macOS 26.0, *) {
+                    Button(action: startRecording) {
+                        Label("Nueva grabación", systemImage: "record.circle")
+                    }
+                    .buttonStyle(.glassProminent)
+                    .help("Iniciar una nueva grabación")
+                    .keyboardShortcut("n", modifiers: .command)
+                } else {
+                    Button(action: startRecording) {
+                        Label("Nueva grabación", systemImage: "record.circle")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .help("Iniciar una nueva grabación")
+                    .keyboardShortcut("n", modifiers: .command)
                 }
-                .help("Iniciar una nueva grabación")
-                .keyboardShortcut("n", modifiers: .command)
             }
         }
         .animation(.default, value: phase)
