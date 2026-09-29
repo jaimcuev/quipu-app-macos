@@ -7,6 +7,7 @@ struct StartRecordingSheet: View {
     @State private var title = ""
     @State private var participants = ""
     @State private var consentConfirmed = false
+    @State private var showsSetupDetails = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -18,8 +19,18 @@ struct StartRecordingSheet: View {
             }
             .formStyle(.grouped)
 
-            PermissionsSummary().environmentObject(model)
-            RuntimeSummary().environmentObject(model)
+            RecordingReadinessBanner(hasSetupIssue: hasSetupIssue)
+
+            DisclosureGroup(
+                "Configuración y permisos",
+                isExpanded: setupDetailsBinding
+            ) {
+                VStack(spacing: 12) {
+                    PermissionsSummary().environmentObject(model)
+                    RuntimeSummary().environmentObject(model)
+                }
+                .padding(.top, 8)
+            }
 
             Toggle(isOn: $consentConfirmed) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -30,6 +41,12 @@ struct StartRecordingSheet: View {
                 }
             }
             .toggleStyle(.checkbox)
+
+            if !consentConfirmed {
+                Text("Marca la confirmación para continuar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             if model.phase == .preparing {
                 HStack(spacing: 8) {
@@ -61,6 +78,41 @@ struct StartRecordingSheet: View {
         }
         .padding(24)
         .frame(width: 540)
+    }
+
+    private var hasSetupIssue: Bool {
+        !model.microphonePermissionGranted ||
+        !model.screenPermissionGranted ||
+        !model.runtimeStatus.whisperReady ||
+        !analysisReady
+    }
+
+    private var analysisReady: Bool {
+        switch model.analysisProvider {
+        case .codex: model.runtimeStatus.codex == .ready
+        case .claude: model.runtimeStatus.claude == .ready
+        case .bob: model.runtimeStatus.bob == .ready
+        }
+    }
+
+    private var setupDetailsBinding: Binding<Bool> {
+        Binding(
+            get: { hasSetupIssue || showsSetupDetails },
+            set: { showsSetupDetails = $0 }
+        )
+    }
+}
+
+private struct RecordingReadinessBanner: View {
+    let hasSetupIssue: Bool
+
+    var body: some View {
+        Label(
+            hasSetupIssue ? "Revisa la configuración antes de grabar" : "Todo listo para grabar",
+            systemImage: hasSetupIssue ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        )
+        .font(.callout.weight(.medium))
+        .foregroundStyle(hasSetupIssue ? .orange : .green)
     }
 }
 
