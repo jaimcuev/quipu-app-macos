@@ -37,7 +37,7 @@ struct SessionDetailView: View {
                     ReportContent(
                         session: session,
                         processingStage: model.processingStage,
-                        retranscribe: { Task { await model.retranscribe(session) } },
+                        retranscribe: { showingSourcePicker = true },
                         generateReport: { showingReportPicker = true },
                         showTranscript: { tab = .transcript },
                         cancelProcessing: { model.cancelProcessing() },
@@ -61,7 +61,7 @@ struct SessionDetailView: View {
                         redo: { Task { await model.redoTranscriptEdit(in: session) } },
                         copyTranscript: { model.copyTranscript(session) },
                         copySegment: { segment in model.copyTranscriptSegment(segment) },
-                        processRecording: { Task { await model.retranscribe(session) } }
+                        processRecording: { showingSourcePicker = true }
                     ) { from, to in
                         Task { await model.renameSpeaker(in: session, from: from, to: to) }
                     }
