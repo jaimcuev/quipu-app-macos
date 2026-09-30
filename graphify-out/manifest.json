@@ -24,21 +24,21 @@
     "semantic_hash": "9deb2ada1cc834bbebf8bbad9c8978a1"
   },
   "Quipu/ContentView.swift": {
-    "mtime": 1790740208.3493037,
-    "seen": 1790740234.062964,
-    "ast_hash": "bbc28b6c39b6585543aa10eb0fc90e7b",
+    "mtime": 1790784055.7813456,
+    "seen": 1790784057.954769,
+    "ast_hash": "f23d25b879e0cc933784e3cf823359b3",
     "semantic_hash": ""
   },
   "Quipu/Models/MeetingModels.swift": {
-    "mtime": 1790701809.446672,
-    "seen": 1790701876.83719,
-    "ast_hash": "01d143eb2449c7fc7e5273616d9f75ce",
+    "mtime": 1790780001.6167629,
+    "seen": 1790783420.288503,
+    "ast_hash": "ad3fa09e879fd722a4f694a767dba3fe",
     "semantic_hash": ""
   },
   "Quipu/QuipuApp.swift": {
-    "mtime": 1790739622.413126,
-    "seen": 1790739772.768706,
-    "ast_hash": "f09c263240fc7b2efb5bd76cb262376a",
+    "mtime": 1790779782.0902324,
+    "seen": 1790783420.288505,
+    "ast_hash": "8c79a20cd1295661d9236793e59baf54",
     "semantic_hash": ""
   },
   "Quipu/Services/ActivityBasedSpeakerAttributionService.swift": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "Quipu/Services/MicrophoneCaptureService.swift": {
-    "mtime": 1790540722.9706874,
-    "seen": 1790542337.346997,
-    "ast_hash": "61c62341f4ae3e1c68e0eca9979d2bbf",
+    "mtime": 1790783553.0558574,
+    "seen": 1790783884.405899,
+    "ast_hash": "00b55071633ff378c3cd9b53439fde27",
     "semantic_hash": ""
   },
   "Quipu/Services/ProcessingServices.swift": {
@@ -78,27 +78,27 @@
     "semantic_hash": ""
   },
   "Quipu/Services/ServiceProtocols.swift": {
-    "mtime": 1790622796.22006,
-    "seen": 1790622851.2350998,
-    "ast_hash": "c977d46e580f4fc552ec4d9480819732",
+    "mtime": 1790783349.8962307,
+    "seen": 1790783420.288518,
+    "ast_hash": "4ae51c0fa669c5eed7da4e38c19ce421",
     "semantic_hash": ""
   },
   "Quipu/Services/SystemAudioCaptureService.swift": {
-    "mtime": 1790623180.9033084,
-    "seen": 1790623213.860193,
-    "ast_hash": "2aedb237a512b90d0a025c71cf5cd438",
+    "mtime": 1790783350.1425939,
+    "seen": 1790783420.288519,
+    "ast_hash": "0294bdf2a4498b5d1add40f950787a7d",
     "semantic_hash": ""
   },
   "Quipu/ViewModels/AppModel.swift": {
-    "mtime": 1790736601.003551,
-    "seen": 1790736711.2175229,
-    "ast_hash": "8d7bb2f86aeaef795b8597df65a43091",
+    "mtime": 1790783349.9786441,
+    "seen": 1790783420.288519,
+    "ast_hash": "91f912e0bd71a55a034e369345854fc2",
     "semantic_hash": ""
   },
   "Quipu/Views/MenuBarView.swift": {
-    "mtime": 1790693695.34529,
-    "seen": 1790693741.626632,
-    "ast_hash": "52a88ea3a6366e56fcd83328172eb2e6",
+    "mtime": 1790779782.0200434,
+    "seen": 1790783420.2885199,
+    "ast_hash": "bc0a40c0820be522b921eea6657dd147",
     "semantic_hash": ""
   },
   "Quipu/Views/PreferencesView.swift": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "Quipu/Views/SessionDetailView.swift": {
-    "mtime": 1790739754.7753432,
-    "seen": 1790739772.7687218,
-    "ast_hash": "f464c661e6fa9d297a371247cee1b272",
+    "mtime": 1790780032.886401,
+    "seen": 1790783420.288521,
+    "ast_hash": "c1ffddb8c6d05b474717c6b5313f1098",
     "semantic_hash": ""
   },
   "Quipu/Views/StartRecordingSheet.swift": {
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "QuipuTests/QuipuTests.swift": {
-    "mtime": 1790721323.430663,
-    "seen": 1790721329.8456051,
-    "ast_hash": "21e46dc30e0e65166890ff33c2ff7e3c",
+    "mtime": 1790783403.1981723,
+    "seen": 1790783420.288523,
+    "ast_hash": "19593f2f763200e5993eec5726865298",
     "semantic_hash": ""
   },
   "QuipuUITests/QuipuUITests.swift": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "Quipu/Services/MeetingProcessingPipeline.swift": {
-    "mtime": 1790622796.3151565,
-    "seen": 1790622851.2350929,
-    "ast_hash": "401c2a2f0c5166f68b04c7c992418e0f",
+    "mtime": 1790779721.6250858,
+    "seen": 1790783420.288512,
+    "ast_hash": "ce49ea8404c73858b10fd8fcd8414396",
     "semantic_hash": ""
   },
   "Quipu/Services/ProcessExecution.swift": {
@@ -243,6 +243,18 @@
     "mtime": 1790736995.9637225,
     "seen": 1790737006.775915,
     "ast_hash": "131053a310f1938ffa4ef776fd9fdbb9",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/AudioLevelMonitor.swift": {
+    "mtime": 1790783349.8069293,
+    "seen": 1790783420.288506,
+    "ast_hash": "91e18fb31d7c4130cec5e1c5ac427a3d",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/AudioMergeService.swift": {
+    "mtime": 1790783552.9861984,
+    "seen": 1790783884.4058938,
+    "ast_hash": "94db6c4bdfa31a5ce616b2092bef673f",
     "semantic_hash": ""
   }
 }

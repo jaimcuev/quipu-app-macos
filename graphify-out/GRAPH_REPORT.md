@@ -1,22 +1,22 @@
-# Graph Report - Quipu  (2026-09-29)
+# Graph Report - Quipu  (2026-09-30)
 
 ## Corpus Check
-- 41 files · ~39,902 words
+- 43 files · ~41,963 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 1, .pbxproj 1, .xcworkspacedata 1)
 
 ## Summary
-- 884 nodes · 2253 edges · 38 communities (36 shown, 2 thin omitted)
-- Extraction: 87% EXTRACTED · 13% INFERRED · 0% AMBIGUOUS · INFERRED: 296 edges (avg confidence: 0.82)
+- 936 nodes · 2425 edges · 48 communities (43 shown, 5 thin omitted)
+- Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 337 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1d00ce95`
+- Built from commit: `c78714ae`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- String
+- ContentView.swift
 - MeetingProject
 - CodingKeys
 - LocalMeetingRepository
@@ -28,44 +28,54 @@
 - .transcribeSource
 - MeetingReport
 - AppModel
-- Sendable
+- TranscriptSourceMode
+- SystemAudioStreamOutput
 - Foundation
-- View
 - .analyzeSynchronously
-- Codable
-- MeetingReportRecord
-- MeetingTranscript
+- MeetingModels.swift
 - String
+- ReportContent
+- ReportTemplate
 - SessionRow
 - ReportExportService
-- CodexCLIMeetingAnalysisService
+- .schemaData
 - QuipuUITests
-- .body
-- SpeakerDiarizationStatus
-- ReportTemplate
+- MeetingSession
+- .stopRecording
+- PreferencesView.swift
 - SourceState
 - MeetingApplicationAdapter contract
 - Claude CLI report generation
-- RuntimeSummary
-- PreparationError
-- LocalizedError
-- ClaudeError
-- SwiftUI
-- NewProjectSheet
+- View
+- .body
+- AudioPreparationService
+- MeetingAnalysisProvider
+- Sendable
+- RecordingControl
+- MeetingAnalysisService
+- String
+- ServiceProtocols.swift
+- ReportPromptKit
+- .encode
 - ContentView
+- .body
 - .diarizeLocally
+- MeetingRepository
+- Status
+- LocalizedError
+- CodexCLIMeetingAnalysisService
 
 ## God Nodes (most connected - your core abstractions)
-1. `AppModel` - 138 edges
-2. `MeetingSession` - 103 edges
-3. `MeetingTranscript` - 44 edges
+1. `AppModel` - 146 edges
+2. `MeetingSession` - 109 edges
+3. `MeetingTranscript` - 45 edges
 4. `ReportTemplate` - 42 edges
 5. `MeetingProject` - 36 edges
-6. `LocalMeetingRepository` - 35 edges
-7. `MeetingReport` - 34 edges
-8. `MeetingReportRecord` - 32 edges
-9. `TimeInterval` - 31 edges
-10. `.body` - 31 edges
+6. `LocalMeetingRepository` - 36 edges
+7. `.body` - 35 edges
+8. `MeetingReport` - 34 edges
+9. `TimeInterval` - 33 edges
+10. `MeetingReportRecord` - 32 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `--watch (debounced auto-rebuild)` --semantically_similar_to--> `ActivityBasedSpeakerAttributionService`  [INFERRED] [semantically similar]
@@ -86,35 +96,35 @@
 - **Meeting context adapter layering (Accessibility -> Adapter contract -> Teams impl -> Monitor)** — readme_accessibilitysnapshotreader, readme_meetingapplicationadapter, readme_teamsaccessibilityadapter, readme_meetingcontextmonitor [EXTRACTED 1.00]
 - **graphify core build pipeline (detect -> extract -> build/cluster)** — codex_skills_graphify_skill_step2_detect_files, codex_skills_graphify_skill_step3_extraction, codex_skills_graphify_skill_step4_build_graph, codex_skills_graphify_skill_step5_label_communities [INFERRED 0.75]
 
-## Communities (38 total, 2 thin omitted)
+## Communities (48 total, 5 thin omitted)
 
-### Community 0 - "String"
-Cohesion: 0.18
-Nodes (12): ObservableObject, EditProjectSheet, .body, RecordingActivityBanner, .body, RecordingControl, .body, RenameSessionSheet (+4 more)
+### Community 0 - "ContentView.swift"
+Cohesion: 0.16
+Nodes (15): EditProjectSheet, .body, EmptyStateView, .body, NewProjectSheet, .body, ProjectContextProviderSheet, RecordingActivityBanner (+7 more)
 
 ### Community 1 - "MeetingProject"
-Cohesion: 0.09
-Nodes (25): CodingKey, .selectedHistoryDocument, Array, CodingKeys, clientName, contextSections, id, isDefault (+17 more)
+Cohesion: 0.08
+Nodes (29): ProjectContextDocumentView, .body, .sourceSessions, ProjectContextSectionsSheet, .body, .selectedHistoryDocument, Array, CodingKeys (+21 more)
 
 ### Community 2 - "CodingKeys"
 Cohesion: 0.11
 Nodes (18): CodingKeys, commitments, date, decisions, duration, engine, executiveSummary, id (+10 more)
 
 ### Community 3 - "LocalMeetingRepository"
-Cohesion: 0.11
-Nodes (18): JSONDecoder, JSONEncoder, Quipu, LocalMeetingRepository, Bool, Data, FileManager, URL (+10 more)
+Cohesion: 0.09
+Nodes (25): JSONDecoder, JSONEncoder, Quipu, LocalMeetingRepository, RepositoryError, encodingFailed, .errorDescription, Bool (+17 more)
 
 ### Community 4 - "LocalRuntimeStatus"
 Cohesion: 0.08
 Nodes (26): Equatable, Int32, KeychainService, String, AIProviderState, checking, loggedOut, missing (+18 more)
 
 ### Community 5 - "MicrophoneCaptureService"
-Cohesion: 0.15
-Nodes (10): AnyObject, AVAudioFile, AVAudioPCMBuffer, MicrophoneCaptureService, Bool, Float, URL, Void (+2 more)
+Cohesion: 0.14
+Nodes (11): AnyObject, AVAudioFile, AVAudioPCMBuffer, MicrophoneCaptureService, .isMuted, Bool, Float, URL (+3 more)
 
 ### Community 6 - "String"
-Cohesion: 0.15
-Nodes (16): Decodable, BobError, .errorDescription, invalidResponse, missingAPIKey, missingExecutable, unavailable, BobShellMeetingAnalysisService (+8 more)
+Cohesion: 0.36
+Nodes (9): CodingKey, Decodable, CodingKeys, lastMessage, Envelope, String, Timestamps, WhisperOutput (+1 more)
 
 ### Community 7 - "graphify skill (/graphify)"
 Cohesion: 0.05
@@ -125,132 +135,160 @@ Cohesion: 0.10
 Nodes (22): CaseIterable, ProjectWorkspacePage, current, history, .id, .symbol, .title, SessionFilter (+14 more)
 
 ### Community 9 - ".transcribeSource"
-Cohesion: 0.21
-Nodes (11): LocalWhisperError, conversionFailed, .errorDescription, incompleteModel, invalidOutput, missingExecutable, missingModel, noAudio (+3 more)
+Cohesion: 0.17
+Nodes (12): LocalWhisperError, conversionFailed, .errorDescription, incompleteModel, invalidOutput, missingExecutable, missingModel, noAudio (+4 more)
 
 ### Community 10 - "MeetingReport"
-Cohesion: 0.22
-Nodes (9): Encoder, MeetingReport, .commitments, .decisions, .executiveSummary, .nextSteps, .risks, .tasks (+1 more)
+Cohesion: 0.30
+Nodes (8): MeetingReport, .commitments, .decisions, .executiveSummary, .nextSteps, .risks, .tasks, .topics
 
 ### Community 11 - "AppModel"
-Cohesion: 0.06
-Nodes (39): App, MeetingSession, QuipuApp, .body, AudioCaptureStatus, MeetingRepository, Float, UUID (+31 more)
+Cohesion: 0.09
+Nodes (17): AppModel, .analysisProvider, .elapsed, .isBusy, .isFailure, .isRecording, .microphonePermissionGranted, .screenPermissionGranted (+9 more)
 
-### Community 12 - "Sendable"
+### Community 12 - "TranscriptSourceMode"
 Cohesion: 0.11
-Nodes (18): MeetingProcessingPipeline, MeetingProcessingResult, Int, String, URL, Void, MockTranscriptionService, PassthroughDiarizationService (+10 more)
+Nodes (18): TranscriptSourceMode, both, bothDeduplicated, .detail, .id, microphoneOnly, systemOnly, .title (+10 more)
 
-### Community 13 - "Foundation"
-Cohesion: 0.06
-Nodes (32): AppKit, AVAssetWriter, AVAssetWriterInput, AVFoundation, CMSampleBuffer, Combine, CoreGraphics, Foundation (+24 more)
+### Community 13 - "SystemAudioStreamOutput"
+Cohesion: 0.10
+Nodes (22): AVAssetWriter, AVAssetWriterInput, CMSampleBuffer, NSObject, CaptureError, displayUnavailable, .errorDescription, microphoneUnavailable (+14 more)
 
-### Community 14 - "View"
-Cohesion: 0.20
-Nodes (15): EmptyStateView, .body, ProjectContextDocumentView, .body, .sourceSessions, ProjectContextProviderSheet, .body, ProjectContextSectionsSheet (+7 more)
+### Community 14 - "Foundation"
+Cohesion: 0.13
+Nodes (11): Accelerate, AppKit, AVFoundation, Combine, CoreGraphics, Foundation, os, ReportTemplateStore (+3 more)
 
 ### Community 15 - ".analyzeSynchronously"
 Cohesion: 0.21
-Nodes (9): escaping, Process, ProcessCancellationToken, .wasCancelled, runCancellable(), Bool, ClaudeCLIMeetingAnalysisService, unavailable (+1 more)
+Nodes (10): escaping, Any, Process, ProcessCancellationToken, .wasCancelled, runCancellable(), Bool, ClaudeCLIMeetingAnalysisService (+2 more)
 
-### Community 16 - "Codable"
-Cohesion: 0.16
-Nodes (17): Codable, Hashable, AudioFileValidation, AudioFileValidationStatus, empty, .isUsable, .label, missing (+9 more)
+### Community 16 - "MeetingModels.swift"
+Cohesion: 0.11
+Nodes (23): Codable, Hashable, AudioFileValidation, AudioFileValidationStatus, empty, .isUsable, .label, missing (+15 more)
 
-### Community 17 - "MeetingReportRecord"
-Cohesion: 0.05
-Nodes (49): Identifiable, MeetingAnalysisProvider, bob, claude, codex, .id, .name, MeetingReportRecord (+41 more)
+### Community 17 - "String"
+Cohesion: 0.17
+Nodes (13): ReportSectionContent, ReportSectionKind, list, text, AudioContent, .body, AudioFileRow, .body (+5 more)
 
-### Community 18 - "MeetingTranscript"
-Cohesion: 0.15
-Nodes (17): MeetingTranscript, .plainText, TimeInterval, .clock, .srtTimestamp, .timestamp, TranscriptSegment, ActivityBasedSpeakerAttributionService (+9 more)
+### Community 18 - "ReportContent"
+Cohesion: 0.06
+Nodes (44): ProcessingStage, generatingReport, identifyingSpeakers, .label, preparingSources, transcribing, MergeRecordingPickerSheet, .body (+36 more)
 
-### Community 19 - "String"
-Cohesion: 0.19
-Nodes (13): .body, ReportSectionContent, ReportSectionKind, list, text, ReportSectionSpec, Any, Bool (+5 more)
+### Community 19 - "ReportTemplate"
+Cohesion: 0.18
+Nodes (7): .body, ReportSectionSpec, ReportTemplate, Bool, Decoder, Set, .body
 
 ### Community 20 - "SessionRow"
 Cohesion: 0.40
 Nodes (5): SessionRow, .body, .statusColor, .statusIcon, Color
 
 ### Community 21 - "ReportExportService"
-Cohesion: 0.23
+Cohesion: 0.27
 Nodes (4): ReportExportService, String, URL, UTType
 
-### Community 22 - "CodexCLIMeetingAnalysisService"
-Cohesion: 0.17
-Nodes (9): CodexCLIMeetingAnalysisService, CodexError, .errorDescription, invalidResponse, missingExecutable, unavailable, Data, Bool (+1 more)
+### Community 22 - ".schemaData"
+Cohesion: 0.40
+Nodes (3): Data, Bool, Data
 
 ### Community 23 - "QuipuUITests"
 Cohesion: 0.25
 Nodes (3): QuipuUITests, XCTest, XCTestCase
 
-### Community 24 - ".body"
-Cohesion: 0.31
-Nodes (7): .body, ProjectSidebar, .body, ProjectSidebarSelection, allMeetings, project, Int
+### Community 24 - "MeetingSession"
+Cohesion: 0.25
+Nodes (11): Identifiable, MeetingReportRecord, MeetingSession, .reportRecords, RecordingPart, Date, Int, UUID (+3 more)
 
-### Community 25 - "SpeakerDiarizationStatus"
-Cohesion: 0.12
-Nodes (16): SpeakerDiarizationStatus, applied, failed, .isSuccessful, .label, noSpeakersDetected, notNeeded, unavailable (+8 more)
+### Community 25 - ".stopRecording"
+Cohesion: 0.21
+Nodes (11): ObservableObject, .body, AudioLevelMonitor, AudioLevels, CaptureSource, microphone, systemAudio, RecordingAudioLevels (+3 more)
 
-### Community 26 - "ReportTemplate"
-Cohesion: 0.05
-Nodes (50): Content, ReportTemplate, ReportTemplateStore, BobAPIKeyField, .body, GeneralSettingsView, .body, .needsLocalSetup (+42 more)
+### Community 26 - "PreferencesView.swift"
+Cohesion: 0.06
+Nodes (48): Content, BobAPIKeyField, .body, GeneralSettingsView, .body, .needsLocalSetup, HFTokenField, .body (+40 more)
 
 ### Community 27 - "SourceState"
 Cohesion: 0.29
-Nodes (7): SourceState, failed, inactive, .label, recording, requestingPermission, unavailable
+Nodes (7): SourceState, failed, inactive, muted, recording, requestingPermission, unavailable
 
 ### Community 28 - "MeetingApplicationAdapter contract"
 Cohesion: 0.50
 Nodes (4): AccessibilitySnapshotReader, MeetingApplicationAdapter contract, MeetingContextMonitor, TeamsAccessibilityAdapter
 
-### Community 30 - "RuntimeSummary"
-Cohesion: 0.13
-Nodes (22): PermissionRow, .body, PermissionsSummary, .body, RecordingReadinessBanner, .body, RecordingSheetHeader, .body (+14 more)
+### Community 30 - "View"
+Cohesion: 0.14
+Nodes (23): View, PermissionRow, .body, PermissionsSummary, .body, RecordingReadinessBanner, .body, RecordingSheetHeader (+15 more)
 
-### Community 31 - "PreparationError"
-Cohesion: 0.40
-Nodes (5): PreparationError, .errorDescription, noFrames, renderingFailed, String
+### Community 31 - ".body"
+Cohesion: 0.22
+Nodes (11): .body, ProjectSidebar, .body, ProjectSidebarSelection, allMeetings, project, ProjectWorkspaceView, RecordingPrivacyBanner (+3 more)
 
-### Community 32 - "LocalizedError"
-Cohesion: 0.11
-Nodes (19): LocalizedError, RepositoryError, encodingFailed, .errorDescription, String, CaptureError, displayUnavailable, .errorDescription (+11 more)
+### Community 32 - "AudioPreparationService"
+Cohesion: 0.12
+Nodes (13): AudioMergeService, MergeError, .errorDescription, noSources, String, URL, AudioPreparationService, PreparationError (+5 more)
 
-### Community 33 - "ClaudeError"
-Cohesion: 0.50
-Nodes (4): ClaudeError, .errorDescription, invalidResponse, missingExecutable
+### Community 33 - "MeetingAnalysisProvider"
+Cohesion: 0.19
+Nodes (7): MeetingAnalysisProvider, bob, claude, codex, .id, .name, Self
 
-### Community 34 - "SwiftUI"
-Cohesion: 0.50
-Nodes (3): RecordingElapsedLabel, .body, SwiftUI
+### Community 34 - "Sendable"
+Cohesion: 0.16
+Nodes (13): MeetingTranscript, .plainText, SpeakerActivityEvent, Double, TimeInterval, .clock, .srtTimestamp, .timestamp (+5 more)
+
+### Community 35 - "RecordingControl"
+Cohesion: 0.17
+Nodes (11): App, RecordingControl, .body, QuipuApp, .body, RecordingElapsedTimer, MenuBarView, RecordingElapsedLabel (+3 more)
+
+### Community 36 - "MeetingAnalysisService"
+Cohesion: 0.20
+Nodes (9): BobError, .errorDescription, invalidResponse, missingAPIKey, missingExecutable, unavailable, BobShellMeetingAnalysisService, Any (+1 more)
+
+### Community 37 - "String"
+Cohesion: 0.18
+Nodes (4): Error, String, URL, .body
+
+### Community 38 - "ServiceProtocols.swift"
+Cohesion: 0.25
+Nodes (5): AudioCaptureStatus, CalendarMeetingProvider, SpeakerDiarizationService, Date, URL
 
 ### Community 41 - "ContentView"
-Cohesion: 0.18
-Nodes (11): ContentView, .alertBinding, .deletionConfirmationBinding, .filteredSessions, .projectSelection, .projectSessions, .sessionListEmptyState, .sessionSelection (+3 more)
+Cohesion: 0.20
+Nodes (10): ContentView, .alertBinding, .deletionConfirmationBinding, .filteredSessions, .projectSelection, .projectSessions, .sessionListEmptyState, .sessionSelection (+2 more)
 
 ### Community 43 - ".diarizeLocally"
-Cohesion: 0.21
-Nodes (9): AudioPreparationService, URL, DiarizationTurn, LocalPyannoteDiarizationService, .scriptURL, Double, Int, String (+1 more)
+Cohesion: 0.22
+Nodes (10): DiarizationTurn, LocalPyannoteDiarizationService, .scriptURL, Double, Int, String, URL, DiarizationResult (+2 more)
+
+### Community 46 - "Status"
+Cohesion: 0.29
+Nodes (7): Status, completed, failed, .label, processing, readyToProcess, recording
+
+### Community 48 - "LocalizedError"
+Cohesion: 0.15
+Nodes (12): LocalizedError, ProcessTimeoutError, .errorDescription, timedOut, String, ClaudeError, .errorDescription, invalidResponse (+4 more)
+
+### Community 50 - "CodexCLIMeetingAnalysisService"
+Cohesion: 0.29
+Nodes (6): CodexCLIMeetingAnalysisService, CodexError, .errorDescription, invalidResponse, missingExecutable, unavailable
 
 ## Knowledge Gaps
-- **222 isolated node(s):** `.alertBinding`, `.deletionConfirmationBinding`, `.sessionSelection`, `allMeetings`, `current` (+217 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 303 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **232 isolated node(s):** `.alertBinding`, `.deletionConfirmationBinding`, `.sessionSelection`, `allMeetings`, `current` (+227 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 311 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **5 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppModel` connect `AppModel` to `String`, `MeetingProject`, `LocalizedError`, `LocalMeetingRepository`, `LocalRuntimeStatus`, `MicrophoneCaptureService`, `SessionFilter`, `ContentView`, `Sendable`, `Foundation`, `View`, `MeetingReportRecord`, `MeetingTranscript`, `String`, `ReportExportService`, `.body`, `ReportTemplate`, `RuntimeSummary`?**
-  _High betweenness centrality (0.237) - this node is a cross-community bridge._
-- **Why does `MeetingSession` connect `AppModel` to `String`, `LocalMeetingRepository`, `String`, `SessionFilter`, `ContentView`, `MeetingReport`, `Sendable`, `View`, `.analyzeSynchronously`, `Codable`, `MeetingReportRecord`, `MeetingTranscript`, `String`, `SessionRow`, `ReportExportService`, `CodexCLIMeetingAnalysisService`, `.body`, `SpeakerDiarizationStatus`?**
-  _High betweenness centrality (0.164) - this node is a cross-community bridge._
-- **Why does `View` connect `View` to `String`, `SwiftUI`, `NewProjectSheet`, `SessionFilter`, `ContentView`, `AppModel`, `MeetingReportRecord`, `MeetingTranscript`, `SessionRow`, `.body`, `ReportTemplate`, `RuntimeSummary`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
-- **Are the 24 inferred relationships involving `AppModel` (e.g. with `.projectSelection` and `.projectSessions`) actually correct?**
-  _`AppModel` has 24 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 10 inferred relationships involving `MeetingSession` (e.g. with `.filteredSessions` and `.body`) actually correct?**
-  _`MeetingSession` has 10 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `AppModel` connect `AppModel` to `ContentView.swift`, `MeetingProject`, `LocalMeetingRepository`, `LocalRuntimeStatus`, `MicrophoneCaptureService`, `SessionFilter`, `TranscriptSourceMode`, `Foundation`, `ReportContent`, `ReportTemplate`, `ReportExportService`, `MeetingSession`, `.stopRecording`, `PreferencesView.swift`, `View`, `.body`, `AudioPreparationService`, `MeetingAnalysisProvider`, `Sendable`, `RecordingControl`, `MeetingAnalysisService`, `String`, `ServiceProtocols.swift`, `ContentView`, `.body`, `MeetingRepository`, `LocalizedError`?**
+  _High betweenness centrality (0.238) - this node is a cross-community bridge._
+- **Why does `MeetingSession` connect `MeetingSession` to `ContentView.swift`, `MeetingProject`, `LocalMeetingRepository`, `SessionFilter`, `MeetingReport`, `AppModel`, `TranscriptSourceMode`, `.analyzeSynchronously`, `MeetingModels.swift`, `String`, `ReportContent`, `ReportTemplate`, `SessionRow`, `ReportExportService`, `.stopRecording`, `.body`, `MeetingAnalysisProvider`, `Sendable`, `String`, `ContentView`, `.body`, `MeetingRepository`, `Status`, `CodexCLIMeetingAnalysisService`?**
+  _High betweenness centrality (0.160) - this node is a cross-community bridge._
+- **Why does `View` connect `View` to `ContentView.swift`, `MeetingProject`, `RecordingControl`, `SessionFilter`, `ContentView`, `.body`, `TranscriptSourceMode`, `String`, `ReportContent`, `SessionRow`, `MeetingSession`, `PreferencesView.swift`, `.body`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+- **Are the 28 inferred relationships involving `AppModel` (e.g. with `.projectSelection` and `.projectSessions`) actually correct?**
+  _`AppModel` has 28 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 11 inferred relationships involving `MeetingSession` (e.g. with `.filteredSessions` and `.body`) actually correct?**
+  _`MeetingSession` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `.alertBinding`, `.deletionConfirmationBinding`, `.sessionSelection` to the rest of the system?**
-  _222 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _232 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `MeetingProject` be split into smaller, more focused modules?**
-  _Cohesion score 0.09047619047619047 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07575757575757576 - nodes in this community are weakly interconnected._
