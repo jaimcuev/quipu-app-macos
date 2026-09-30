@@ -1,9 +1,61 @@
 import AVFoundation
+import Combine
 import Foundation
 import Testing
 @testable import Quipu
 
 struct QuipuTests {
+    @Test func audioMonitorPreservesBriefAudibleSignalsBetweenRefreshes() {
+        let monitor = AudioLevelMonitor()
+        let audibleAt = Date(timeIntervalSince1970: 100)
+        monitor.record(0.5, from: .microphone, at: audibleAt)
+        monitor.record(0, from: .microphone, at: audibleAt.addingTimeInterval(0.01))
+        monitor.record(0.3, from: .systemAudio, at: audibleAt)
+        let snapshot = monitor.snapshot()
+        #expect(snapshot.levels.microphone == 0)
+        #expect(snapshot.microphoneLastAudibleAt == audibleAt)
+        #expect(snapshot.levels.systemAudio == 0.3)
+
+        monitor.reset(.microphone)
+        #expect(monitor.snapshot().microphoneLastAudibleAt == nil)
+        #expect(monitor.snapshot().levels.systemAudio == 0.3)
+        monitor.reset()
+        #expect(monitor.snapshot().levels == AudioLevels())
+        #expect(monitor.snapshot().systemAudioLastAudibleAt == nil)
+    }
+
+    @MainActor
+    @Test func audioBufferBurstsDoNotInvalidateTheAppModel() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuLevelTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let microphone = StubCaptureService(permission: true)
+        let system = StubCaptureService(permission: true)
+        let model = AppModel(repository: LocalMeetingRepository(rootURL: root),
+                             microphone: microphone, systemAudio: system)
+        await model.startRecording(title: "Niveles", participants: [])
+        #expect(model.phase == .recording)
+        var notifications = 0
+        let subscription = model.objectWillChange.sink { notifications += 1 }
+        for _ in 0 ..< 1_000 {
+            microphone.levelHandler?(0.5)
+            system.levelHandler?(0.3)
+        }
+        #expect(model.audioLevels.value == AudioLevels())
+        model.refreshRecordingIndicators()
+        #expect(model.audioLevels.value == AudioLevels(microphone: 0.5, systemAudio: 0.3))
+        #expect(notifications == 0)
+        subscription.cancel()
+
+        await model.toggleMicrophoneCapture()
+        microphone.levelHandler?(0.8)
+        model.refreshRecordingIndicators()
+        #expect(model.audioLevels.value.microphone == 0)
+        #expect(model.audioLevels.value.systemAudio == 0.3)
+        await model.stopRecording()
+        #expect(model.audioLevels.value == AudioLevels())
+    }
+
     @MainActor
     @Test func recordingSetupPresentationCanBeRequestedFromSharedAppState() {
         let model = AppModel()

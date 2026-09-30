@@ -23,8 +23,6 @@ struct AudioCaptureStatus: Sendable {
 
     var microphone: SourceState = .inactive
     var systemAudio: SourceState = .inactive
-    var microphoneLevel: Float = 0
-    var systemAudioLevel: Float = 0
 }
 
 protocol AudioCaptureService: AnyObject, Sendable {

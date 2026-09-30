@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import Accelerate
 import CoreGraphics
 import Foundation
 @preconcurrency import ScreenCaptureKit
@@ -160,12 +161,8 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
 
         let samples = UnsafeRawPointer(dataPointer).assumingMemoryBound(to: Float.self)
         let sampleCount = byteCount / MemoryLayout<Float>.size
-        var sum: Float = 0
-        for index in 0 ..< sampleCount {
-            let sample = samples[index]
-            sum += sample * sample
-        }
-        let rms = sqrt(sum / Float(sampleCount))
+        var rms: Float = 0
+        vDSP_rmsqv(samples, 1, &rms, vDSP_Length(sampleCount))
         return min(1, max(0, (20 * log10(max(rms, 0.000_001)) + 60) / 60))
     }
 }

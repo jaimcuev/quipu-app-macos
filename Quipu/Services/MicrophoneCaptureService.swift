@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 import Foundation
 
 final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
@@ -38,7 +39,13 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { [weak self] buffer, _ in
             guard let self else { return }
             let isMuted = self.isMuted
-            if isMuted { buffer.clear() }
+            if isMuted {
+                for audioBuffer in UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList) {
+                    if let data = audioBuffer.mData {
+                        memset(data, 0, Int(audioBuffer.mDataByteSize))
+                    }
+                }
+            }
             self.withAudioFile { try? $0?.write(from: buffer) }
             self.levelHandler?(isMuted ? 0 : Self.level(from: buffer))
         }
@@ -55,10 +62,14 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
     }
 
     func setMuted(_ muted: Bool) async {
+        setMuteFlag(muted)
+        if muted { levelHandler?(0) }
+    }
+
+    private func setMuteFlag(_ muted: Bool) {
         muteLock.lock()
         self.muted = muted
         muteLock.unlock()
-        if muted { levelHandler?(0) }
     }
 
     private var isMuted: Bool {
@@ -82,12 +93,8 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
     private static func level(from buffer: AVAudioPCMBuffer) -> Float {
         guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return 0 }
         let samples = channels[0]
-        var sum: Float = 0
-        for index in 0 ..< Int(buffer.frameLength) {
-            let value = samples[index]
-            sum += value * value
-        }
-        let rms = sqrt(sum / Float(buffer.frameLength))
+        var rms: Float = 0
+        vDSP_rmsqv(samples, 1, &rms, vDSP_Length(buffer.frameLength))
         return min(1, max(0, (20 * log10(max(rms, 0.000_001)) + 60) / 60))
     }
 }

@@ -109,7 +109,6 @@ struct ContentView: View {
                     phase: model.phase,
                     elapsedTimer: model.elapsedTimer,
                     processingStage: model.processingStage,
-                    captureSilenceWarning: model.captureSilenceWarning,
                     microphoneState: model.captureStatus.microphone,
                     systemAudioState: model.captureStatus.systemAudio,
                     startRecording: { model.isPresentingRecordingSetup = true },
@@ -802,11 +801,7 @@ private struct RecordingActivityBanner: View {
     @ObservedObject var elapsedTimer: RecordingElapsedTimer
     let processingStage: ProcessingStage?
     let captureSilenceWarning: String?
-    let microphoneState: AudioCaptureStatus.SourceState
-    let systemAudioState: AudioCaptureStatus.SourceState
     let stopRecording: () -> Void
-    let toggleMicrophone: () -> Void
-    let toggleSystemAudio: () -> Void
     let cancelProcessing: () -> Void
 
     var body: some View {
@@ -859,41 +854,44 @@ private struct RecordingControl: View {
     let phase: AppModel.RecordingPhase
     @ObservedObject var elapsedTimer: RecordingElapsedTimer
     let processingStage: ProcessingStage?
-    let captureSilenceWarning: String?
+    let microphoneState: AudioCaptureStatus.SourceState
+    let systemAudioState: AudioCaptureStatus.SourceState
     let startRecording: () -> Void
     let stopRecording: () -> Void
+    let toggleMicrophone: () -> Void
+    let toggleSystemAudio: () -> Void
     let cancelProcessing: () -> Void
 
     var body: some View {
         Group {
             switch phase {
             case .recording:
-                VStack(alignment: .trailing, spacing: 4) {
-                    HStack(spacing: 8) {
-                        Button(action: toggleMicrophone) {
-                            Label(microphoneState == .muted ? "Activar micrófono" : "Silenciar micrófono", systemImage: microphoneState == .muted ? "mic.slash" : "mic")
-                        }
-                        .disabled(microphoneState != .recording && microphoneState != .muted)
-                        .help("Alternar la grabación del micrófono")
-                        Button(action: toggleSystemAudio) {
-                            Label(systemAudioState == .muted ? "Activar sistema" : "Silenciar sistema", systemImage: systemAudioState == .muted ? "speaker.slash" : "speaker.wave.2")
-                        }
-                        .disabled(systemAudioState != .recording && systemAudioState != .muted)
-                        .help("Alternar la grabación del audio del sistema")
+                HStack(spacing: 8) {
+                    Button(action: toggleMicrophone) {
+                        Label(microphoneState == .muted ? "Activar micrófono" : "Silenciar micrófono", systemImage: microphoneState == .muted ? "mic.slash" : "mic")
                     }
+                    .disabled(microphoneState != .recording && microphoneState != .muted)
+                    .labelStyle(.iconOnly)
+                    .help(microphoneState == .muted ? "Activar micrófono" : "Silenciar micrófono")
+                    Button(action: toggleSystemAudio) {
+                        Label(systemAudioState == .muted ? "Activar sistema" : "Silenciar sistema", systemImage: systemAudioState == .muted ? "speaker.slash" : "speaker.wave.2")
+                    }
+                    .disabled(systemAudioState != .recording && systemAudioState != .muted)
+                    .labelStyle(.iconOnly)
+                    .help(systemAudioState == .muted ? "Activar audio del sistema" : "Silenciar audio del sistema")
                     Button(action: stopRecording) {
                         Label("Detener \(elapsedTimer.value.clock)", systemImage: "stop.circle.fill")
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize()
                             .foregroundStyle(.red)
                     }
-                    if let captureSilenceWarning {
-                        Label(captureSilenceWarning, systemImage: "exclamationmark.triangle")
-                            .font(.caption2)
-                            .foregroundStyle(.orange)
-                            .frame(maxWidth: 320, alignment: .trailing)
-                            .multilineTextAlignment(.trailing)
-                    }
+                    .labelStyle(.titleAndIcon)
+                    .frame(minWidth: 155)
+                    .help("Detener y guardar la grabación; podrás procesarla cuando quieras")
                 }
-                .help("Detener y guardar la grabación; podrás procesarla cuando quieras")
+                .frame(height: 28)
+                .fixedSize()
             case .preparing, .processing:
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)
@@ -913,7 +911,6 @@ private struct RecordingControl: View {
                 .keyboardShortcut("n", modifiers: .command)
             }
         }
-        .animation(.default, value: phase)
     }
 }
 

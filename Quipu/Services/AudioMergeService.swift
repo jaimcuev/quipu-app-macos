@@ -19,7 +19,7 @@ struct AudioMergeService: Sendable {
     func merge(_ inputURLs: [URL], outputURL: URL) throws {
         guard !inputURLs.isEmpty else { throw MergeError.noSources }
         let folder = outputURL.deletingLastPathComponent()
-        let temporaryURLs = inputURLs.map {
+        let temporaryURLs = inputURLs.map { _ in
             folder.appendingPathComponent("merge-\(UUID().uuidString).wav")
         }
         defer { temporaryURLs.forEach { try? FileManager.default.removeItem(at: $0) } }

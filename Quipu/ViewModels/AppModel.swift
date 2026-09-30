@@ -65,6 +65,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var runtimeStatus = LocalRuntimeStatus.checking
 
     let elapsedTimer = RecordingElapsedTimer()
+    let audioLevels = RecordingAudioLevels()
+    private let audioLevelMonitor = AudioLevelMonitor()
     var elapsed: TimeInterval { elapsedTimer.value }
 
     private let repository: any MeetingRepository
@@ -90,7 +92,6 @@ final class AppModel: ObservableObject {
     private var systemAudioLastAudibleAt: Date?
 
     private static let silenceAlertThreshold: TimeInterval = 60
-    private static let audibleLevelThreshold: Float = 0.02
 
     init(
         repository: any MeetingRepository = LocalMeetingRepository(),
@@ -117,11 +118,12 @@ final class AppModel: ObservableObject {
         self.processingPipeline = MeetingProcessingPipeline(transcription: transcription, diarization: diarization)
         self.analysisOverride = analysis
 
-        self.microphone.levelHandler = { [weak self] value in
-            Task { @MainActor in self?.recordLevel(value, from: .microphone) }
+        let monitor = audioLevelMonitor
+        self.microphone.levelHandler = { value in
+            monitor.record(value, from: .microphone)
         }
-        self.systemAudio.levelHandler = { [weak self] value in
-            Task { @MainActor in self?.recordLevel(value, from: .systemAudio) }
+        self.systemAudio.levelHandler = { value in
+            monitor.record(value, from: .systemAudio)
         }
     }
 
@@ -373,6 +375,8 @@ final class AppModel: ObservableObject {
 
     func startRecording(title: String, participants: [String], projectID: UUID? = nil) async {
         guard phase == .idle || isFailure else { return }
+        audioLevelMonitor.reset()
+        audioLevels.update(AudioLevels())
         phase = .preparing
         processingStage = .preparingSources
         captureStatus.microphone = .requestingPermission
@@ -475,6 +479,8 @@ final class AppModel: ObservableObject {
         async let systemStop: Void = systemAudio.stopRecording()
         _ = await (micStop, systemStop)
         captureStatus = AudioCaptureStatus()
+        audioLevelMonitor.reset()
+        audioLevels.update(AudioLevels())
         captureSilenceWarning = nil
         microphoneLastAudibleAt = nil
         systemAudioLastAudibleAt = nil
@@ -506,13 +512,19 @@ final class AppModel: ObservableObject {
             guard captureStatus.microphone == .recording || captureStatus.microphone == .muted else { return }
             await microphone.setMuted(muted)
             captureStatus.microphone = muted ? .muted : .recording
-            captureStatus.microphoneLevel = 0
+            audioLevelMonitor.reset(.microphone)
+            var levels = audioLevels.value
+            levels.microphone = 0
+            audioLevels.update(levels)
             microphoneLastAudibleAt = muted ? nil : .now
         case .systemAudio:
             guard captureStatus.systemAudio == .recording || captureStatus.systemAudio == .muted else { return }
             await systemAudio.setMuted(muted)
             captureStatus.systemAudio = muted ? .muted : .recording
-            captureStatus.systemAudioLevel = 0
+            audioLevelMonitor.reset(.systemAudio)
+            var levels = audioLevels.value
+            levels.systemAudio = 0
+            audioLevels.update(levels)
             systemAudioLastAudibleAt = muted ? nil : .now
         }
         updateCaptureSilenceWarning(now: .now)
@@ -1187,29 +1199,33 @@ final class AppModel: ObservableObject {
 
     private func startTimer() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                guard let self, let session = self.currentSession else { return }
-                self.elapsedTimer.value = Date.now.timeIntervalSince(session.startedAt)
-                self.updateCaptureSilenceWarning(now: .now)
+                self?.refreshRecordingIndicators()
             }
         }
+        timer?.tolerance = 0.02
     }
 
-    private enum CaptureSource {
-        case microphone
-        case systemAudio
-    }
-
-    private func recordLevel(_ value: Float, from source: CaptureSource) {
-        switch source {
-        case .microphone:
-            captureStatus.microphoneLevel = value
-            if value >= Self.audibleLevelThreshold { microphoneLastAudibleAt = .now }
-        case .systemAudio:
-            captureStatus.systemAudioLevel = value
-            if value >= Self.audibleLevelThreshold { systemAudioLastAudibleAt = .now }
+    func refreshRecordingIndicators(now: Date = .now) {
+        guard phase == .recording, let session = currentSession else { return }
+        let snapshot = audioLevelMonitor.snapshot()
+        var levels = snapshot.levels
+        if captureStatus.microphone == .recording {
+            if let date = snapshot.microphoneLastAudibleAt { microphoneLastAudibleAt = date }
+        } else {
+            levels.microphone = 0
         }
+        if captureStatus.systemAudio == .recording {
+            if let date = snapshot.systemAudioLastAudibleAt { systemAudioLastAudibleAt = date }
+        } else {
+            levels.systemAudio = 0
+        }
+        audioLevels.update(levels)
+        // The clock displays whole seconds; meter ticks must not invalidate its toolbar.
+        let seconds = max(0, floor(now.timeIntervalSince(session.startedAt)))
+        if elapsedTimer.value != seconds { elapsedTimer.value = seconds }
+        updateCaptureSilenceWarning(now: now)
     }
 
     /// Silence is preserved in the recording; this only warns after sustained absence of
