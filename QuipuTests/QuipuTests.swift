@@ -725,4 +725,6 @@ private final class StubCaptureService: AudioCaptureService, @unchecked Sendable
     func stopRecording() async {
         stopped = true
     }
+
+    func setMuted(_ muted: Bool) async {}
 }

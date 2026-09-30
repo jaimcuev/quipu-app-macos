@@ -5,6 +5,7 @@ struct AudioCaptureStatus: Sendable {
         case inactive
         case requestingPermission
         case recording
+        case muted
         case unavailable
         case failed
 
@@ -13,6 +14,7 @@ struct AudioCaptureStatus: Sendable {
             case .inactive: "Inactivo"
             case .requestingPermission: "Solicitando permiso"
             case .recording: "Grabando"
+            case .muted: "Silenciado"
             case .unavailable: "Sin permiso"
             case .failed: "Error"
             }
@@ -30,6 +32,7 @@ protocol AudioCaptureService: AnyObject, Sendable {
     func requestPermission() async -> Bool
     func startRecording(to url: URL) async throws
     func stopRecording() async
+    func setMuted(_ muted: Bool) async
 }
 
 protocol TranscriptionService: Sendable {

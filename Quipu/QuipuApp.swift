@@ -33,6 +33,18 @@ struct QuipuApp: App {
                         Task { await model.stopRecording() }
                     }
                     .keyboardShortcut(".", modifiers: .command)
+
+                    Button(model.captureStatus.microphone == .muted ? "Activar micrófono" : "Silenciar micrófono", systemImage: model.captureStatus.microphone == .muted ? "mic.slash" : "mic") {
+                        Task { await model.toggleMicrophoneCapture() }
+                    }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+                    .disabled(model.captureStatus.microphone != .recording && model.captureStatus.microphone != .muted)
+
+                    Button(model.captureStatus.systemAudio == .muted ? "Activar audio del sistema" : "Silenciar audio del sistema", systemImage: model.captureStatus.systemAudio == .muted ? "speaker.slash" : "speaker.wave.2") {
+                        Task { await model.toggleSystemAudioCapture() }
+                    }
+                    .keyboardShortcut("s", modifiers: [.command, .shift])
+                    .disabled(model.captureStatus.systemAudio != .recording && model.captureStatus.systemAudio != .muted)
                 }
             }
         }

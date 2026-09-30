@@ -110,8 +110,12 @@ struct ContentView: View {
                     elapsedTimer: model.elapsedTimer,
                     processingStage: model.processingStage,
                     captureSilenceWarning: model.captureSilenceWarning,
+                    microphoneState: model.captureStatus.microphone,
+                    systemAudioState: model.captureStatus.systemAudio,
                     startRecording: { model.isPresentingRecordingSetup = true },
                     stopRecording: { Task { await model.stopRecording() } },
+                    toggleMicrophone: { Task { await model.toggleMicrophoneCapture() } },
+                    toggleSystemAudio: { Task { await model.toggleSystemAudioCapture() } },
                     cancelProcessing: { model.cancelProcessing() }
                 )
             }
@@ -798,7 +802,11 @@ private struct RecordingActivityBanner: View {
     @ObservedObject var elapsedTimer: RecordingElapsedTimer
     let processingStage: ProcessingStage?
     let captureSilenceWarning: String?
+    let microphoneState: AudioCaptureStatus.SourceState
+    let systemAudioState: AudioCaptureStatus.SourceState
     let stopRecording: () -> Void
+    let toggleMicrophone: () -> Void
+    let toggleSystemAudio: () -> Void
     let cancelProcessing: () -> Void
 
     var body: some View {
@@ -861,6 +869,18 @@ private struct RecordingControl: View {
             switch phase {
             case .recording:
                 VStack(alignment: .trailing, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Button(action: toggleMicrophone) {
+                            Label(microphoneState == .muted ? "Activar micrófono" : "Silenciar micrófono", systemImage: microphoneState == .muted ? "mic.slash" : "mic")
+                        }
+                        .disabled(microphoneState != .recording && microphoneState != .muted)
+                        .help("Alternar la grabación del micrófono")
+                        Button(action: toggleSystemAudio) {
+                            Label(systemAudioState == .muted ? "Activar sistema" : "Silenciar sistema", systemImage: systemAudioState == .muted ? "speaker.slash" : "speaker.wave.2")
+                        }
+                        .disabled(systemAudioState != .recording && systemAudioState != .muted)
+                        .help("Alternar la grabación del audio del sistema")
+                    }
                     Button(action: stopRecording) {
                         Label("Detener \(elapsedTimer.value.clock)", systemImage: "stop.circle.fill")
                             .foregroundStyle(.red)

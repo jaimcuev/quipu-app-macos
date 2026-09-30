@@ -490,6 +490,33 @@ final class AppModel: ObservableObject {
         selection = session.id
     }
 
+    func toggleMicrophoneCapture() async {
+        await setCaptureMuted(.microphone, muted: captureStatus.microphone != .muted)
+    }
+
+    func toggleSystemAudioCapture() async {
+        await setCaptureMuted(.systemAudio, muted: captureStatus.systemAudio != .muted)
+    }
+
+    private func setCaptureMuted(_ source: CaptureSource, muted: Bool) async {
+        guard phase == .recording else { return }
+        switch source {
+        case .microphone:
+            guard captureStatus.microphone == .recording || captureStatus.microphone == .muted else { return }
+            await microphone.setMuted(muted)
+            captureStatus.microphone = muted ? .muted : .recording
+            captureStatus.microphoneLevel = 0
+            microphoneLastAudibleAt = muted ? nil : .now
+        case .systemAudio:
+            guard captureStatus.systemAudio == .recording || captureStatus.systemAudio == .muted else { return }
+            await systemAudio.setMuted(muted)
+            captureStatus.systemAudio = muted ? .muted : .recording
+            captureStatus.systemAudioLevel = 0
+            systemAudioLastAudibleAt = muted ? nil : .now
+        }
+        updateCaptureSilenceWarning(now: .now)
+    }
+
     func retranscribe(_ session: MeetingSession, using sourceMode: TranscriptSourceMode = .bothDeduplicated) async {
         guard phase == .idle || isFailure else { return }
         guard session.microphoneFileName != nil || session.systemAudioFileName != nil else {

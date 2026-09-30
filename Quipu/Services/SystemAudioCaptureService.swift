@@ -51,6 +51,11 @@ final class SystemAudioCaptureService: AudioCaptureService, @unchecked Sendable 
         output = nil
         levelHandler?(0)
     }
+
+    func setMuted(_ muted: Bool) async {
+        await output?.setMuted(muted)
+        if muted { levelHandler?(0) }
+    }
 }
 
 private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
@@ -61,6 +66,7 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
     private let levelHandler: (@Sendable (Float) -> Void)?
     private var started = false
     private var finished = false
+    private var muted = false
 
     init(url: URL, levelHandler: (@Sendable (Float) -> Void)?) throws {
         self.levelHandler = levelHandler
@@ -88,10 +94,10 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
             writer.startSession(atSourceTime: sampleBuffer.presentationTimeStamp)
             started = true
         }
-        if input.isReadyForMoreMediaData {
+        if !muted && input.isReadyForMoreMediaData {
             input.append(sampleBuffer)
         }
-        levelHandler?(Self.audioLevel(sampleBuffer))
+        levelHandler?(muted ? 0 : Self.audioLevel(sampleBuffer))
     }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
@@ -107,6 +113,15 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
                 finishOnQueue {
                     continuation.resume()
                 }
+            }
+        }
+    }
+
+    func setMuted(_ muted: Bool) async {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                self.muted = muted
+                continuation.resume()
             }
         }
     }

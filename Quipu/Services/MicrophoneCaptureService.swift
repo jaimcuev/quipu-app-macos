@@ -11,6 +11,8 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
     // `stopRecording` runs), risking a crash or a corrupted tail on the recording.
     private let audioFileLock = NSLock()
     private var audioFile: AVAudioFile?
+    private let muteLock = NSLock()
+    private var muted = false
 
     func requestPermission() async -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -35,8 +37,10 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { [weak self] buffer, _ in
             guard let self else { return }
+            let isMuted = self.isMuted
+            if isMuted { buffer.clear() }
             self.withAudioFile { try? $0?.write(from: buffer) }
-            self.levelHandler?(Self.level(from: buffer))
+            self.levelHandler?(isMuted ? 0 : Self.level(from: buffer))
         }
         engine.prepare()
         try engine.start()
@@ -48,6 +52,19 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
         engine.inputNode.removeTap(onBus: 0)
         setAudioFile(nil)
         levelHandler?(0)
+    }
+
+    func setMuted(_ muted: Bool) async {
+        muteLock.lock()
+        self.muted = muted
+        muteLock.unlock()
+        if muted { levelHandler?(0) }
+    }
+
+    private var isMuted: Bool {
+        muteLock.lock()
+        defer { muteLock.unlock() }
+        return muted
     }
 
     private func setAudioFile(_ file: AVAudioFile?) {

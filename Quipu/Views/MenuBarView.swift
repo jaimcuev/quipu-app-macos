@@ -11,6 +11,14 @@ struct MenuBarView: View {
                 RecordingElapsedLabel(elapsedTimer: model.elapsedTimer)
                 Label("Micrófono: \(model.captureStatus.microphone.label)", systemImage: "mic")
                 Label("Audio del sistema: \(model.captureStatus.systemAudio.label)", systemImage: "speaker.wave.2")
+                Button(model.captureStatus.microphone == .muted ? "Activar micrófono" : "Silenciar micrófono") {
+                    Task { await model.toggleMicrophoneCapture() }
+                }
+                .disabled(model.captureStatus.microphone != .recording && model.captureStatus.microphone != .muted)
+                Button(model.captureStatus.systemAudio == .muted ? "Activar audio del sistema" : "Silenciar audio del sistema") {
+                    Task { await model.toggleSystemAudioCapture() }
+                }
+                .disabled(model.captureStatus.systemAudio != .recording && model.captureStatus.systemAudio != .muted)
                 if let warning = model.captureSilenceWarning {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
