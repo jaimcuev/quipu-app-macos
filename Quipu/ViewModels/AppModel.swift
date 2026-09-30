@@ -490,7 +490,7 @@ final class AppModel: ObservableObject {
         selection = session.id
     }
 
-    func retranscribe(_ session: MeetingSession) async {
+    func retranscribe(_ session: MeetingSession, using sourceMode: TranscriptSourceMode = .bothDeduplicated) async {
         guard phase == .idle || isFailure else { return }
         guard session.microphoneFileName != nil || session.systemAudioFileName != nil else {
             alertMessage = "Esta sesión ya no conserva archivos de audio para volver a transcribir."
@@ -505,7 +505,7 @@ final class AppModel: ObservableObject {
         await saveIgnoringErrors(processingSession)
         await reload()
         selection = session.id
-        await withCancellableTask { [weak self] in await self?.processSession(processingSession) }
+        await withCancellableTask { [weak self] in await self?.processSession(processingSession, sourceMode: sourceMode) }
     }
 
     func generateReports(_ session: MeetingSession, templates: [ReportTemplate], provider: MeetingAnalysisProvider? = nil) async {
@@ -670,7 +670,7 @@ final class AppModel: ObservableObject {
             try await repository.save(session)
             await reload()
             selection = session.id
-            await withCancellableTask { [weak self] in await self?.processSession(session) }
+            await withCancellableTask { [weak self] in await self?.processSession(session, sourceMode: .bothDeduplicated) }
         } catch {
             session.status = .failed
             session.errorMessage = error.localizedDescription
@@ -683,7 +683,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func processSession(_ originalSession: MeetingSession) async {
+    private func processSession(_ originalSession: MeetingSession, sourceMode: TranscriptSourceMode) async {
         var session = originalSession
         do {
             try await repository.save(session)
@@ -693,16 +693,18 @@ final class AppModel: ObservableObject {
                 fileNames: [session.microphoneFileName, session.systemAudioFileName]
             )
             session.audioValidations = validations
-            let microphoneURL = Self.usableURL(
+            let availableMicrophoneURL = Self.usableURL(
                 named: session.microphoneFileName,
                 in: folder,
                 validations: validations
             )
-            let systemURL = Self.usableURL(
+            let availableSystemURL = Self.usableURL(
                 named: session.systemAudioFileName,
                 in: folder,
                 validations: validations
             )
+            let microphoneURL = sourceMode == .systemOnly ? nil : availableMicrophoneURL
+            let systemURL = sourceMode == .microphoneOnly ? nil : availableSystemURL
             guard microphoneURL != nil || systemURL != nil else {
                 throw AudioValidationError.noUsableAudio
             }
@@ -713,6 +715,7 @@ final class AppModel: ObservableObject {
                 duration: session.duration,
                 microphoneStartOffset: session.microphoneStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
                 systemAudioStartOffset: session.systemAudioStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
+                sourceMode: sourceMode,
                 speakerActivity: session.speakerActivity ?? [],
                 onStageChange: { [weak self] stage in self?.processingStage = stage }
             )

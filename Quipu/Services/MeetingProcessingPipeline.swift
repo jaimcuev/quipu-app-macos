@@ -15,6 +15,7 @@ struct MeetingProcessingPipeline {
         duration: TimeInterval,
         microphoneStartOffset: TimeInterval,
         systemAudioStartOffset: TimeInterval,
+        sourceMode: TranscriptSourceMode = .bothDeduplicated,
         speakerActivity: [SpeakerActivityEvent],
         onStageChange: (ProcessingStage) -> Void
     ) async throws -> MeetingProcessingResult {
@@ -28,6 +29,9 @@ struct MeetingProcessingPipeline {
             microphoneStartOffset: microphoneStartOffset,
             systemAudioStartOffset: systemAudioStartOffset
         )
+        if sourceMode == .bothDeduplicated {
+            transcript = removingEchoedMicrophoneSegments(from: transcript)
+        }
         onStageChange(.identifyingSpeakers)
         let diarizationResult = try await diarization.diarize(transcript, systemAudioURL: systemAudioURL)
         return MeetingProcessingResult(
@@ -70,6 +74,39 @@ struct MeetingProcessingPipeline {
             return shifted
         }
         return aligned
+    }
+
+    /// A nearby, substantially identical phrase on the system track is an acoustic echo of
+    /// the call in a room microphone. Keep the system copy: it is normally clearer and is the
+    /// one used for diarization. This intentionally only removes high-confidence matches so a
+    /// person's distinct contribution is never discarded merely because it shares a few words.
+    private func removingEchoedMicrophoneSegments(from transcript: MeetingTranscript) -> MeetingTranscript {
+        let systemSegments = transcript.segments.filter { $0.speaker.localizedCaseInsensitiveContains("Hablante") }
+        var cleaned = transcript
+        cleaned.segments = transcript.segments.filter { microphoneSegment in
+            guard microphoneSegment.speaker == "Tú" else { return true }
+            let words = normalizedWords(in: microphoneSegment.text)
+            guard words.count >= 3 else { return true }
+            return !systemSegments.contains { systemSegment in
+                abs(systemSegment.startTime - microphoneSegment.startTime) <= 2.5 &&
+                wordsAreEquivalent(words, normalizedWords(in: systemSegment.text))
+            }
+        }
+        return cleaned
+    }
+
+    private func normalizedWords(in text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+    }
+
+    private func wordsAreEquivalent(_ lhs: [String], _ rhs: [String]) -> Bool {
+        let left = Set(lhs)
+        let right = Set(rhs)
+        let intersection = left.intersection(right).count
+        let denominator = max(left.count, right.count)
+        return denominator > 0 && Double(intersection) / Double(denominator) >= 0.8
     }
 }
 

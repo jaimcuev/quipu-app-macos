@@ -9,6 +9,7 @@ struct SessionDetailView: View {
     @State private var showingSpeakerManager = false
     @State private var showingReportPicker = false
     @State private var showingRenameSheet = false
+    @State private var showingSourcePicker = false
 
     enum DetailTab: String, CaseIterable {
         case report = "Reportes"
@@ -71,6 +72,11 @@ struct SessionDetailView: View {
             .animation(.default, value: tab)
         }
         .navigationTitle(session.title)
+        .sheet(isPresented: $showingSourcePicker) {
+            TranscriptSourcePickerSheet(session: session) { mode in
+                Task { await model.retranscribe(session, using: mode) }
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Contenido", selection: $tab) {
@@ -86,11 +92,11 @@ struct SessionDetailView: View {
             }
             ToolbarItemGroup {
                 Button {
-                    Task { await model.retranscribe(session) }
+                    showingSourcePicker = true
                 } label: {
                     Label(
                         session.status == .readyToProcess ? "Procesar grabación" :
-                            (session.transcript == nil ? "Transcribir y generar" : "Volver a transcribir"),
+                            (session.transcript == nil ? "Transcribir y generar" : "Reprocesar audio"),
                         systemImage: "waveform.and.mic"
                     )
                 }
@@ -100,7 +106,7 @@ struct SessionDetailView: View {
                 )
                 .help(session.status == .readyToProcess
                     ? "Procesar esta grabación ahora"
-                    : (session.transcript == nil ? "Transcribir el audio y generar un reporte" : "Volver a transcribir el audio de esta reunión"))
+                    : (session.transcript == nil ? "Elegir las pistas para transcribir" : "Elegir las pistas y limpiar duplicados"))
 
                 Button {
                     showingReportPicker = true
@@ -190,6 +196,49 @@ struct SessionDetailView: View {
     private var speakerChoices: [String] {
         Array(Set(["Tú", "Hablante 1", "Hablante 2"] + session.participants +
             (session.transcript?.segments.map(\.speaker) ?? []))).sorted()
+    }
+}
+
+private struct TranscriptSourcePickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let session: MeetingSession
+    let process: (TranscriptSourceMode) -> Void
+    @State private var selection: TranscriptSourceMode = .bothDeduplicated
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Reprocesar audio").font(.title2.bold())
+            Text("Elige qué pistas usar. Tus archivos originales no se modifican.")
+                .foregroundStyle(.secondary)
+            Picker("Fuentes", selection: $selection) {
+                ForEach(availableModes) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
+            .pickerStyle(.radioGroup)
+            Text(selection.detail).font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Reprocesar") {
+                    dismiss()
+                    process(selection)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+        .frame(width: 470)
+    }
+
+    private var availableModes: [TranscriptSourceMode] {
+        TranscriptSourceMode.allCases.filter { mode in
+            switch mode {
+            case .systemOnly: session.systemAudioFileName != nil
+            case .microphoneOnly: session.microphoneFileName != nil
+            case .bothDeduplicated, .both: session.systemAudioFileName != nil && session.microphoneFileName != nil
+            }
+        }
     }
 }
 

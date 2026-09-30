@@ -1,5 +1,35 @@
 import Foundation
 
+/// Defines which saved capture tracks participate when a meeting is transcribed again.
+/// The preferred mode for a shared room keeps the call track and removes echoed phrases
+/// from the microphone track.
+enum TranscriptSourceMode: String, CaseIterable, Identifiable, Sendable {
+    case systemOnly
+    case microphoneOnly
+    case bothDeduplicated
+    case both
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .systemOnly: "Solo audio del sistema"
+        case .microphoneOnly: "Solo micrófono"
+        case .bothDeduplicated: "Ambas pistas · eliminar repeticiones"
+        case .both: "Ambas pistas · sin filtrar"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .systemOnly: "Recomendado si el micrófono también captó el altavoz."
+        case .microphoneOnly: "Usa únicamente lo recogido por tu micrófono."
+        case .bothDeduplicated: "Conserva intervenciones únicas del micrófono y prioriza el audio de la llamada cuando se repite una frase."
+        case .both: "Mantiene todas las frases de las dos pistas."
+        }
+    }
+}
+
 enum MeetingAnalysisProvider: String, CaseIterable, Identifiable, Sendable {
     case codex
     case claude
