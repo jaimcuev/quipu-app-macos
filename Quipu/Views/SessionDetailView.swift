@@ -9,6 +9,7 @@ struct SessionDetailView: View {
     @State private var showingSpeakerManager = false
     @State private var showingReportPicker = false
     @State private var showingRenameSheet = false
+    @State private var showingMergePicker = false
     @State private var showingSourcePicker = false
 
     enum DetailTab: String, CaseIterable {
@@ -77,6 +78,14 @@ struct SessionDetailView: View {
                 Task { await model.retranscribe(session, using: mode) }
             }
         }
+        .sheet(isPresented: $showingMergePicker) {
+            MergeRecordingPickerSheet(
+                source: session,
+                candidates: model.mergeCandidates(for: session)
+            ) { other in
+                Task { await model.merge(session, with: other) }
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Contenido", selection: $tab) {
@@ -138,6 +147,10 @@ struct SessionDetailView: View {
 
                     Button("Editar título…") { showingRenameSheet = true }
                         .disabled(model.isBusy)
+                    Button("Unir con otra grabación…", systemImage: "rectangle.2.swap") {
+                        showingMergePicker = true
+                    }
+                    .disabled(model.isBusy || model.mergeCandidates(for: session).isEmpty)
                     Menu("Mover a proyecto") {
                         ForEach(model.projects) { project in
                             Button {
@@ -196,6 +209,47 @@ struct SessionDetailView: View {
     private var speakerChoices: [String] {
         Array(Set(["Tú", "Hablante 1", "Hablante 2"] + session.participants +
             (session.transcript?.segments.map(\.speaker) ?? []))).sorted()
+    }
+}
+
+private struct MergeRecordingPickerSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let source: MeetingSession
+    let candidates: [MeetingSession]
+    let merge: (MeetingSession) -> Void
+    @State private var selectedID: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Unir grabaciones").font(.title2.bold())
+            Text("Se creará una nueva reunión con las pistas en orden cronológico. Las dos grabaciones originales se conservan.")
+                .foregroundStyle(.secondary)
+            Text("Primera parte: \(source.title)")
+                .font(.callout.weight(.medium))
+            List(candidates, selection: $selectedID) { candidate in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(candidate.title)
+                    Text("\(candidate.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(candidate.duration.clock)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .tag(candidate.id)
+            }
+            .frame(height: 180)
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Unir grabaciones") {
+                    guard let selected = candidates.first(where: { $0.id == selectedID }) else { return }
+                    dismiss()
+                    merge(selected)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(selectedID == nil)
+            }
+        }
+        .padding(24)
+        .frame(width: 500)
     }
 }
 
