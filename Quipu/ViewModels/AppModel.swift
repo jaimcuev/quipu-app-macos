@@ -46,6 +46,9 @@ final class AppModel: ObservableObject {
     private static let logger = Logger(subsystem: "com.morph.Quipu", category: "AppModel")
 
     @Published private(set) var sessions: [MeetingSession] = []
+    @Published private(set) var projects: [MeetingProject]
+    /// `nil` represents the cross-project "Todas las llamadas" view.
+    @Published var selectedProjectID: UUID?
     @Published var selection: UUID?
     @Published private(set) var phase: RecordingPhase = .idle
     @Published private(set) var captureStatus = AudioCaptureStatus()
@@ -58,6 +61,7 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(analysisProvider.rawValue, forKey: "analysisProvider") }
     }
     @Published private(set) var reportTemplates: [ReportTemplate]
+    @Published private(set) var projectContextHistory: [UUID: [ProjectContextDocument]]
     @Published private(set) var runtimeStatus = LocalRuntimeStatus.checking
 
     let elapsedTimer = RecordingElapsedTimer()
@@ -70,6 +74,8 @@ final class AppModel: ObservableObject {
     private let analysisOverride: (any MeetingAnalysisService)?
     private let exportService = ReportExportService()
     private let templateStore = ReportTemplateStore()
+    private let projectStore: ProjectStore
+    private let projectContextStore: ProjectContextStore
     private var currentSession: MeetingSession?
     /// The session currently owned by an in-app processing task. `reload()` also performs
     /// crash recovery, so it must not mistake this persisted `.processing` state for a
@@ -91,12 +97,19 @@ final class AppModel: ObservableObject {
         systemAudio: any AudioCaptureService = SystemAudioCaptureService(),
         transcription: any TranscriptionService = LocalWhisperTranscriptionService(),
         diarization: any SpeakerDiarizationService = LocalPyannoteDiarizationService(),
-        analysis: (any MeetingAnalysisService)? = nil
+        analysis: (any MeetingAnalysisService)? = nil,
+        projectStore: ProjectStore = ProjectStore(),
+        projectContextStore: ProjectContextStore = ProjectContextStore()
     ) {
         self.analysisProvider = MeetingAnalysisProvider(
             rawValue: UserDefaults.standard.string(forKey: "analysisProvider") ?? "codex"
         ) ?? .codex
         self.reportTemplates = ReportTemplateStore().load()
+        self.projectStore = projectStore
+        self.projectContextStore = projectContextStore
+        self.projects = projectStore.load()
+        self.projectContextHistory = projectContextStore.load()
+        self.selectedProjectID = nil
         self.repository = repository
         self.microphone = microphone
         self.systemAudio = systemAudio
@@ -113,6 +126,189 @@ final class AppModel: ObservableObject {
 
     var selectedSession: MeetingSession? {
         sessions.first { $0.id == selection }
+    }
+
+    var selectedProject: MeetingProject? {
+        guard let selectedProjectID else { return nil }
+        return projects.first { $0.id == selectedProjectID }
+    }
+
+    func project(for session: MeetingSession) -> MeetingProject {
+        projects.first { $0.id == (session.projectID ?? MeetingProject.defaultID) } ?? .default
+    }
+
+    func createProject(named name: String, clientName: String? = nil) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        guard !projects.contains(where: { $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
+            alertMessage = "Ya existe un proyecto con ese nombre."
+            return
+        }
+        let clientName = clientName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let project = MeetingProject(name: name, clientName: clientName?.isEmpty == false ? clientName : nil)
+        var updatedProjects = projects + [project]
+        updatedProjects.sort { lhs, rhs in
+            if lhs.isDefault { return true }
+            if rhs.isDefault { return false }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+        do {
+            try projectStore.persist(updatedProjects)
+            projects = updatedProjects
+            selectedProjectID = project.id
+        } catch {
+            alertMessage = "No se pudo guardar el proyecto: \(error.localizedDescription)"
+        }
+    }
+
+    func updateProject(_ project: MeetingProject, name: String, clientName: String?) {
+        guard !project.isDefault else { return }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            alertMessage = "El nombre del proyecto no puede estar vacío."
+            return
+        }
+        guard !projects.contains(where: {
+            $0.id != project.id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }) else {
+            alertMessage = "Ya existe un proyecto con ese nombre."
+            return
+        }
+        guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
+        let cleanedClient = clientName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        var updated = projects
+        updated[index].name = name
+        updated[index].clientName = cleanedClient?.isEmpty == false ? cleanedClient : nil
+        do {
+            try projectStore.persist(updated)
+            projects = updated
+        } catch {
+            alertMessage = "No se pudo actualizar el proyecto: \(error.localizedDescription)"
+        }
+    }
+
+    func projectContext(for project: MeetingProject) -> ProjectContextDocument? {
+        projectContextHistory[project.id]?.first
+    }
+
+    func projectContexts(for project: MeetingProject) -> [ProjectContextDocument] {
+        projectContextHistory[project.id] ?? []
+    }
+
+    func isProjectContextCurrent(for project: MeetingProject) -> Bool {
+        guard let document = projectContext(for: project) else { return false }
+        let sourceIDs = Set(sessions.compactMap { session -> UUID? in
+            guard (session.projectID ?? MeetingProject.defaultID) == project.id,
+                  session.transcript != nil else { return nil }
+            return session.id
+        })
+        return sourceIDs == Set(document.sourceSessionIDs)
+    }
+
+    func updateContextSections(_ sections: [ReportSectionSpec], for project: MeetingProject) {
+        guard let index = projects.firstIndex(where: { $0.id == project.id }), !sections.isEmpty else { return }
+        var updated = projects
+        updated[index].contextSections = sections
+        do {
+            try projectStore.persist(updated)
+            projects = updated
+        } catch {
+            alertMessage = "No se pudo guardar las secciones del proyecto: \(error.localizedDescription)"
+        }
+    }
+
+    /// Rebuilds the project's living context from its original call transcripts. Existing
+    /// context is deliberately not supplied as a source: the generated document stays
+    /// auditable and cannot amplify an earlier inference on every refresh.
+    func refreshProjectContext(for project: MeetingProject, provider: MeetingAnalysisProvider? = nil) async {
+        guard phase == .idle || isFailure else { return }
+        let sourceSessions = sessions
+            .filter { ($0.projectID ?? MeetingProject.defaultID) == project.id && $0.transcript != nil }
+            .sorted { $0.startedAt < $1.startedAt }
+        guard !sourceSessions.isEmpty else {
+            alertMessage = "Este proyecto aún no tiene llamadas transcritas para actualizar su contexto."
+            return
+        }
+
+        let transcript = Self.projectTranscript(from: sourceSessions)
+        let template = ReportTemplate(
+            name: "Contexto vivo · \(project.name)",
+            instructions: "Sintetiza el estado actual del proyecto a partir de todas las llamadas incluidas. " +
+                "Deduplica la información repetida, prioriza lo más reciente cuando exista un cambio explícito " +
+                "y no presentes inferencias como hechos. Cada elemento debe ser breve y útil como memoria de proyecto.",
+            sections: project.contextSections
+        )
+        let syntheticSession = MeetingSession(
+            projectID: project.id,
+            title: "Contexto del proyecto: \(project.name)",
+            startedAt: .now,
+            duration: sourceSessions.reduce(0) { $0 + $1.duration },
+            participants: Array(Set(sourceSessions.flatMap(\.participants))).sorted(),
+            status: .completed,
+            transcript: transcript
+        )
+        phase = .processing
+        processingStage = .generatingReport
+        await withCancellableTask { [weak self] in
+            guard let self else { return }
+            do {
+                let report = try await self.analysisService(for: provider ?? self.analysisProvider).analyze(
+                    session: syntheticSession,
+                    transcript: transcript,
+                    template: template
+                )
+                let document = ProjectContextDocument(
+                    projectID: project.id,
+                    report: report,
+                    updatedAt: .now,
+                    sourceSessionIDs: sourceSessions.map(\.id)
+                )
+                var updated = self.projectContextHistory
+                updated[project.id, default: []].insert(document, at: 0)
+                try self.projectContextStore.persist(updated)
+                self.projectContextHistory = updated
+            } catch is CancellationError {
+                // Cancellation is already represented by the processing control; preserve the
+                // previous context rather than replacing it with an incomplete result.
+            } catch {
+                self.alertMessage = error.localizedDescription
+            }
+        }
+        phase = .idle
+        processingStage = nil
+    }
+
+    private static func projectTranscript(from sessions: [MeetingSession]) -> MeetingTranscript {
+        var offset: TimeInterval = 0
+        var segments: [TranscriptSegment] = []
+        for session in sessions {
+            let label = "Llamada: \(session.title) · \(session.startedAt.formatted(date: .abbreviated, time: .omitted))"
+            segments.append(TranscriptSegment(startTime: offset, endTime: offset, speaker: "Sistema", text: label))
+            let source = session.transcript?.segments ?? []
+            segments += source.map { segment in
+                TranscriptSegment(
+                    startTime: offset + segment.startTime,
+                    endTime: offset + segment.endTime,
+                    speaker: segment.speaker,
+                    text: segment.text
+                )
+            }
+            offset += max(session.duration, source.last?.endTime ?? 0) + 1
+        }
+        return MeetingTranscript(segments: segments, engine: "Contexto de proyecto")
+    }
+
+    func move(_ session: MeetingSession, to project: MeetingProject) async {
+        guard session.projectID != project.id else { return }
+        var updated = session
+        updated.projectID = project.id
+        do {
+            try await repository.save(updated)
+            await reload()
+            selection = session.id
+        } catch {
+            alertMessage = error.localizedDescription
+        }
     }
 
     var isRecording: Bool { phase == .recording }
@@ -174,7 +370,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func startRecording(title: String, participants: [String]) async {
+    func startRecording(title: String, participants: [String], projectID: UUID? = nil) async {
         guard phase == .idle || isFailure else { return }
         phase = .preparing
         processingStage = .preparingSources
@@ -192,6 +388,7 @@ final class AppModel: ObservableObject {
         }
 
         var session = MeetingSession(
+            projectID: projectID ?? selectedProjectID ?? MeetingProject.defaultID,
             title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Reunión \(Date.now.formatted(date: .abbreviated, time: .shortened))" : title,
             participants: participants,
             speakerActivity: []
@@ -454,6 +651,7 @@ final class AppModel: ObservableObject {
         }
 
         var session = MeetingSession(
+            projectID: selectedProjectID ?? MeetingProject.defaultID,
             title: sourceURL.deletingPathExtension().lastPathComponent,
             duration: await Self.audioDuration(at: sourceURL),
             status: .processing
@@ -539,6 +737,14 @@ final class AppModel: ObservableObject {
             processingStage = nil
             await reload()
             selection = session.id
+            // Once a project has opted into a living context (by creating it once), keep that
+            // document current whenever another assigned call finishes processing. New projects
+            // do not trigger an AI request until the user explicitly creates their first context.
+            let projectID = session.projectID ?? MeetingProject.defaultID
+            if projectContextHistory[projectID]?.isEmpty == false,
+               let project = projects.first(where: { $0.id == projectID }) {
+                await refreshProjectContext(for: project)
+            }
         } catch {
             session.status = .failed
             session.errorMessage = message(for: error)

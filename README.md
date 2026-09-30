@@ -4,8 +4,8 @@ Quipu es un MVP nativo para macOS que graba reuniones en dos fuentes separadas, 
 
 ## Requisitos
 
-- macOS 13 o posterior.
-- Xcode 27 para compilar este checkout (el deployment target es macOS 13).
+- macOS 26 o posterior.
+- Xcode 27 para compilar este checkout (el deployment target es macOS 26.6).
 - Permiso de micrófono.
 - Permiso de **Privacidad y seguridad → Grabación de pantalla y audio del sistema**.
 - `whisper.cpp` y un modelo GGML multilingüe para la transcripción real.

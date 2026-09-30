@@ -25,10 +25,40 @@ struct QuipuTests {
         #expect(loaded.count == 1)
         #expect(loaded.first?.id == session.id)
         #expect(loaded.first?.participants == ["Ana", "Luis"])
+        #expect(loaded.first?.projectID == MeetingProject.defaultID)
 
         try await repository.delete(id: session.id)
         let afterDelete = try await repository.sessions()
         #expect(afterDelete.isEmpty)
+    }
+
+    @MainActor
+    @Test func projectsDefaultLegacySessionsAndMovesPersist() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuProjectTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let projectStore = ProjectStore(url: root.appendingPathComponent("projects.json"))
+        var legacySession = MeetingSession(title: "Sin proyecto", status: .completed)
+        legacySession.projectID = nil
+        _ = try await repository.create(legacySession)
+        let model = AppModel(repository: repository, projectStore: projectStore)
+
+        await model.reload()
+        #expect(model.project(for: legacySession) == .default)
+
+        model.createProject(named: "Implementación", clientName: "Cliente Acme")
+        let project = try #require(model.projects.first { $0.name == "Implementación" })
+        #expect(model.selectedProjectID == project.id)
+        #expect(project.clientName == "Cliente Acme")
+
+        model.updateProject(project, name: "Implementación fase 2", clientName: nil)
+        let updatedProject = try #require(model.projects.first { $0.id == project.id })
+        #expect(updatedProject.name == "Implementación fase 2")
+        #expect(updatedProject.clientName == nil)
+
+        await model.move(legacySession, to: project)
+        #expect(model.sessions.first?.projectID == project.id)
+        #expect(try await repository.sessions().first?.projectID == project.id)
     }
 
     @MainActor

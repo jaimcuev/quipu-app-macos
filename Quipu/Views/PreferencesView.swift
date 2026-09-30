@@ -176,32 +176,6 @@ private struct GeneralSettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                SettingsGroup(title: "Preparación", systemImage: "checklist", tint: .blue) {
-                    Text("Comprueba aquí lo necesario para capturar reuniones y generar reportes.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    SetupStatusRow(
-                        title: "Micrófono",
-                        detail: model.microphonePermissionGranted ? "Permitido" : "Revisa Permisos",
-                        isReady: model.microphonePermissionGranted
-                    )
-                    SetupStatusRow(
-                        title: "Audio del sistema",
-                        detail: model.screenPermissionGranted ? "Permitido" : "Revisa Permisos",
-                        isReady: model.screenPermissionGranted
-                    )
-                    SetupStatusRow(
-                        title: "Transcripción local",
-                        detail: model.runtimeStatus.whisperReady ? "Lista" : "Requiere Whisper",
-                        isReady: model.runtimeStatus.whisperReady
-                    )
-                    SetupStatusRow(
-                        title: "Proveedor de reportes",
-                        detail: analysisProviderDetail,
-                        isReady: analysisProviderReady
-                    )
-                }
-
                 SettingsGroup(title: "Privacidad y almacenamiento", systemImage: "lock.shield.fill", tint: .green) {
                     Toggle("Conservar audio después de procesar", isOn: $model.keepAudioAfterProcessing)
                     Text("Al desactivar esta opción, Quipu elimina los archivos de audio al finalizar el procesamiento. Los reportes y la transcripción se conservan en esta Mac.")
@@ -210,14 +184,16 @@ private struct GeneralSettingsView: View {
                 }
 
                 SettingsGroup(title: "Motor de reportes", systemImage: "sparkles", tint: .purple) {
-                    Picker("Proveedor", selection: $model.analysisProvider) {
-                        ForEach(MeetingAnalysisProvider.allCases) { provider in
-                            Text(provider.name).tag(provider)
+                    LabeledContent("Proveedor") {
+                        Picker("Proveedor", selection: $model.analysisProvider) {
+                            ForEach(MeetingAnalysisProvider.allCases) { provider in
+                                Text(provider.name).tag(provider)
+                            }
                         }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .fixedSize()
                     Text("Quipu requiere que el proveedor elegido esté instalado y autenticado para generar reportes.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -271,6 +247,13 @@ private struct GeneralSettingsView: View {
                     }
                 }
 
+                if needsLocalSetup {
+                    LocalSetupGuide(
+                        needsWhisper: !model.runtimeStatus.whisperReady,
+                        needsDiarization: !model.runtimeStatus.diarizationReady
+                    )
+                }
+
                 SettingsGroup(title: "IBM Bob CLI", systemImage: "key.fill", tint: .indigo) {
                     BobAPIKeyField()
                 }
@@ -288,33 +271,95 @@ private struct GeneralSettingsView: View {
         }
     }
 
-    private var analysisProviderReady: Bool {
-        switch model.analysisProvider {
-        case .codex: model.runtimeStatus.codex == .ready
-        case .claude: model.runtimeStatus.claude == .ready
-        case .bob: model.runtimeStatus.bob == .ready
-        }
-    }
-
-    private var analysisProviderDetail: String {
-        analysisProviderReady ? "\(model.analysisProvider.name) listo" : "Revisa Motor de reportes"
+    private var needsLocalSetup: Bool {
+        !model.runtimeStatus.whisperReady || !model.runtimeStatus.diarizationReady
     }
 }
 
-private struct SetupStatusRow: View {
-    let title: String
-    let detail: String
-    let isReady: Bool
+/// Shows only when a local engine needs attention, so the normal settings view stays focused.
+private struct LocalSetupGuide: View {
+    let needsWhisper: Bool
+    let needsDiarization: Bool
+    @State private var copied = false
 
     var body: some View {
-        LabeledContent(title) {
-            Label(
-                detail,
-                systemImage: isReady ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
-            )
-            .foregroundStyle(isReady ? .green : .orange)
+        SettingsGroup(title: "Configurar esta Mac", systemImage: "wrench.and.screwdriver.fill", tint: .orange) {
+            Text("Quipu no instala software en segundo plano. Copia una guía para configurarlo en Terminal o pégala en tu IA de confianza.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            if needsWhisper {
+                setupItem(
+                    title: "Transcripción local",
+                    detail: "Necesitas Whisper y un modelo una sola vez. Sin ellos puedes grabar, pero no transcribir."
+                )
+            }
+
+            if needsDiarization {
+                if needsWhisper { Divider() }
+                setupItem(
+                    title: "Identificación de hablantes",
+                    detail: "Es opcional. Requiere un entorno local de pyannote, una cuenta de Hugging Face y aceptar la licencia del modelo."
+                )
+            }
+
+            HStack {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(setupGuide, forType: .string)
+                    copied = true
+                } label: {
+                    Label(copied ? "Guía copiada" : "Copiar guía de instalación", systemImage: copied ? "checkmark" : "doc.on.doc")
+                }
+                .buttonStyle(.borderedProminent)
+
+                Spacer()
+
+                Text("No compartas tu token de Hugging Face.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .font(.callout)
+    }
+
+    private func setupItem(title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.circle.fill")
+                .foregroundStyle(.orange)
+                .frame(width: 16)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fontWeight(.medium)
+                Text(detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var setupGuide: String {
+        var sections = ["""
+        Ayúdame a configurar Quipu en mi Mac. Explícame cada paso antes de que yo ejecute comandos y no cambies otras configuraciones de mi equipo.
+        """]
+
+        if needsWhisper {
+            sections.append("""
+            Para la transcripción local, instalar whisper.cpp con Homebrew y descargar el modelo multilingüe en esta ruta:
+
+            brew install whisper-cpp
+            mkdir -p "$HOME/Library/Application Support/Quipu/Models"
+            curl -L 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin' -o "$HOME/Library/Application Support/Quipu/Models/ggml-small.bin"
+            """)
+        }
+
+        if needsDiarization {
+            sections.append("""
+            Para la identificación local de hablantes (opcional), primero debo aceptar la licencia de pyannote/speaker-diarization-3.1 en Hugging Face. Después ayúdame a crear el entorno virtual de Quipu en "$HOME/Library/Application Support/Quipu/pyannote-venv", instalar pyannote.audio y guardar mi token de Hugging Face únicamente en el campo de Ajustes de Quipu. No me pidas que pegue el token aquí.
+            """)
+        }
+
+        sections.append("Al terminar, indícame cómo verificar cada componente en Quipu → Ajustes → General.")
+        return sections.joined(separator: "\n\n")
     }
 }
 

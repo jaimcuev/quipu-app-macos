@@ -205,6 +205,9 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     }
 
     var id: UUID
+    /// Nil is intentionally treated as `MeetingProject.defaultID` for sessions saved before
+    /// projects existed.
+    var projectID: UUID?
     var title: String
     var startedAt: Date
     var duration: TimeInterval
@@ -229,6 +232,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
 
     init(
         id: UUID = UUID(),
+        projectID: UUID? = MeetingProject.defaultID,
         title: String = "Nueva reunión",
         startedAt: Date = .now,
         duration: TimeInterval = 0,
@@ -249,6 +253,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         errorMessage: String? = nil
     ) {
         self.id = id
+        self.projectID = projectID
         self.title = title
         self.startedAt = startedAt
         self.duration = duration

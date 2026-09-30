@@ -16,10 +16,20 @@ struct StartRecordingSheet: View {
             Form {
                 TextField("Título (opcional)", text: $title)
                 TextField("Participantes, separados por comas", text: $participants)
+                Picker("Proyecto", selection: $projectID) {
+                    ForEach(model.projects) { project in
+                        Text(project.name).tag(project.id)
+                    }
+                }
             }
             .formStyle(.grouped)
 
-            RecordingReadinessBanner(hasSetupIssue: hasSetupIssue)
+            RecordingReadinessBanner(
+                hasSetupIssue: hasSetupIssue,
+                needsPermissions: !model.microphonePermissionGranted || !model.screenPermissionGranted,
+                needsTranscription: !model.runtimeStatus.whisperReady,
+                needsAnalysis: !analysisReady
+            )
 
             DisclosureGroup(
                 "Configuración y permisos",
@@ -68,7 +78,7 @@ struct StartRecordingSheet: View {
                         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                         .filter { !$0.isEmpty }
                     Task {
-                        await model.startRecording(title: title, participants: people)
+                        await model.startRecording(title: title, participants: people, projectID: projectID)
                         if model.isRecording { dismiss() }
                     }
                 }
@@ -78,7 +88,12 @@ struct StartRecordingSheet: View {
         }
         .padding(24)
         .frame(width: 540)
+        .onAppear {
+            projectID = model.selectedProjectID ?? MeetingProject.defaultID
+        }
     }
+
+    @State private var projectID = MeetingProject.defaultID
 
     private var hasSetupIssue: Bool {
         !model.microphonePermissionGranted ||
@@ -105,14 +120,45 @@ struct StartRecordingSheet: View {
 
 private struct RecordingReadinessBanner: View {
     let hasSetupIssue: Bool
+    let needsPermissions: Bool
+    let needsTranscription: Bool
+    let needsAnalysis: Bool
 
     var body: some View {
-        Label(
-            hasSetupIssue ? "Revisa la configuración antes de grabar" : "Todo listo para grabar",
-            systemImage: hasSetupIssue ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+        VStack(alignment: .leading, spacing: 8) {
+            Label(
+                hasSetupIssue ? "Hay elementos por revisar" : "Todo listo para grabar",
+                systemImage: hasSetupIssue ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
+            )
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(hasSetupIssue ? .orange : .green)
+
+            if hasSetupIssue {
+                VStack(alignment: .leading, spacing: 4) {
+                    if needsPermissions {
+                        Label("Concede acceso al micrófono y a la grabación de pantalla.", systemImage: "hand.raised")
+                    }
+                    if needsTranscription {
+                        Label("Instala la transcripción local para procesar el audio.", systemImage: "waveform")
+                    }
+                    if needsAnalysis {
+                        Label("Conecta el proveedor de IA para generar reportes.", systemImage: "sparkles")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else {
+                Text("El audio se guardará localmente y podrás procesarlo al terminar.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            hasSetupIssue ? Color.orange.opacity(0.08) : Color.green.opacity(0.08),
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
         )
-        .font(.callout.weight(.medium))
-        .foregroundStyle(hasSetupIssue ? .orange : .green)
     }
 }
 

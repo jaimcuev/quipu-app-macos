@@ -15,103 +15,74 @@ struct ContentView: View {
     @State private var searchIndex: [UUID: String] = [:]
     @State private var sessionBeingRenamed: MeetingSession?
     @State private var sessionPendingDeletion: MeetingSession?
+    @State private var isPresentingNewProject = false
+    @State private var isShowingProjectWorkspace = false
+    @State private var projectBeingEdited: MeetingProject?
 
     var body: some View {
         NavigationSplitView {
+            ProjectSidebar(
+                selection: projectSelection,
+                projects: model.projects,
+                sessions: model.sessions,
+                createProject: { isPresentingNewProject = true }
+            )
+            .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 280)
+        } content: {
             VStack(spacing: 0) {
                 RecordingPrivacyBanner()
-                HStack(spacing: 10) {
-                    Text("Mostrar")
-                        .fixedSize()
-                        .layoutPriority(1)
+                RecordingActivityBanner(
+                    phase: model.phase,
+                    elapsedTimer: model.elapsedTimer,
+                    processingStage: model.processingStage,
+                    captureSilenceWarning: model.captureSilenceWarning,
+                    stopRecording: { Task { await model.stopRecording() } },
+                    cancelProcessing: { model.cancelProcessing() }
+                )
+
+                HStack {
                     Picker("Mostrar", selection: $filter) {
                         ForEach(SessionFilter.allCases) { filter in
-                            Text("\(filter.title) (\(filter.count(in: model.sessions)))").tag(filter)
+                            Text("\(filter.title) (\(filter.count(in: projectSessions)))").tag(filter)
                         }
                     }
                     .pickerStyle(.menu)
-                    .frame(maxWidth: .infinity)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity)
 
-                List(filteredSessions, selection: sessionSelection) { session in
-                    SessionRow(session: session)
-                        .tag(session.id)
-                        .contextMenu {
-                            Button("Editar título…") { sessionBeingRenamed = session }
-                                .disabled(model.isBusy)
-                            if session.status == .failed,
-                               session.microphoneFileName != nil || session.systemAudioFileName != nil {
-                                Button("Reintentar procesamiento", systemImage: "arrow.clockwise") {
-                                    Task { await model.retranscribe(session) }
-                                }
-                                .disabled(model.isBusy)
-                            }
-                            Button("Abrir carpeta") { model.openFolder(session) }
-                            Menu("Exportar") {
-                                Button("Reporte Markdown…") { model.exportReport(session) }
-                                    .disabled(session.reportRecords.isEmpty)
-                                Button("Transcripción de texto…") { model.exportTranscript(session) }
-                                    .disabled(session.transcript == nil)
-                                Button("Subtítulos SRT…") { model.exportSubtitles(session) }
-                                    .disabled(session.transcript == nil)
-                                Button("Imprimir / Guardar como PDF…") { model.printReport(session) }
-                                    .disabled(session.reportRecords.isEmpty)
-                            }
-                            Divider()
-                            Button("Eliminar permanentemente", role: .destructive) {
-                                sessionPendingDeletion = session
-                            }
+                    Spacer()
+
+                    if let project = model.selectedProject, !project.isDefault {
+                        Button {
+                            isShowingProjectWorkspace = true
+                            model.selection = nil
+                        } label: {
+                            Label("Contexto", systemImage: "doc.text.magnifyingglass")
                         }
-                }
-                .overlay {
-                    if filteredSessions.isEmpty {
-                        if searchText.isEmpty {
-                            if #available(macOS 14.0, *) {
-                                ContentUnavailableView {
-                                    Label("Sin reuniones", systemImage: "waveform.badge.mic")
-                                } description: {
-                                    Text("Tus grabaciones aparecerán aquí y permanecerán en esta Mac.")
-                                } actions: {
-                                    HStack {
-                                        Button("Importar audio") {
-                                            Task { await model.importAudio() }
-                                        }
-                                        Button("Iniciar grabación") {
-                                            model.isPresentingRecordingSetup = true
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                    }
-                                }
-                            } else {
-                                EmptyStateView(
-                                    title: "Sin reuniones",
-                                    systemImage: "waveform.badge.mic",
-                                    message: "Tus grabaciones aparecerán aquí y permanecerán en esta Mac."
-                                )
-                            }
-                        } else if #available(macOS 14.0, *) {
-                            ContentUnavailableView.search(text: searchText)
-                        } else {
-                            EmptyStateView(
-                                title: "No hay resultados",
-                                systemImage: "magnifyingglass",
-                                message: "Prueba con otro título, participante o fragmento de transcripción."
-                            )
-                        }
+                        .help("Ver el contexto de \(project.name)")
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+
+                List(filteredSessions, selection: sessionSelection) { session in
+                    SessionRow(session: session, project: model.project(for: session))
+                        .tag(session.id)
+                        .contextMenu { sessionContextMenu(for: session) }
+                }
+                .overlay { sessionListEmptyState }
                 .id(filter)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .layoutPriority(1)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .navigationTitle("Quipu")
-            .navigationSplitViewColumnWidth(min: 250, ideal: 310)
+            .navigationTitle(model.selectedProject?.name ?? "Todas las reuniones")
+            .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 460)
         } detail: {
-            if let session = model.selectedSession {
+            if isShowingProjectWorkspace, let project = model.selectedProject {
+                ProjectWorkspaceView(project: project) {
+                    projectBeingEdited = project
+                }
+                .environmentObject(model)
+                .id(project.id)
+            } else if let session = model.selectedSession {
                 SessionDetailView(session: session)
                     .id(session.id)
             } else {
@@ -153,6 +124,16 @@ struct ContentView: View {
                 await model.rename(session, to: title)
             }
         }
+        .sheet(isPresented: $isPresentingNewProject) {
+            NewProjectSheet { name, clientName in
+                model.createProject(named: name, clientName: clientName)
+            }
+        }
+        .sheet(item: $projectBeingEdited) { project in
+            EditProjectSheet(project: project) { name, clientName in
+                model.updateProject(project, name: name, clientName: clientName)
+            }
+        }
         .confirmationDialog(
             "¿Eliminar esta reunión permanentemente?",
             isPresented: deletionConfirmationBinding,
@@ -180,12 +161,17 @@ struct ContentView: View {
     }
 
     private var filteredSessions: [MeetingSession] {
-        model.sessions.filter { session in
+        projectSessions.filter { session in
             filter.includes(session.status) && (
                 searchText.isEmpty ||
                 (searchIndex[session.id] ?? session.title).localizedCaseInsensitiveContains(searchText)
             )
         }
+    }
+
+    private var projectSessions: [MeetingSession] {
+        guard let projectID = model.selectedProjectID else { return model.sessions }
+        return model.sessions.filter { ($0.projectID ?? MeetingProject.defaultID) == projectID }
     }
 
     /// Precomputed per-session search haystack (title + participants + transcript text),
@@ -215,6 +201,8 @@ struct ContentView: View {
             set: { selection in
                 guard selection != model.selection else { return }
 
+                isShowingProjectWorkspace = false
+
                 // A selection-backed AppKit list can write its binding while SwiftUI is
                 // still reconciling the detail column. Defer the observable-object
                 // mutation until that update has completed.
@@ -223,6 +211,500 @@ struct ContentView: View {
                 }
             }
         )
+    }
+
+    private var projectSelection: Binding<ProjectSidebarSelection?> {
+        Binding(
+            get: {
+                model.selectedProjectID.map(ProjectSidebarSelection.project) ?? .allMeetings
+            },
+            set: { selection in
+                guard let selection else { return }
+
+                let projectID: UUID?
+                switch selection {
+                case .allMeetings:
+                    projectID = nil
+                case .project(let id):
+                    projectID = id
+                }
+
+                guard projectID != model.selectedProjectID else { return }
+                isShowingProjectWorkspace = false
+                model.selection = nil
+                model.selectedProjectID = projectID
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var sessionListEmptyState: some View {
+        if filteredSessions.isEmpty {
+            if searchText.isEmpty {
+                ContentUnavailableView {
+                    Label("Sin reuniones", systemImage: "waveform.badge.mic")
+                } description: {
+                    Text("Tus grabaciones aparecerán aquí y permanecerán en esta Mac.")
+                } actions: {
+                    HStack {
+                        Button("Importar audio") {
+                            Task { await model.importAudio() }
+                        }
+                        Button("Iniciar grabación") {
+                            model.isPresentingRecordingSetup = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            } else {
+                ContentUnavailableView.search(text: searchText)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sessionContextMenu(for session: MeetingSession) -> some View {
+        Button("Editar título…") { sessionBeingRenamed = session }
+            .disabled(model.isBusy)
+
+        if session.status == .failed,
+           session.microphoneFileName != nil || session.systemAudioFileName != nil {
+            Button("Reintentar procesamiento", systemImage: "arrow.clockwise") {
+                Task { await model.retranscribe(session) }
+            }
+            .disabled(model.isBusy)
+        }
+
+        Button("Abrir carpeta") { model.openFolder(session) }
+
+        Menu("Mover a proyecto") {
+            ForEach(model.projects) { project in
+                Button {
+                    Task { await model.move(session, to: project) }
+                } label: {
+                    if model.project(for: session).id == project.id {
+                        Label(project.name, systemImage: "checkmark")
+                    } else {
+                        Text(project.name)
+                    }
+                }
+            }
+        }
+        .disabled(model.isBusy)
+
+        Menu("Exportar") {
+            Button("Reporte Markdown…") { model.exportReport(session) }
+                .disabled(session.reportRecords.isEmpty)
+            Button("Transcripción de texto…") { model.exportTranscript(session) }
+                .disabled(session.transcript == nil)
+            Button("Subtítulos SRT…") { model.exportSubtitles(session) }
+                .disabled(session.transcript == nil)
+            Button("Imprimir / Guardar como PDF…") { model.printReport(session) }
+                .disabled(session.reportRecords.isEmpty)
+        }
+
+        Divider()
+
+        Button("Eliminar permanentemente", role: .destructive) {
+            sessionPendingDeletion = session
+        }
+    }
+}
+
+private enum ProjectSidebarSelection: Hashable {
+    case allMeetings
+    case project(UUID)
+}
+
+private struct ProjectSidebar: View {
+    @Binding var selection: ProjectSidebarSelection?
+    let projects: [MeetingProject]
+    let sessions: [MeetingSession]
+    let createProject: () -> Void
+
+    var body: some View {
+        List(selection: $selection) {
+            Section("Biblioteca") {
+                Label("Todas las reuniones", systemImage: "tray.full")
+                    .tag(ProjectSidebarSelection.allMeetings)
+            }
+
+            Section("Proyectos") {
+                ForEach(projects) { project in
+                    Label {
+                        HStack {
+                            Text(project.name)
+                            Spacer()
+                            Text(sessionCount(for: project), format: .number)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: project.isDefault ? "folder.fill" : "folder")
+                    }
+                    .tag(ProjectSidebarSelection.project(project.id))
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .navigationTitle("Quipu")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: createProject) {
+                    Label("Nuevo proyecto", systemImage: "plus")
+                }
+                .help("Crear proyecto")
+            }
+        }
+    }
+
+    private func sessionCount(for project: MeetingProject) -> Int {
+        sessions.count { ($0.projectID ?? MeetingProject.defaultID) == project.id }
+    }
+}
+
+private struct ProjectWorkspaceView: View {
+    @EnvironmentObject private var model: AppModel
+    let project: MeetingProject
+    let editProject: () -> Void
+    @State private var isEditingSections = false
+    @State private var isChoosingProvider = false
+    @State private var page = ProjectWorkspacePage.current
+    @State private var selectedDocumentID: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(project.name).font(.title.bold())
+                    if let clientName = project.clientName {
+                        Text(clientName).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Menu {
+                    Button("Editar proyecto…", action: editProject)
+                        .disabled(project.isDefault)
+                    Button("Editar secciones…") { isEditingSections = true }
+                } label: {
+                    Label("Opciones", systemImage: "ellipsis.circle")
+                }
+            }
+
+            Picker("Página", selection: $page) {
+                ForEach(ProjectWorkspacePage.allCases) { page in
+                    Label(page.title, systemImage: page.symbol).tag(page)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            switch page {
+            case .current:
+                if let document = model.projectContext(for: project) {
+                    if !model.isProjectContextCurrent(for: project) {
+                        Label("Hay llamadas nuevas: actualiza el contexto para incorporarlas.", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    ProjectContextDocumentView(document: document, isCurrent: true)
+                        .environmentObject(model)
+                } else {
+                    ContentUnavailableView(
+                        "Aún no hay contexto",
+                        systemImage: "doc.text.magnifyingglass",
+                        description: Text("Crea el documento para sintetizar las llamadas transcritas de este proyecto.")
+                    )
+                }
+            case .history:
+                HStack(spacing: 0) {
+                    List(model.projectContexts(for: project), selection: $selectedDocumentID) { document in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(document.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                            Text("\(document.sourceSessionIDs.count) llamadas")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .tag(document.id)
+                    }
+                    .frame(minWidth: 210, idealWidth: 250, maxWidth: 280)
+                    Divider()
+                    if let document = selectedHistoryDocument {
+                        ProjectContextDocumentView(document: document, isCurrent: document.id == model.projectContext(for: project)?.id)
+                            .environmentObject(model)
+                            .padding(.leading, 16)
+                    } else {
+                        ContentUnavailableView("Sin versiones", systemImage: "clock.arrow.circlepath")
+                    }
+                }
+            }
+
+            Divider()
+            HStack {
+                Spacer()
+                Button {
+                    isChoosingProvider = true
+                } label: {
+                    Label(
+                        model.projectContext(for: project) == nil ? "Crear contexto" : "Actualizar contexto",
+                        systemImage: "arrow.clockwise"
+                    )
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.isBusy)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 620, minHeight: 520)
+        .sheet(isPresented: $isEditingSections) {
+            ProjectContextSectionsSheet(project: project).environmentObject(model)
+        }
+        .sheet(isPresented: $isChoosingProvider) {
+            ProjectContextProviderSheet(initialProvider: model.analysisProvider) { provider in
+                isChoosingProvider = false
+                Task { await model.refreshProjectContext(for: project, provider: provider) }
+            }
+        }
+    }
+
+    private var selectedHistoryDocument: ProjectContextDocument? {
+        let history = model.projectContexts(for: project)
+        return history.first { $0.id == selectedDocumentID } ?? history.first
+    }
+}
+
+private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
+    case current
+    case history
+
+    var id: Self { self }
+    var title: String { self == .current ? "Contexto actual" : "Historial" }
+    var symbol: String { self == .current ? "doc.text" : "clock.arrow.circlepath" }
+}
+
+private struct ProjectContextDocumentView: View {
+    @EnvironmentObject private var model: AppModel
+    let document: ProjectContextDocument
+    let isCurrent: Bool
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Label(
+                        isCurrent ? "Versión actual" : "Versión anterior",
+                        systemImage: isCurrent ? "checkmark.circle.fill" : "clock.arrow.circlepath"
+                    )
+                    .foregroundStyle(isCurrent ? .green : .secondary)
+                    Text("· \(document.sourceSessionIDs.count) llamada(s) · \(document.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.caption)
+
+                DisclosureGroup("Fuentes (\(document.sourceSessionIDs.count))") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(sourceSessions) { session in
+                            Text("\(session.title) · \(session.startedAt.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+
+                ForEach(document.report.sections) { section in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(section.title).font(.headline)
+                        if section.kind == .text {
+                            Text(section.text.isEmpty ? "Sin información confirmada todavía." : section.text)
+                        } else if section.items.isEmpty {
+                            Text("Sin información confirmada todavía.").foregroundStyle(.secondary)
+                        } else {
+                            ForEach(section.items, id: \.self) { item in
+                                Label(item, systemImage: "circle.fill")
+                                    .labelStyle(.titleAndIcon)
+                                    .symbolRenderingMode(.hierarchical)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .quipuCard()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var sourceSessions: [MeetingSession] {
+        let sourceIDs = Set(document.sourceSessionIDs)
+        return model.sessions.filter { sourceIDs.contains($0.id) }.sorted { $0.startedAt > $1.startedAt }
+    }
+}
+
+private struct ProjectContextProviderSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let initialProvider: MeetingAnalysisProvider
+    let update: (MeetingAnalysisProvider) -> Void
+    @State private var provider: MeetingAnalysisProvider
+
+    init(initialProvider: MeetingAnalysisProvider, update: @escaping (MeetingAnalysisProvider) -> Void) {
+        self.initialProvider = initialProvider
+        self.update = update
+        _provider = State(initialValue: initialProvider)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Actualizar contexto").font(.title2.bold())
+            Text("Elige el modelo que sintetizará las llamadas del proyecto.")
+                .foregroundStyle(.secondary)
+            Picker("Modelo", selection: $provider) {
+                ForEach(MeetingAnalysisProvider.allCases) { provider in
+                    Text(provider.name).tag(provider)
+                }
+            }
+            .pickerStyle(.radioGroup)
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Actualizar") {
+                    update(provider)
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(width: 390)
+    }
+}
+
+private struct ProjectContextSectionsSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let project: MeetingProject
+    @State private var sections: [ReportSectionSpec]
+    @State private var newTitle = ""
+
+    init(project: MeetingProject) {
+        self.project = project
+        _sections = State(initialValue: project.contextSections)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Secciones del contexto").font(.title2.bold())
+            Text("Solo estas secciones se conservarán en el documento vivo de \(project.name).")
+                .foregroundStyle(.secondary)
+            List {
+                ForEach(sections) { section in
+                    HStack {
+                        Text(section.title)
+                        Spacer()
+                        Text(section.kind == .text ? "Texto" : "Lista").foregroundStyle(.secondary)
+                    }
+                }
+                .onDelete { sections.remove(atOffsets: $0) }
+            }
+            HStack {
+                TextField("Nueva sección", text: $newTitle)
+                Button("Agregar") {
+                    let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !title.isEmpty else { return }
+                    sections.append(ReportSectionSpec(
+                        key: ReportSectionSpec.uniqueKey(from: title, excluding: Set(sections.map(\.key))),
+                        title: title,
+                        kind: .list
+                    ))
+                    newTitle = ""
+                }
+                .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            HStack {
+                Spacer()
+                Button("Cancelar") { dismiss() }
+                Button("Guardar") {
+                    model.updateContextSections(sections, for: project)
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(sections.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 470, height: 460)
+    }
+}
+
+private struct NewProjectSheet: View {
+    let create: (String, String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var clientName = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Nuevo proyecto").font(.title2.bold())
+            Text("Agrupa las llamadas de un mismo cliente, equipo o iniciativa.")
+                .foregroundStyle(.secondary)
+            TextField("Nombre del proyecto", text: $name)
+                .onSubmit(save)
+            TextField("Cliente (opcional)", text: $clientName)
+                .onSubmit(save)
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }
+                Button("Crear", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 380)
+    }
+
+    private func save() {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        create(name, clientName)
+        dismiss()
+    }
+}
+
+private struct EditProjectSheet: View {
+    let project: MeetingProject
+    let saveProject: (String, String?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var clientName: String
+
+    init(project: MeetingProject, saveProject: @escaping (String, String?) -> Void) {
+        self.project = project
+        self.saveProject = saveProject
+        _name = State(initialValue: project.name)
+        _clientName = State(initialValue: project.clientName ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Editar proyecto").font(.title2.bold())
+            TextField("Nombre del proyecto", text: $name)
+                .onSubmit(save)
+            TextField("Cliente (opcional)", text: $clientName)
+                .onSubmit(save)
+            HStack {
+                Spacer()
+                Button("Cancelar", role: .cancel) { dismiss() }
+                Button("Guardar", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 380)
+    }
+
+    private func save() {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        saveProject(name, clientName)
+        dismiss()
     }
 }
 
@@ -311,6 +793,60 @@ private struct RecordingPrivacyBanner: View {
     }
 }
 
+private struct RecordingActivityBanner: View {
+    let phase: AppModel.RecordingPhase
+    @ObservedObject var elapsedTimer: RecordingElapsedTimer
+    let processingStage: ProcessingStage?
+    let captureSilenceWarning: String?
+    let stopRecording: () -> Void
+    let cancelProcessing: () -> Void
+
+    var body: some View {
+        switch phase {
+        case .recording:
+            HStack(spacing: 10) {
+                Image(systemName: "record.circle.fill")
+                    .foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Grabando · \(elapsedTimer.value.clock)")
+                        .font(.callout.weight(.semibold))
+                    Text(captureSilenceWarning ?? "Micrófono y audio del sistema se guardan en esta Mac.")
+                        .font(.caption)
+                        .foregroundStyle(captureSilenceWarning == nil ? Color.secondary : Color.orange)
+                        .lineLimit(2)
+                }
+                Spacer()
+                Button("Detener", action: stopRecording)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+            }
+            .padding(10)
+            .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        case .preparing, .processing:
+            HStack(spacing: 10) {
+                ProgressView()
+                    .controlSize(.small)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(processingStage?.label ?? "Procesando reunión")
+                        .font(.callout.weight(.semibold))
+                    Text("Puedes seguir revisando tus reuniones mientras Quipu termina esta tarea.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Cancelar", action: cancelProcessing)
+                    .controlSize(.small)
+            }
+            .padding(10)
+            .background(.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        case .idle, .failed:
+            EmptyView()
+        }
+    }
+}
+
 private struct RecordingControl: View {
     let phase: AppModel.RecordingPhase
     @ObservedObject var elapsedTimer: RecordingElapsedTimer
@@ -349,21 +885,12 @@ private struct RecordingControl: View {
                         .help("Cancelar la transcripción o generación de reportes en curso")
                 }
             case .idle, .failed:
-                if #available(macOS 26.0, *) {
-                    Button(action: startRecording) {
-                        Label("Nueva grabación", systemImage: "record.circle")
-                    }
-                    .buttonStyle(.glassProminent)
-                    .help("Iniciar una nueva grabación")
-                    .keyboardShortcut("n", modifiers: .command)
-                } else {
-                    Button(action: startRecording) {
-                        Label("Nueva grabación", systemImage: "record.circle")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .help("Iniciar una nueva grabación")
-                    .keyboardShortcut("n", modifiers: .command)
+                Button(action: startRecording) {
+                    Label("Nueva grabación", systemImage: "record.circle")
                 }
+                .buttonStyle(.glassProminent)
+                .help("Iniciar una nueva grabación")
+                .keyboardShortcut("n", modifiers: .command)
             }
         }
         .animation(.default, value: phase)
@@ -372,26 +899,39 @@ private struct RecordingControl: View {
 
 private struct SessionRow: View {
     let session: MeetingSession
+    let project: MeetingProject
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(statusColor)
-                    .frame(width: 6, height: 6)
+        HStack(alignment: .top, spacing: 6) {
+            Circle()
+                .fill(statusColor)
+                .frame(width: 6, height: 6)
+                .padding(.top, 6)
+
+            // The dot sits optically beside the title while the details keep the title's edge.
+            VStack(alignment: .leading, spacing: 5) {
                 Text(session.title).font(.headline).lineLimit(1)
-            }
-            HStack {
-                Text(session.startedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
-                Spacer()
-                Text(session.duration.clock)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            if session.status != .completed {
-                Label(session.status.label, systemImage: statusIcon)
+                HStack {
+                    Text(session.startedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
+                    Spacer()
+                    Text(session.duration.clock)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if !project.isDefault {
+                    HStack(spacing: 2) {
+                        Image(systemName: "folder")
+                            .frame(width: 16, alignment: .leading)
+                        Text(project.name)
+                    }
                     .font(.caption2)
-                    .foregroundStyle(statusColor)
+                    .foregroundStyle(.secondary)
+                }
+                if session.status != .completed {
+                    Label(session.status.label, systemImage: statusIcon)
+                        .font(.caption2)
+                        .foregroundStyle(statusColor)
+                }
             }
         }
         .padding(.vertical, 4)

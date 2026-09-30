@@ -26,7 +26,7 @@ struct SessionDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SessionHeader(session: session)
+            SessionHeader(session: session, project: model.project(for: session))
             Divider()
 
             Group {
@@ -110,11 +110,6 @@ struct SessionDetailView: View {
                 .disabled(model.isBusy || session.transcript == nil)
                 .help("Elegir plantillas para generar nuevos reportes")
 
-                Button { model.openFolder(session) } label: {
-                    Label("Abrir carpeta", systemImage: "folder")
-                }
-                .help("Mostrar los archivos de esta reunión en Finder")
-
                 Menu {
                     Button("Reporte Markdown…") { model.exportReport(session) }
                         .disabled(session.reportRecords.isEmpty)
@@ -133,8 +128,24 @@ struct SessionDetailView: View {
                 .help("Exportar reporte, transcripción o subtítulos")
 
                 Menu {
+                    Button("Abrir carpeta") { model.openFolder(session) }
+
                     Button("Editar título…") { showingRenameSheet = true }
                         .disabled(model.isBusy)
+                    Menu("Mover a proyecto") {
+                        ForEach(model.projects) { project in
+                            Button {
+                                Task { await model.move(session, to: project) }
+                            } label: {
+                                if model.project(for: session).id == project.id {
+                                    Label(project.name, systemImage: "checkmark")
+                                } else {
+                                    Text(project.name)
+                                }
+                            }
+                        }
+                    }
+                    .disabled(model.isBusy)
                     Button("Gestionar hablantes…") { showingSpeakerManager = true }
                         .disabled(session.transcript == nil)
                     Divider()
@@ -184,6 +195,7 @@ struct SessionDetailView: View {
 
 private struct SessionHeader: View {
     let session: MeetingSession
+    let project: MeetingProject
 
     var body: some View {
         HStack(alignment: .top) {
@@ -193,6 +205,9 @@ private struct SessionHeader: View {
                 HStack(spacing: 14) {
                     Label(session.duration.clock, systemImage: "clock")
                     Label(participantsText, systemImage: "person.2")
+                    if !project.isDefault {
+                        Label(project.name, systemImage: "folder")
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -540,48 +555,30 @@ private struct TranscriptContent: View {
     @State private var editedText = ""
     @State private var copiedMessage: String?
     @State private var selectedSegmentID: UUID?
+    @State private var appliedSearchText = ""
+    @State private var searchTask: Task<Void, Never>?
+    @State private var selectedSpeaker: String?
 
     var body: some View {
         if let transcript {
+            // Keep the scrolling path deliberately lightweight. A transcript can have thousands
+            // of segments, and applying text selection plus AppKit menus/buttons to every row
+            // makes `List` spend substantial time creating and updating controls while scrolling.
             List(filteredSegments(from: transcript), selection: $selectedSegmentID) { segment in
-                HStack(alignment: .top, spacing: 14) {
-                    Text(segment.startTime.timestamp)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 42, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Menu(segment.speaker) {
-                            ForEach(speakerChoices, id: \.self) { name in
-                                Button(name) { renameSpeaker(segment.speaker, name) }
-                            }
-                        }
-                        .menuStyle(.borderlessButton)
-                        .font(.caption.bold())
-                        .fixedSize()
-                        .foregroundStyle(speakerColor(for: segment.speaker))
-                        HStack(alignment: .top, spacing: 6) {
-                            Text(segment.text).textSelection(.enabled)
-                            Spacer(minLength: 0)
-                            Button {
-                                editingSegment = segment
-                                editedText = segment.text
-                            } label: {
-                                Image(systemName: "pencil")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Editar este segmento")
-                            Button {
-                                copySegment(segment)
-                                copiedMessage = "Segmento copiado"
-                            } label: {
-                                Image(systemName: "doc.on.doc")
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Copiar este segmento")
-                        }
+                TranscriptSegmentRow(
+                    segment: segment,
+                    isSelected: selectedSegmentID == segment.id,
+                    speakerChoices: speakerChoices,
+                    renameSpeaker: renameSpeaker,
+                    edit: {
+                        editingSegment = segment
+                        editedText = segment.text
+                    },
+                    copy: {
+                        copySegment(segment)
+                        copiedMessage = "Segmento copiado"
                     }
-                }
-                .padding(.vertical, 5)
+                )
                 .tag(segment.id)
             }
             .safeAreaInset(edge: .top) {
@@ -615,6 +612,26 @@ private struct TranscriptContent: View {
                             copyTranscript()
                             copiedMessage = "Transcripción copiada"
                         }
+                        Menu {
+                            Button("Todos los hablantes") {
+                                selectedSpeaker = nil
+                            }
+                            Divider()
+                            ForEach(speakerChoices, id: \.self) { speaker in
+                                Button {
+                                    selectedSpeaker = speaker
+                                } label: {
+                                    if selectedSpeaker == speaker {
+                                        Label(speaker, systemImage: "checkmark")
+                                    } else {
+                                        Text(speaker)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label(selectedSpeaker ?? "Todos los hablantes", systemImage: "person.2")
+                        }
+                        .help("Filtrar segmentos por hablante")
                         Spacer()
                         if let copiedMessage { Text(copiedMessage).foregroundStyle(.secondary) }
                     }
@@ -634,6 +651,18 @@ private struct TranscriptContent: View {
                     .background(.bar)
             }
             .searchable(text: $searchText, prompt: "Buscar en la transcripción")
+            .onChange(of: searchText) { _, value in
+                // Filtering the complete transcript on every keystroke competes with scrolling.
+                // A short debounce makes normal typing and clearing the query substantially
+                // smoother without making search feel delayed.
+                searchTask?.cancel()
+                searchTask = Task {
+                    try? await Task.sleep(nanoseconds: 180_000_000)
+                    guard !Task.isCancelled else { return }
+                    appliedSearchText = value
+                }
+            }
+            .onDisappear { searchTask?.cancel() }
             .sheet(item: $editingSegment) { segment in
                 TranscriptSegmentEditor(
                     segment: segment,
@@ -655,18 +684,92 @@ private struct TranscriptContent: View {
     }
 
     private func filteredSegments(from transcript: MeetingTranscript) -> [TranscriptSegment] {
-        guard !searchText.isEmpty else { return transcript.segments }
-        return transcript.segments.filter {
-            $0.speaker.localizedCaseInsensitiveContains(searchText) ||
-            $0.text.localizedCaseInsensitiveContains(searchText)
+        transcript.segments.filter { segment in
+            let matchesSpeaker = selectedSpeaker.map { segment.speaker == $0 } ?? true
+            let matchesSearch = appliedSearchText.isEmpty ||
+                segment.speaker.localizedCaseInsensitiveContains(appliedSearchText) ||
+                segment.text.localizedCaseInsensitiveContains(appliedSearchText)
+            return matchesSpeaker && matchesSearch
         }
     }
 
-    private static let speakerPalette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal]
+}
 
-    private func speakerColor(for name: String) -> Color {
-        let hash = name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
-        return Self.speakerPalette[abs(hash) % Self.speakerPalette.count]
+/// A deliberately small transcript row. Native menus, text selection and action buttons are
+/// created only for the selected segment so scrolling through long calls remains inexpensive.
+private struct TranscriptSegmentRow: View {
+    let segment: TranscriptSegment
+    let isSelected: Bool
+    let speakerChoices: [String]
+    let renameSpeaker: (String, String) -> Void
+    let edit: () -> Void
+    let copy: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Text(segment.startTime.timestamp)
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 42, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                speakerLabel
+                    .font(.caption.bold())
+                    .fixedSize()
+                    .foregroundStyle(speakerColor)
+                HStack(alignment: .top, spacing: 6) {
+                    transcriptText
+                    Spacer(minLength: 0)
+                    if isSelected {
+                        actionButtons
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 5)
+    }
+
+    @ViewBuilder
+    private var speakerLabel: some View {
+        if isSelected {
+            Menu(segment.speaker) {
+                ForEach(speakerChoices, id: \.self) { name in
+                    Button(name) { renameSpeaker(segment.speaker, name) }
+                }
+            }
+            .menuStyle(.borderlessButton)
+        } else {
+            Text(segment.speaker)
+        }
+    }
+
+    @ViewBuilder
+    private var transcriptText: some View {
+        if isSelected {
+            Text(segment.text).textSelection(.enabled)
+        } else {
+            Text(segment.text)
+        }
+    }
+
+    private var speakerColor: Color {
+        let hash = segment.speaker.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
+        let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal]
+        return palette[abs(hash) % palette.count]
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 6) {
+            Button(action: edit) {
+                Image(systemName: "pencil")
+            }
+            .buttonStyle(.borderless)
+            .help("Editar este segmento")
+            Button(action: copy) {
+                Image(systemName: "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .help("Copiar este segmento")
+        }
     }
 }
 
