@@ -30,6 +30,14 @@ enum TranscriptSourceMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Immutable provenance for a unified meeting. Keeping this in metadata makes the generated
+/// session auditable without ever changing or deleting its original recordings.
+struct RecordingPart: Codable, Hashable, Sendable, Identifiable {
+    var id: UUID
+    var title: String
+    var duration: TimeInterval
+}
+
 enum MeetingAnalysisProvider: String, CaseIterable, Identifiable, Sendable {
     case codex
     case claude
@@ -249,6 +257,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     /// transcript place independently-recorded sources on the same meeting timeline.
     var microphoneStartedAt: Date?
     var systemAudioStartedAt: Date?
+    var recordingParts: [RecordingPart]?
     var audioValidations: [AudioFileValidation]?
     var diarizationStatus: SpeakerDiarizationStatus?
     var diarizationDetail: String?
@@ -272,6 +281,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         systemAudioFileName: String? = nil,
         microphoneStartedAt: Date? = nil,
         systemAudioStartedAt: Date? = nil,
+        recordingParts: [RecordingPart]? = nil,
         audioValidations: [AudioFileValidation]? = nil,
         diarizationStatus: SpeakerDiarizationStatus? = nil,
         diarizationDetail: String? = nil,
@@ -293,6 +303,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         self.systemAudioFileName = systemAudioFileName
         self.microphoneStartedAt = microphoneStartedAt
         self.systemAudioStartedAt = systemAudioStartedAt
+        self.recordingParts = recordingParts
         self.audioValidations = audioValidations
         self.diarizationStatus = diarizationStatus
         self.diarizationDetail = diarizationDetail

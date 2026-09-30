@@ -71,6 +71,7 @@ final class AppModel: ObservableObject {
     private let microphone: any AudioCaptureService
     private let systemAudio: any AudioCaptureService
     private let processingPipeline: MeetingProcessingPipeline
+    private let audioMergeService = AudioMergeService()
     private let analysisOverride: (any MeetingAnalysisService)?
     private let exportService = ReportExportService()
     private let templateStore = ReportTemplateStore()
@@ -533,6 +534,68 @@ final class AppModel: ObservableObject {
         await reload()
         selection = session.id
         await withCancellableTask { [weak self] in await self?.processSession(processingSession, sourceMode: sourceMode) }
+    }
+
+    func mergeCandidates(for session: MeetingSession) -> [MeetingSession] {
+        sessions.filter {
+            $0.id != session.id &&
+            ($0.microphoneFileName != nil || $0.systemAudioFileName != nil) &&
+            $0.status != .recording && $0.status != .processing
+        }
+    }
+
+    /// Creates a third session with concatenated, normalized audio tracks. Original sessions,
+    /// their reports and their audio remain untouched.
+    func merge(_ first: MeetingSession, with second: MeetingSession) async {
+        guard phase == .idle || isFailure else { return }
+        let parts = [first, second].sorted { $0.startedAt < $1.startedAt }
+        let sourceFolders = parts.map { repository.directory(for: $0.id) }
+        let microphoneURLs = zip(parts, sourceFolders).compactMap { session, folder in
+            Self.existingAudioURL(named: session.microphoneFileName, in: folder)
+        }
+        let systemURLs = zip(parts, sourceFolders).compactMap { session, folder in
+            Self.existingAudioURL(named: session.systemAudioFileName, in: folder)
+        }
+        guard !microphoneURLs.isEmpty || !systemURLs.isEmpty else {
+            alertMessage = "Las grabaciones seleccionadas ya no conservan audio utilizable."
+            return
+        }
+
+        var merged = MeetingSession(
+            projectID: first.projectID ?? selectedProjectID ?? MeetingProject.defaultID,
+            title: "\(parts[0].title) + \(parts[1].title)",
+            startedAt: parts[0].startedAt,
+            duration: parts.reduce(0) { $0 + $1.duration },
+            participants: Array(Set(parts.flatMap(\.participants))).sorted(),
+            status: .readyToProcess,
+            recordingParts: parts.map { RecordingPart(id: $0.id, title: $0.title, duration: $0.duration) }
+        )
+        phase = .preparing
+        processingStage = .preparingSources
+        do {
+            let folder = try await repository.create(merged)
+            if !microphoneURLs.isEmpty {
+                let name = "merged-microphone.wav"
+                try audioMergeService.merge(microphoneURLs, outputURL: folder.appendingPathComponent(name))
+                merged.microphoneFileName = name
+            }
+            if !systemURLs.isEmpty {
+                let name = "merged-system-audio.wav"
+                try audioMergeService.merge(systemURLs, outputURL: folder.appendingPathComponent(name))
+                merged.systemAudioFileName = name
+            }
+            merged.audioValidations = await Self.validateAudioFiles(
+                in: folder,
+                fileNames: [merged.microphoneFileName, merged.systemAudioFileName]
+            )
+            try await repository.save(merged)
+            phase = .idle
+            processingStage = nil
+            await reload()
+            selection = merged.id
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
     }
 
     func generateReports(_ session: MeetingSession, templates: [ReportTemplate], provider: MeetingAnalysisProvider? = nil) async {
@@ -1007,6 +1070,12 @@ final class AppModel: ObservableObject {
               validations.first(where: { $0.fileName == fileName })?.status.isUsable == true
         else { return nil }
         return folder.appendingPathComponent(fileName)
+    }
+
+    private static func existingAudioURL(named fileName: String?, in folder: URL) -> URL? {
+        guard let fileName else { return nil }
+        let url = folder.appendingPathComponent(fileName)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     private static func validateAudioFiles(in folder: URL, fileNames: [String?]) async -> [AudioFileValidation] {
