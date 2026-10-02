@@ -409,6 +409,39 @@ struct QuipuTests {
     }
 
     @MainActor
+    @Test func reportTemplatesRunConcurrentlyAndKeepTheirOrder() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuParallelReportsTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = LocalMeetingRepository(rootURL: root)
+        let transcript = MeetingTranscript(
+            segments: [TranscriptSegment(startTime: 0, endTime: 3, speaker: "Ana", text: "Acordamos llamar mañana")],
+            engine: "Test"
+        )
+        let session = MeetingSession(title: "Llamada", status: .completed, transcript: transcript)
+        _ = try await repository.create(session)
+        let names = ["A", "B", "C", "D"]
+        let probe = ConcurrencyProbe()
+        let model = AppModel(
+            repository: repository,
+            microphone: StubCaptureService(permission: false),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: TranscriptionMustNotRunService(),
+            analysis: SlowAnalysisService(probe: probe, delays: ["A": 400, "B": 250, "C": 100, "D": 50])
+        )
+
+        await model.launch()
+        await model.generateReports(
+            session,
+            templates: names.map { ReportTemplate(name: $0, instructions: "Resume.") }
+        )
+
+        #expect(await probe.maxRunning == 3)
+        #expect(model.sessions.first?.reportRecords.map(\.templateName) == names)
+        #expect(try await LocalMeetingRepository(rootURL: root).sessions().first?.reportRecords.map(\.templateName) == names)
+    }
+
+    @MainActor
     @Test func multipleTemplatesCreateIndependentReportsFromOneTranscript() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuipuMultipleReportsTests-\(UUID().uuidString)", isDirectory: true)
@@ -817,6 +850,36 @@ private struct StubAnalysisService: MeetingAnalysisService {
             nextSteps: [],
             engine: "IA de prueba"
         )
+    }
+}
+
+/// Records how many analyses overlap. The first template is the slowest, so reports finish in
+/// reverse order and the test also proves they are stored in template order.
+private actor ConcurrencyProbe {
+    private(set) var running = 0
+    private(set) var maxRunning = 0
+
+    func enter() {
+        running += 1
+        maxRunning = max(maxRunning, running)
+    }
+
+    func leave() { running -= 1 }
+}
+
+private struct SlowAnalysisService: MeetingAnalysisService {
+    let probe: ConcurrencyProbe
+    let delays: [String: Int]
+
+    func analyze(
+        session: MeetingSession,
+        transcript: MeetingTranscript,
+        template: ReportTemplate
+    ) async throws -> MeetingReport {
+        await probe.enter()
+        try? await Task.sleep(for: .milliseconds(delays[template.name] ?? 50))
+        await probe.leave()
+        return try await StubAnalysisService().analyze(session: session, transcript: transcript, template: template)
     }
 }
 

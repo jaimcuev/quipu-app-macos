@@ -100,6 +100,9 @@ final class AppModel: ObservableObject {
     private var systemAudioLastAudibleAt: Date?
 
     private static let silenceAlertThreshold: TimeInterval = 60
+    /// Parallel report generations per request. Each one is a separate Codex/Claude/Bob process;
+    /// a small cap avoids tripping the providers' rate limits with many selected templates.
+    private static let maxConcurrentReports = 3
 
     init(
         repository: any MeetingRepository = LocalMeetingRepository(),
@@ -673,26 +676,51 @@ final class AppModel: ObservableObject {
 
         var failures: [String] = []
         var wasCancelled = false
+        let requestSession = processingSession
         await withCancellableTask {
-            for template in templates {
-                do {
-                    let report = try await service.analyze(
-                        session: processingSession,
-                        transcript: transcript,
-                        template: template
-                    )
-                    processingSession.addReport(MeetingReportRecord(
-                        templateID: template.id,
-                        templateName: template.name,
-                        templateInstructions: template.instructions,
-                        report: report
-                    ))
-                    try await self.repository.save(processingSession)
-                } catch is CancellationError {
-                    wasCancelled = true
-                    break
-                } catch {
-                    failures.append("\(template.name): \(error.localizedDescription)")
+            // Each template is an independent CLI call, so several run at once: waiting time is
+            // close to the slowest template instead of the sum of all of them. Finished reports
+            // are saved as they arrive but kept in template order.
+            var completed: [Int: MeetingReportRecord] = [:]
+            await withTaskGroup(of: (Int, Result<MeetingReport, Error>).self) { group in
+                var pending = templates.enumerated().makeIterator()
+                func enqueueNext() {
+                    guard let (index, template) = pending.next() else { return }
+                    group.addTask {
+                        do {
+                            return (index, .success(try await service.analyze(
+                                session: requestSession,
+                                transcript: transcript,
+                                template: template
+                            )))
+                        } catch {
+                            return (index, .failure(error))
+                        }
+                    }
+                }
+                for _ in 0 ..< Self.maxConcurrentReports { enqueueNext() }
+
+                for await (index, result) in group {
+                    let template = templates[index]
+                    switch result {
+                    case .success(let report):
+                        completed[index] = MeetingReportRecord(
+                            templateID: template.id,
+                            templateName: template.name,
+                            templateInstructions: template.instructions,
+                            report: report
+                        )
+                        var updated = requestSession
+                        for key in completed.keys.sorted() { updated.addReport(completed[key]!) }
+                        processingSession = updated
+                        await self.saveIgnoringErrors(processingSession)
+                    case .failure(let error) where error is CancellationError:
+                        wasCancelled = true
+                        group.cancelAll()
+                    case .failure(let error):
+                        failures.append("\(template.name): \(error.localizedDescription)")
+                    }
+                    if !wasCancelled { enqueueNext() }
                 }
             }
         }
