@@ -244,8 +244,14 @@ struct ContentView: View {
 
                 guard projectID != model.selectedProjectID else { return }
                 isShowingProjectWorkspace = false
-                model.selection = nil
-                model.selectedProjectID = projectID
+
+                // Same as `sessionSelection`: the sidebar list writes this binding while SwiftUI
+                // is still updating it, and publishing from there triggers "Publishing changes
+                // from within view updates". Apply the change once that update has finished.
+                Task { @MainActor in
+                    model.selection = nil
+                    model.selectedProjectID = projectID
+                }
             }
         )
     }
