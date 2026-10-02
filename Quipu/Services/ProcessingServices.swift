@@ -193,7 +193,7 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         }
         return output.transcription.compactMap { segment in
             let text = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { return nil }
+            guard !text.isEmpty, !Self.isNonSpeechAnnotation(text) else { return nil }
             return TranscriptSegment(
                 startTime: Self.seconds(from: segment.timestamps.from),
                 endTime: Self.seconds(from: segment.timestamps.to),
@@ -201,6 +201,16 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
                 text: text
             )
         }
+    }
+
+    /// Whisper labels noise, music or a TV in the background with bracketed annotations
+    /// ("[MÚSICA]", "[Ponente de la tele]", "(Risas)"), often hundreds of times in a row. They
+    /// carry no conversation and were sent to the report generator as if they were speech.
+    /// Segments with any words outside the annotations are kept untouched.
+    static func isNonSpeechAnnotation(_ text: String) -> Bool {
+        let remainder = text
+            .replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\)|[♪♫]"#, with: "", options: .regularExpression)
+        return !remainder.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
     }
 
     private static func seconds(from timestamp: String) -> TimeInterval {

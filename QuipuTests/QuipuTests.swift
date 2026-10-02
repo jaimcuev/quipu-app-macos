@@ -528,6 +528,15 @@ struct QuipuTests {
         #expect(try AVAudioFile(forReading: outputURL).length > 0)
     }
 
+    @Test func whisperNonSpeechAnnotationsAreRecognizedWithoutDroppingSpeech() {
+        for annotation in ["[MÚSICA]", "[música]", "[Ponente de la tele]", "(Risas)", "(Pausa)", "♪ ♪", "[SILENCIO] [MÚSICA]"] {
+            #expect(LocalWhisperTranscriptionService.isNonSpeechAnnotation(annotation), "\(annotation)")
+        }
+        for speech in ["Sí.", "Claro (risas), avancemos.", "P*ta, necesito documentar.", "[MÚSICA] Bienvenidos", "2026"] {
+            #expect(!LocalWhisperTranscriptionService.isNonSpeechAnnotation(speech), "\(speech)")
+        }
+    }
+
     @Test func processingLeftoversAreRemovedWithoutTouchingRecordings() throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuipuLeftoverTests-\(UUID().uuidString)", isDirectory: true)
