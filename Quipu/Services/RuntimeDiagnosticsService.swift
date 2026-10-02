@@ -12,6 +12,7 @@ struct LocalRuntimeStatus: Equatable, Sendable {
     var whisperExecutablePath: String?
     var whisperModelPath: String?
     var whisperModelSize: Int64?
+    var whisperVADModelPath: String? = nil
     var codexExecutablePath: String?
     var claudeExecutablePath: String?
     var bobExecutablePath: String?
@@ -102,6 +103,24 @@ struct RuntimeDiagnosticsService: Sendable {
         return paths.map(URL.init(fileURLWithPath:)).first {
             fileManager.fileExists(atPath: $0.path)
         }
+    }
+
+    /// Optional Silero voice-activity model (`ggml-silero-*.bin`). When present, whisper.cpp
+    /// skips silent stretches, which are common on the microphone track of a call: transcription
+    /// gets faster and Whisper stops inventing text over silence.
+    static func whisperVADModelURL(fileManager: FileManager = .default) -> URL? {
+        if let custom = UserDefaults.standard.string(forKey: "whisperVADModelPath"),
+           fileManager.fileExists(atPath: custom) {
+            return URL(fileURLWithPath: custom)
+        }
+        let models = Self.applicationSupportDirectory(fileManager: fileManager)
+            .appendingPathComponent("Quipu/Models", isDirectory: true)
+        let names = (try? fileManager.contentsOfDirectory(atPath: models.path)) ?? []
+        return names
+            .filter { $0.hasPrefix("ggml-silero") && $0.hasSuffix(".bin") }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .last
+            .map { models.appendingPathComponent($0) }
     }
 
     static func codexExecutableURL(fileManager: FileManager = .default) -> URL? {
@@ -239,6 +258,7 @@ struct RuntimeDiagnosticsService: Sendable {
             whisperExecutablePath: executable?.path,
             whisperModelPath: model?.path,
             whisperModelSize: modelSize,
+            whisperVADModelPath: Self.whisperVADModelURL(fileManager: fileManager)?.path,
             codexExecutablePath: codexExecutable?.path,
             claudeExecutablePath: claudeExecutable?.path,
             bobExecutablePath: bobExecutable?.path,
