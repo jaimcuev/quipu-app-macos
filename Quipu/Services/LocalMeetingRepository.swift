@@ -46,9 +46,7 @@ actor LocalMeetingRepository: MeetingRepository {
                 options: [.skipsHiddenFiles]
             )
             cache = Dictionary(uniqueKeysWithValues: folders.compactMap { folder -> (UUID, MeetingSession)? in
-                let url = folder.appendingPathComponent("metadata.json")
-                guard let data = try? Data(contentsOf: url),
-                      let session = try? decoder.decode(MeetingSession.self, from: data) else { return nil }
+                guard let session = loadSession(in: folder) else { return nil }
                 return (session.id, session)
             })
             cacheLoaded = true
@@ -68,16 +66,24 @@ actor LocalMeetingRepository: MeetingRepository {
     /// markdown file unconditionally, which turned `generateReports`' per-template loop into
     /// O(templates²) disk I/O; now each save only touches metadata.json plus whatever report or
     /// transcript file is new or changed.
+    ///
+    /// The transcript lives only in transcript.json. It used to be embedded in metadata.json
+    /// too (about 90% of that file, up to 650 KB), so renaming a call or moving it to another
+    /// project rewrote the whole transcript.
     func save(_ session: MeetingSession) throws {
         let folder = directory(for: session.id)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
-        try atomicWrite(encoder.encode(session), to: folder.appendingPathComponent("metadata.json"))
 
         let previous = cache[session.id]
-        if session.transcript != previous?.transcript, let transcript = session.transcript {
-            try atomicWrite(encoder.encode(transcript), to: folder.appendingPathComponent("transcript.json"))
-            try atomicWrite(Data(transcript.plainText.utf8), to: folder.appendingPathComponent("transcript.txt"))
+        if session.transcript != previous?.transcript {
+            if let transcript = session.transcript {
+                try writeTranscript(transcript, in: folder)
+            } else if previous?.transcript != nil {
+                removeItemIfNeeded(at: folder.appendingPathComponent(Self.transcriptFileName))
+                removeItemIfNeeded(at: folder.appendingPathComponent("transcript.txt"))
+            }
         }
+        try writeMetadata(session, in: folder)
 
         try saveReportsIfNeeded(session, previous: previous, folder: folder)
         cache[session.id] = session
@@ -127,6 +133,53 @@ actor LocalMeetingRepository: MeetingRepository {
             let url = reportsFolder.appendingPathComponent("\(record.id.uuidString).md")
             try atomicWrite(Data(record.report.markdown(transcript: session.transcript).utf8), to: url)
         }
+    }
+
+    private static let metadataFileName = "metadata.json"
+    private static let transcriptFileName = "transcript.json"
+
+    private func loadSession(in folder: URL) -> MeetingSession? {
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent(Self.metadataFileName)),
+              var session = try? decoder.decode(MeetingSession.self, from: data) else { return nil }
+
+        if session.transcript != nil {
+            // Sessions saved by older builds embed the transcript in metadata.json. That copy
+            // was always written in the same save as transcript.json, so it is authoritative:
+            // make sure transcript.json matches it, then slim metadata.json once.
+            do {
+                if let transcript = session.transcript, loadTranscript(in: folder) != transcript {
+                    try writeTranscript(transcript, in: folder)
+                }
+                try writeMetadata(session, in: folder)
+            } catch {
+                Self.logger.error("No se pudo migrar la transcripción de \(folder.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        } else {
+            session.transcript = loadTranscript(in: folder)
+        }
+        return session
+    }
+
+    private func loadTranscript(in folder: URL) -> MeetingTranscript? {
+        let url = folder.appendingPathComponent(Self.transcriptFileName)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        do {
+            return try decoder.decode(MeetingTranscript.self, from: data)
+        } catch {
+            Self.logger.error("Transcripción ilegible en \(folder.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    private func writeTranscript(_ transcript: MeetingTranscript, in folder: URL) throws {
+        try atomicWrite(encoder.encode(transcript), to: folder.appendingPathComponent(Self.transcriptFileName))
+        try atomicWrite(Data(transcript.plainText.utf8), to: folder.appendingPathComponent("transcript.txt"))
+    }
+
+    private func writeMetadata(_ session: MeetingSession, in folder: URL) throws {
+        var metadata = session
+        metadata.transcript = nil
+        try atomicWrite(encoder.encode(metadata), to: folder.appendingPathComponent(Self.metadataFileName))
     }
 
     private func ensureRoot() throws {

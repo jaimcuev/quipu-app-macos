@@ -528,6 +528,50 @@ struct QuipuTests {
         #expect(try AVAudioFile(forReading: outputURL).length > 0)
     }
 
+    @Test func transcriptIsStoredOnlyInItsOwnFileAndLegacyMetadataIsMigrated() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuTranscriptStorageTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transcript = MeetingTranscript(
+            segments: [TranscriptSegment(startTime: 0, endTime: 2, speaker: "Tú", text: "Hola equipo")],
+            engine: "Prueba",
+            // ISO-8601 storage keeps whole seconds only.
+            createdAt: Date(timeIntervalSince1970: 1_790_000_000)
+        )
+
+        // New sessions: metadata.json never embeds the transcript.
+        let repository = LocalMeetingRepository(rootURL: root)
+        var session = MeetingSession(title: "Nueva", status: .completed, transcript: transcript)
+        let folder = try await repository.create(session)
+        let metadataURL = folder.appendingPathComponent("metadata.json")
+        let transcriptURL = folder.appendingPathComponent("transcript.json")
+        #expect(try String(contentsOf: metadataURL, encoding: .utf8).contains("Hola equipo") == false)
+        #expect(FileManager.default.fileExists(atPath: transcriptURL.path))
+
+        // Renaming must not rewrite the transcript.
+        let transcriptWrittenAt = try FileManager.default.attributesOfItem(atPath: transcriptURL.path)[.modificationDate] as? Date
+        try await Task.sleep(for: .milliseconds(20))
+        session.title = "Renombrada"
+        try await repository.save(session)
+        #expect(try FileManager.default.attributesOfItem(atPath: transcriptURL.path)[.modificationDate] as? Date == transcriptWrittenAt)
+        #expect(try await LocalMeetingRepository(rootURL: root).sessions().first?.transcript == transcript)
+
+        // Legacy sessions: the embedded copy is authoritative and metadata.json is slimmed.
+        let legacy = MeetingSession(title: "Antigua", status: .completed, transcript: transcript)
+        let legacyFolder = root.appendingPathComponent(legacy.id.uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: legacyFolder, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(legacy).write(to: legacyFolder.appendingPathComponent("metadata.json"))
+
+        let loaded = try await LocalMeetingRepository(rootURL: root).sessions()
+        #expect(loaded.first { $0.id == legacy.id }?.transcript == transcript)
+        #expect(FileManager.default.fileExists(atPath: legacyFolder.appendingPathComponent("transcript.json").path))
+        let slimMetadata = try String(contentsOf: legacyFolder.appendingPathComponent("metadata.json"), encoding: .utf8)
+        #expect(!slimMetadata.contains("Hola equipo"))
+        #expect(try await LocalMeetingRepository(rootURL: root).sessions().first { $0.id == legacy.id }?.transcript == transcript)
+    }
+
     @Test func whisperNonSpeechAnnotationsAreRecognizedWithoutDroppingSpeech() {
         for annotation in ["[MÚSICA]", "[música]", "[Ponente de la tele]", "(Risas)", "(Pausa)", "♪ ♪", "[SILENCIO] [MÚSICA]"] {
             #expect(LocalWhisperTranscriptionService.isNonSpeechAnnotation(annotation), "\(annotation)")
