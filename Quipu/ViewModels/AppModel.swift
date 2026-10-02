@@ -1185,6 +1185,12 @@ final class AppModel: ObservableObject {
     /// a transcript keep it; sessions with recoverable audio can be transcribed again.
     private func recoverInterruptedSessions(in storedSessions: [MeetingSession]) async throws -> [MeetingSession] {
         var recovered = storedSessions
+        let abandonedFolders = storedSessions
+            .filter { $0.id != currentSession?.id && $0.id != activeProcessingSessionID }
+            .map { repository.directory(for: $0.id) }
+        await Task.detached(priority: .utility) {
+            Self.removeProcessingLeftovers(in: abandonedFolders)
+        }.value
         let legacyRecoveredTranscriptMessage = "El procesamiento se interrumpió después de guardar la transcripción. Puedes generar o volver a generar reportes."
 
         for index in recovered.indices {
@@ -1232,6 +1238,26 @@ final class AppModel: ObservableObject {
             recovered[index] = session
         }
         return recovered
+    }
+
+    /// Whisper, pyannote and the merge service write large intermediate WAV files next to the
+    /// session audio and delete them in a `defer`, which never runs if Quipu crashes or is force
+    /// quit mid-processing. Each one is a full 16 kHz copy of a recording (often 50–100 MB).
+    nonisolated static func removeProcessingLeftovers(in folders: [URL], fileManager: FileManager = .default) {
+        for folder in folders {
+            let names = (try? fileManager.contentsOfDirectory(atPath: folder.path)) ?? []
+            for name in names where isProcessingLeftover(name) {
+                try? fileManager.removeItem(at: folder.appendingPathComponent(name))
+            }
+        }
+    }
+
+    nonisolated private static func isProcessingLeftover(_ name: String) -> Bool {
+        let whisper = name.hasPrefix("whisper-") &&
+            (name.hasSuffix("-input.wav") || name.hasSuffix("-output.json") || name.hasSuffix(".log"))
+        let diarize = ["diarize-input.wav", "diarize-output.json", "diarize.log"].contains(name)
+        let merge = name.hasPrefix("merge-") && name.hasSuffix(".wav")
+        return whisper || diarize || merge
     }
 
     func resetError() {

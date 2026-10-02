@@ -528,6 +528,29 @@ struct QuipuTests {
         #expect(try AVAudioFile(forReading: outputURL).length > 0)
     }
 
+    @Test func processingLeftoversAreRemovedWithoutTouchingRecordings() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuLeftoverTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let leftovers = [
+            "whisper-microphone-input.wav", "whisper-system-output.json", "whisper-system.log",
+            "diarize-input.wav", "diarize-output.json", "diarize.log", "merge-\(UUID().uuidString).wav"
+        ]
+        let kept = [
+            "microphone.m4a", "microphone.caf", "system-audio.m4a", "merged-microphone.wav",
+            "imported-audio.wav", "metadata.json", "transcript.json", "report.md"
+        ]
+        for name in leftovers + kept {
+            FileManager.default.createFile(atPath: folder.appendingPathComponent(name).path, contents: Data([0]))
+        }
+
+        AppModel.removeProcessingLeftovers(in: [folder])
+
+        let remaining = try Set(FileManager.default.contentsOfDirectory(atPath: folder.path))
+        #expect(remaining == Set(kept))
+    }
+
     @Test func meetingSessionReportMutationsKeepLegacyFieldClearedAndInvariantHolds() {
         var session = MeetingSession(title: "Test")
         let report = MeetingReport(
