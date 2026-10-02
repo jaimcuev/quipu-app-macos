@@ -158,16 +158,20 @@ struct ContentView: View {
             Text(model.alertMessage ?? "")
         }
         .frame(minWidth: 900, minHeight: 570)
-        .task(id: model.sessions) {
-            searchIndex = Self.buildSearchIndex(model.sessions)
+        .task(id: model.sessionsRevision) {
+            let sessions = model.sessions
+            searchIndex = await Task.detached(priority: .utility) {
+                Self.buildSearchIndex(sessions)
+            }.value
         }
     }
 
     private var filteredSessions: [MeetingSession] {
-        projectSessions.filter { session in
+        let query = Self.searchKey(searchText.trimmingCharacters(in: .whitespacesAndNewlines))
+        return projectSessions.filter { session in
             filter.includes(session.status) && (
-                searchText.isEmpty ||
-                (searchIndex[session.id] ?? session.title).localizedCaseInsensitiveContains(searchText)
+                query.isEmpty ||
+                (searchIndex[session.id] ?? Self.searchKey(session.title)).contains(query)
             )
         }
     }
@@ -178,13 +182,19 @@ struct ContentView: View {
     }
 
     /// Precomputed per-session search haystack (title + participants + transcript text),
-    /// rebuilt only when the session list changes instead of on every keystroke/render.
-    private static func buildSearchIndex(_ sessions: [MeetingSession]) -> [UUID: String] {
+    /// rebuilt off the main actor only when the session list changes. It is folded once so each
+    /// keystroke runs a plain substring search instead of a locale-aware comparison over every
+    /// transcript.
+    nonisolated private static func buildSearchIndex(_ sessions: [MeetingSession]) -> [UUID: String] {
         Dictionary(uniqueKeysWithValues: sessions.map { session in
             let haystack = ([session.title] + session.participants + [session.transcript?.plainText ?? ""])
                 .joined(separator: "\n")
-            return (session.id, haystack)
+            return (session.id, searchKey(haystack))
         })
+    }
+
+    nonisolated private static func searchKey(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     private var alertBinding: Binding<Bool> {

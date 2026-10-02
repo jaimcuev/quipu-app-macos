@@ -45,7 +45,12 @@ final class AppModel: ObservableObject {
 
     private static let logger = Logger(subsystem: "com.morph.Quipu", category: "AppModel")
 
-    @Published private(set) var sessions: [MeetingSession] = []
+    @Published private(set) var sessions: [MeetingSession] = [] {
+        didSet { sessionsRevision &+= 1 }
+    }
+    /// Cheap change token for `sessions`. Views key derived work (such as the search index) on
+    /// it instead of on the array itself, whose `Equatable` comparison walks every transcript.
+    private(set) var sessionsRevision = 0
     @Published private(set) var projects: [MeetingProject]
     /// `nil` represents the cross-project "Todas las llamadas" view.
     @Published var selectedProjectID: UUID?
@@ -88,6 +93,9 @@ final class AppModel: ObservableObject {
     private var activeTask: Task<Void, Never>?
     private var transcriptUndoHistory: [UUID: [[TranscriptSegment]]] = [:]
     private var transcriptRedoHistory: [UUID: [[TranscriptSegment]]] = [:]
+    /// Interrupted sessions can only come from a previous launch, so recovery (which checks the
+    /// audio files of every session and may rewrite them) runs once instead of on every reload.
+    private var hasRecoveredInterruptedSessions = false
     private var microphoneLastAudibleAt: Date?
     private var systemAudioLastAudibleAt: Date?
 
@@ -387,7 +395,12 @@ final class AppModel: ObservableObject {
     func reload() async {
         do {
             let storedSessions = try await repository.sessions()
-            sessions = try await recoverInterruptedSessions(in: storedSessions)
+            if hasRecoveredInterruptedSessions {
+                sessions = storedSessions
+            } else {
+                sessions = try await recoverInterruptedSessions(in: storedSessions)
+                hasRecoveredInterruptedSessions = true
+            }
             if selection == nil { selection = sessions.first?.id }
         } catch {
             alertMessage = error.localizedDescription
@@ -607,14 +620,22 @@ final class AppModel: ObservableObject {
         processingStage = .preparingSources
         do {
             let folder = try await repository.create(merged)
+            // Decoding and re-encoding long recordings takes minutes; keep it off the main actor.
+            let mergeService = audioMergeService
             if !microphoneURLs.isEmpty {
                 let name = "merged-microphone.wav"
-                try audioMergeService.merge(microphoneURLs, outputURL: folder.appendingPathComponent(name))
+                let outputURL = folder.appendingPathComponent(name)
+                try await Task.detached(priority: .userInitiated) {
+                    try mergeService.merge(microphoneURLs, outputURL: outputURL)
+                }.value
                 merged.microphoneFileName = name
             }
             if !systemURLs.isEmpty {
                 let name = "merged-system-audio.wav"
-                try audioMergeService.merge(systemURLs, outputURL: folder.appendingPathComponent(name))
+                let outputURL = folder.appendingPathComponent(name)
+                try await Task.detached(priority: .userInitiated) {
+                    try mergeService.merge(systemURLs, outputURL: outputURL)
+                }.value
                 merged.systemAudioFileName = name
             }
             merged.audioValidations = await Self.validateAudioFiles(
@@ -789,7 +810,10 @@ final class AppModel: ObservableObject {
         do {
             let folder = try await repository.create(session)
             let destinationURL = folder.appendingPathComponent(importedName)
-            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            // Imported recordings can be hundreds of megabytes; copying on the main actor froze the UI.
+            try await Task.detached(priority: .userInitiated) {
+                try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            }.value
             try await repository.save(session)
             await reload()
             selection = session.id
