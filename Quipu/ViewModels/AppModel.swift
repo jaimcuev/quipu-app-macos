@@ -125,6 +125,27 @@ final class AppModel: ObservableObject {
         self.systemAudio.levelHandler = { value in
             monitor.record(value, from: .systemAudio)
         }
+        self.microphone.failureHandler = { [weak self] message in
+            Task { @MainActor in self?.handleCaptureFailure(.microphone, message: message) }
+        }
+        self.systemAudio.failureHandler = { [weak self] message in
+            Task { @MainActor in self?.handleCaptureFailure(.systemAudio, message: message) }
+        }
+    }
+
+    /// The other source keeps recording; the meeting is only partially lost, so warn at once
+    /// instead of letting the user discover a truncated file after stopping.
+    private func handleCaptureFailure(_ source: CaptureSource, message: String) {
+        guard phase == .recording else { return }
+        switch source {
+        case .microphone:
+            captureStatus.microphone = .failed
+            alertMessage = "El micrófono dejó de guardarse: \(message)"
+        case .systemAudio:
+            captureStatus.systemAudio = .failed
+            alertMessage = "El audio del sistema dejó de guardarse: \(message)"
+        }
+        Self.logger.error("Fallo de escritura de audio: \(message, privacy: .public)")
     }
 
     var selectedSession: MeetingSession? {
@@ -405,7 +426,7 @@ final class AppModel: ObservableObject {
 
             if microphoneAllowed {
                 do {
-                    let name = "microphone.caf"
+                    let name = "microphone.m4a"
                     try await microphone.startRecording(to: folder.appendingPathComponent(name))
                     session.microphoneFileName = name
                     session.microphoneStartedAt = .now

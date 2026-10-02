@@ -6,6 +6,7 @@ import Foundation
 
 final class SystemAudioCaptureService: AudioCaptureService, @unchecked Sendable {
     var levelHandler: (@Sendable (Float) -> Void)?
+    var failureHandler: (@Sendable (String) -> Void)?
 
     private var stream: SCStream?
     private var output: SystemAudioStreamOutput?
@@ -35,7 +36,7 @@ final class SystemAudioCaptureService: AudioCaptureService, @unchecked Sendable 
         configuration.channelCount = 2
         configuration.excludesCurrentProcessAudio = true
 
-        let output = try SystemAudioStreamOutput(url: url, levelHandler: levelHandler)
+        let output = try SystemAudioStreamOutput(url: url, levelHandler: levelHandler, failureHandler: failureHandler)
         let stream = SCStream(filter: filter, configuration: configuration, delegate: output)
         try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: output.queue)
         self.output = output
@@ -65,13 +66,23 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private let levelHandler: (@Sendable (Float) -> Void)?
+    private let failureHandler: (@Sendable (String) -> Void)?
+    private var hasReportedFailure = false
     private var started = false
     private var finished = false
     private var muted = false
 
-    init(url: URL, levelHandler: (@Sendable (Float) -> Void)?) throws {
+    init(
+        url: URL,
+        levelHandler: (@Sendable (Float) -> Void)?,
+        failureHandler: (@Sendable (String) -> Void)?
+    ) throws {
         self.levelHandler = levelHandler
+        self.failureHandler = failureHandler
         self.writer = try AVAssetWriter(outputURL: url, fileType: .m4a)
+        // Without fragments the moov atom is only written by `finishWriting`, so a crash or
+        // force quit left an unreadable file. Fragmenting loses at most the last interval.
+        writer.movieFragmentInterval = FragmentedAudioWriter.fragmentInterval
         self.input = AVAssetWriterInput(
             mediaType: .audio,
             outputSettings: [
@@ -95,8 +106,9 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
             writer.startSession(atSourceTime: sampleBuffer.presentationTimeStamp)
             started = true
         }
-        if !muted && input.isReadyForMoreMediaData {
-            input.append(sampleBuffer)
+        if !muted && input.isReadyForMoreMediaData, !input.append(sampleBuffer), !hasReportedFailure {
+            hasReportedFailure = true
+            failureHandler?(CaptureError.writerFailed(writer.error?.localizedDescription ?? "error desconocido").localizedDescription)
         }
         levelHandler?(muted ? 0 : Self.audioLevel(sampleBuffer))
     }

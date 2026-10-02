@@ -27,6 +27,9 @@ struct AudioCaptureStatus: Sendable {
 
 protocol AudioCaptureService: AnyObject, Sendable {
     var levelHandler: (@Sendable (Float) -> Void)? { get set }
+    /// Called (from any thread) at most once per recording when the source stops being written
+    /// to disk, so a silent data loss can be surfaced while the meeting is still going on.
+    var failureHandler: (@Sendable (String) -> Void)? { get set }
     func requestPermission() async -> Bool
     func startRecording(to url: URL) async throws
     func stopRecording() async

@@ -4,14 +4,16 @@ import Foundation
 
 final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
     var levelHandler: (@Sendable (Float) -> Void)?
+    var failureHandler: (@Sendable (String) -> Void)?
 
     private let engine = AVAudioEngine()
-    // `audioFile` is written from the real-time audio tap callback (its own internal thread)
+    // `audioWriter` is written from the real-time audio tap callback (its own internal thread)
     // while `startRecording`/`stopRecording` set/clear it from the caller's context. Without
     // this lock those two could race (e.g. a write landing on a just-nilled file right as
     // `stopRecording` runs), risking a crash or a corrupted tail on the recording.
     private let audioFileLock = NSLock()
-    private var audioFile: AVAudioFile?
+    private var audioWriter: FragmentedAudioWriter?
+    private var hasReportedWriteFailure = false
     private let muteLock = NSLock()
     private var muted = false
 
@@ -33,8 +35,8 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
             throw CaptureError.microphoneUnavailable
         }
 
-        let file = try AVAudioFile(forWriting: url, settings: format.settings)
-        setAudioFile(file)
+        let writer = try FragmentedAudioWriter(url: url, sourceFormat: format)
+        setAudioWriter(writer)
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1_024, format: format) { [weak self] buffer, _ in
             guard let self else { return }
@@ -46,7 +48,7 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
                     }
                 }
             }
-            self.withAudioFile { try? $0?.write(from: buffer) }
+            self.write(buffer)
             self.levelHandler?(isMuted ? 0 : Self.level(from: buffer))
         }
         engine.prepare()
@@ -57,7 +59,8 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
         guard engine.isRunning else { return }
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
-        setAudioFile(nil)
+        let writer = setAudioWriter(nil)
+        await writer?.finish()
         levelHandler?(0)
     }
 
@@ -78,16 +81,28 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
         return muted
     }
 
-    private func setAudioFile(_ file: AVAudioFile?) {
-        audioFileLock.lock()
-        audioFile = file
-        audioFileLock.unlock()
-    }
-
-    private func withAudioFile(_ body: (AVAudioFile?) -> Void) {
+    @discardableResult
+    private func setAudioWriter(_ writer: FragmentedAudioWriter?) -> FragmentedAudioWriter? {
         audioFileLock.lock()
         defer { audioFileLock.unlock() }
-        body(audioFile)
+        let previous = audioWriter
+        audioWriter = writer
+        hasReportedWriteFailure = false
+        return previous
+    }
+
+    /// A failed write (typically a full disk) used to be dropped with `try?`, silently losing
+    /// the rest of the meeting. Report the first failure so the UI can warn while recording.
+    private func write(_ buffer: AVAudioPCMBuffer) {
+        audioFileLock.lock()
+        defer { audioFileLock.unlock() }
+        do {
+            try audioWriter?.append(buffer)
+        } catch {
+            guard !hasReportedWriteFailure else { return }
+            hasReportedWriteFailure = true
+            failureHandler?(error.localizedDescription)
+        }
     }
 
     private static func level(from buffer: AVAudioPCMBuffer) -> Float {

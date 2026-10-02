@@ -497,6 +497,37 @@ struct QuipuTests {
         #expect(converted.length > 0)
     }
 
+    @Test func microphoneWriterProducesCompactMonoAACThatWhisperCanRead() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuWriterTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("microphone.m4a")
+        let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+        let writer = try FragmentedAudioWriter(url: url, sourceFormat: format)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_800)!
+        buffer.frameLength = 4_800
+        for channel in 0 ..< Int(format.channelCount) {
+            guard let samples = buffer.floatChannelData?[channel] else { continue }
+            for frame in 0 ..< Int(buffer.frameLength) {
+                samples[frame] = sin(Float(frame) * 2 * .pi * 440 / 48_000) * 0.2
+            }
+        }
+        for _ in 0 ..< 30 { try writer.append(buffer) }
+        await writer.finish()
+
+        let file = try AVAudioFile(forReading: url)
+        #expect(file.fileFormat.channelCount == 1)
+        #expect(abs(Double(file.length) / file.fileFormat.sampleRate - 3) < 0.1)
+        let bytes = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? .max
+        // Float32 PCM would need 576 KB for these three seconds.
+        #expect(bytes < 60_000)
+
+        let outputURL = folder.appendingPathComponent("output.wav")
+        try AudioPreparationService().prepare(inputURL: url, outputURL: outputURL)
+        #expect(try AVAudioFile(forReading: outputURL).length > 0)
+    }
+
     @Test func meetingSessionReportMutationsKeepLegacyFieldClearedAndInvariantHolds() {
         var session = MeetingSession(title: "Test")
         let report = MeetingReport(
@@ -755,6 +786,7 @@ private struct SleepingTranscriptionService: TranscriptionService {
 
 private final class StubCaptureService: AudioCaptureService, @unchecked Sendable {
     var levelHandler: (@Sendable (Float) -> Void)?
+    var failureHandler: (@Sendable (String) -> Void)?
     let permission: Bool
     private(set) var started = false
     private(set) var stopped = false
