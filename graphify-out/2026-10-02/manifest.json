@@ -24,9 +24,9 @@
     "semantic_hash": "9deb2ada1cc834bbebf8bbad9c8978a1"
   },
   "Quipu/ContentView.swift": {
-    "mtime": 1790784055.7813456,
-    "seen": 1790784057.954769,
-    "ast_hash": "f23d25b879e0cc933784e3cf823359b3",
+    "mtime": 1790960653.6904624,
+    "seen": 1790960806.3959858,
+    "ast_hash": "7d23a0135d5c7a2579d918d5f090148a",
     "semantic_hash": ""
   },
   "Quipu/Models/MeetingModels.swift": {
@@ -60,39 +60,39 @@
     "semantic_hash": ""
   },
   "Quipu/Services/MicrophoneCaptureService.swift": {
-    "mtime": 1790783553.0558574,
-    "seen": 1790783884.405899,
-    "ast_hash": "00b55071633ff378c3cd9b53439fde27",
+    "mtime": 1790960535.0801659,
+    "seen": 1790960806.3959968,
+    "ast_hash": "5d8a2aec079bcceff405d92fbd47c2b0",
     "semantic_hash": ""
   },
   "Quipu/Services/ProcessingServices.swift": {
-    "mtime": 1790622796.2708108,
-    "seen": 1790622851.235096,
-    "ast_hash": "e609322d35995fd7a9fc767c1fcc6a42",
+    "mtime": 1790960748.557134,
+    "seen": 1790960806.395999,
+    "ast_hash": "e9c17b0e5cbce707b08fb1f100bcab4e",
     "semantic_hash": ""
   },
   "Quipu/Services/RuntimeDiagnosticsService.swift": {
-    "mtime": 1790540708.939185,
-    "seen": 1790542337.347001,
-    "ast_hash": "9ee0eec5015b9bd20876e760c839d278",
+    "mtime": 1790960763.9671228,
+    "seen": 1790960806.396002,
+    "ast_hash": "405965d7d321800afa9a24b44b702f91",
     "semantic_hash": ""
   },
   "Quipu/Services/ServiceProtocols.swift": {
-    "mtime": 1790783349.8962307,
-    "seen": 1790783420.288518,
-    "ast_hash": "4ae51c0fa669c5eed7da4e38c19ce421",
+    "mtime": 1790960535.0805218,
+    "seen": 1790960806.396003,
+    "ast_hash": "3169ec382947150e821df9ae9f80f67c",
     "semantic_hash": ""
   },
   "Quipu/Services/SystemAudioCaptureService.swift": {
-    "mtime": 1790783350.1425939,
-    "seen": 1790783420.288519,
-    "ast_hash": "0294bdf2a4498b5d1add40f950787a7d",
+    "mtime": 1790960544.1336045,
+    "seen": 1790960806.396003,
+    "ast_hash": "efa55bf53b071178429dd2f9972a0696",
     "semantic_hash": ""
   },
   "Quipu/ViewModels/AppModel.swift": {
-    "mtime": 1790783349.9786441,
-    "seen": 1790783420.288519,
-    "ast_hash": "91f912e0bd71a55a034e369345854fc2",
+    "mtime": 1790960692.9815042,
+    "seen": 1790960806.3960042,
+    "ast_hash": "121b9c860e8fc32e6004ba5e6499be7f",
     "semantic_hash": ""
   },
   "Quipu/Views/MenuBarView.swift": {
@@ -108,21 +108,21 @@
     "semantic_hash": ""
   },
   "Quipu/Views/SessionDetailView.swift": {
-    "mtime": 1790780032.886401,
-    "seen": 1790783420.288521,
-    "ast_hash": "c1ffddb8c6d05b474717c6b5313f1098",
+    "mtime": 1790786231.4063907,
+    "seen": 1790960806.3960059,
+    "ast_hash": "c7345a88c1d2c1b8295afa73303f647c",
     "semantic_hash": ""
   },
   "Quipu/Views/StartRecordingSheet.swift": {
-    "mtime": 1790739683.1235492,
-    "seen": 1790739772.768723,
-    "ast_hash": "5ee1b1793d09f79c80897353d5f940b9",
+    "mtime": 1790960763.9676487,
+    "seen": 1790960806.3960068,
+    "ast_hash": "25917b541bd172a98f7291dd44bbfe9f",
     "semantic_hash": ""
   },
   "QuipuTests/QuipuTests.swift": {
-    "mtime": 1790783403.1981723,
-    "seen": 1790783420.288523,
-    "ast_hash": "19593f2f763200e5993eec5726865298",
+    "mtime": 1790960771.400581,
+    "seen": 1790960806.396008,
+    "ast_hash": "28c299d6715cfb9c590a312b448cd38f",
     "semantic_hash": ""
   },
   "QuipuUITests/QuipuUITests.swift": {
@@ -192,9 +192,9 @@
     "semantic_hash": "6a47d64fcc136324ca395065a707ef76"
   },
   "README.md": {
-    "mtime": 1790720977.9406216,
-    "seen": 1790721150.107678,
-    "ast_hash": "aa34b2b48aefbcb1214f59adc99ebb5a",
+    "mtime": 1790960802.462361,
+    "seen": 1790960806.3960168,
+    "ast_hash": "98724afa382ffa2f122a5f82223f174f",
     "semantic_hash": ""
   },
   "Quipu/Services/KeychainService.swift": {
@@ -255,6 +255,12 @@
     "mtime": 1790783552.9861984,
     "seen": 1790783884.4058938,
     "ast_hash": "94db6c4bdfa31a5ce616b2092bef673f",
+    "semantic_hash": ""
+  },
+  "Quipu/Services/FragmentedAudioWriter.swift": {
+    "mtime": 1790960519.4274132,
+    "seen": 1790960806.395993,
+    "ast_hash": "34cc6dee73381c51951a5eacef1f027e",
     "semantic_hash": ""
   }
 }

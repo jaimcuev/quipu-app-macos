@@ -66,15 +66,15 @@
     "semantic_hash": ""
   },
   "Quipu/Services/ProcessingServices.swift": {
-    "mtime": 1790960748.557134,
-    "seen": 1790960806.395999,
-    "ast_hash": "e9c17b0e5cbce707b08fb1f100bcab4e",
+    "mtime": 1790961312.119317,
+    "seen": 1790961331.60428,
+    "ast_hash": "e609322d35995fd7a9fc767c1fcc6a42",
     "semantic_hash": ""
   },
   "Quipu/Services/RuntimeDiagnosticsService.swift": {
-    "mtime": 1790960763.9671228,
-    "seen": 1790960806.396002,
-    "ast_hash": "405965d7d321800afa9a24b44b702f91",
+    "mtime": 1790961312.1196198,
+    "seen": 1790961331.6042838,
+    "ast_hash": "9ee0eec5015b9bd20876e760c839d278",
     "semantic_hash": ""
   },
   "Quipu/Services/ServiceProtocols.swift": {
@@ -114,15 +114,15 @@
     "semantic_hash": ""
   },
   "Quipu/Views/StartRecordingSheet.swift": {
-    "mtime": 1790960763.9676487,
-    "seen": 1790960806.3960068,
-    "ast_hash": "25917b541bd172a98f7291dd44bbfe9f",
+    "mtime": 1790961312.1199007,
+    "seen": 1790961331.604289,
+    "ast_hash": "5ee1b1793d09f79c80897353d5f940b9",
     "semantic_hash": ""
   },
   "QuipuTests/QuipuTests.swift": {
-    "mtime": 1790960771.400581,
-    "seen": 1790960806.396008,
-    "ast_hash": "28c299d6715cfb9c590a312b448cd38f",
+    "mtime": 1790961312.1203506,
+    "seen": 1790961331.60429,
+    "ast_hash": "8dab76772893fa5a2714e1ccbd85afa6",
     "semantic_hash": ""
   },
   "QuipuUITests/QuipuUITests.swift": {
@@ -192,9 +192,9 @@
     "semantic_hash": "6a47d64fcc136324ca395065a707ef76"
   },
   "README.md": {
-    "mtime": 1790960802.462361,
-    "seen": 1790960806.3960168,
-    "ast_hash": "98724afa382ffa2f122a5f82223f174f",
+    "mtime": 1790961312.1210442,
+    "seen": 1790961331.604299,
+    "ast_hash": "aa34b2b48aefbcb1214f59adc99ebb5a",
     "semantic_hash": ""
   },
   "Quipu/Services/KeychainService.swift": {
