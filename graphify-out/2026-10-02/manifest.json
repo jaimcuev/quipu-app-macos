@@ -54,9 +54,9 @@
     "semantic_hash": "56e7e91635313ed5020c5da97d0dda54"
   },
   "Quipu/Services/LocalMeetingRepository.swift": {
-    "mtime": 1790551253.9353378,
-    "seen": 1790551276.283991,
-    "ast_hash": "56ee25e4a7a6f7423e923e59ad454b01",
+    "mtime": 1790961703.3915956,
+    "seen": 1790962079.08845,
+    "ast_hash": "8eed8cf799abfde7832d6df46181eb11",
     "semantic_hash": ""
   },
   "Quipu/Services/MicrophoneCaptureService.swift": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "Quipu/Services/ProcessingServices.swift": {
-    "mtime": 1790961312.119317,
-    "seen": 1790961331.60428,
-    "ast_hash": "e609322d35995fd7a9fc767c1fcc6a42",
+    "mtime": 1790961616.292497,
+    "seen": 1790962079.0884538,
+    "ast_hash": "5e57aa692a8c03568edbcb58e9d44de7",
     "semantic_hash": ""
   },
   "Quipu/Services/RuntimeDiagnosticsService.swift": {
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "Quipu/ViewModels/AppModel.swift": {
-    "mtime": 1790960692.9815042,
-    "seen": 1790960806.3960042,
-    "ast_hash": "121b9c860e8fc32e6004ba5e6499be7f",
+    "mtime": 1790961964.4922945,
+    "seen": 1790962079.088459,
+    "ast_hash": "ab289bd4d0c5eb291ea736406d719595",
     "semantic_hash": ""
   },
   "Quipu/Views/MenuBarView.swift": {
@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "QuipuTests/QuipuTests.swift": {
-    "mtime": 1790961312.1203506,
-    "seen": 1790961331.60429,
-    "ast_hash": "8dab76772893fa5a2714e1ccbd85afa6",
+    "mtime": 1790961973.8032377,
+    "seen": 1790962079.088463,
+    "ast_hash": "073eb0cdac37c185ee53c68de0e32d9c",
     "semantic_hash": ""
   },
   "QuipuUITests/QuipuUITests.swift": {
@@ -192,9 +192,9 @@
     "semantic_hash": "6a47d64fcc136324ca395065a707ef76"
   },
   "README.md": {
-    "mtime": 1790961312.1210442,
-    "seen": 1790961331.604299,
-    "ast_hash": "aa34b2b48aefbcb1214f59adc99ebb5a",
+    "mtime": 1790962066.964359,
+    "seen": 1790962079.0884721,
+    "ast_hash": "66e610ab3b3220fd1bb4aa3422ae5237",
     "semantic_hash": ""
   },
   "Quipu/Services/KeychainService.swift": {

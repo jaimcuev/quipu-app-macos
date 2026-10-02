@@ -45,7 +45,7 @@
       "file_type": "code",
       "norm_label": "emptystateview",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L1010"
+      "source_location": "L1016"
     },
     {
       "id": "quipu_contentview_projectcontextdocumentview",
@@ -58,7 +58,7 @@
       "file_type": "code",
       "norm_label": "projectcontextdocumentview",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L496"
+      "source_location": "L502"
     },
     {
       "id": "quipu_contentview_projectcontextsectionssheet",
@@ -71,7 +71,7 @@
       "file_type": "code",
       "norm_label": "projectcontextsectionssheet",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L593"
+      "source_location": "L599"
     },
     {
       "id": "quipu_contentview_projectworkspaceview",
@@ -84,7 +84,7 @@
       "file_type": "code",
       "norm_label": "projectworkspaceview",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L378"
+      "source_location": "L384"
     },
     {
       "id": "quipu_contentview_recordingactivitybanner",
@@ -97,7 +97,7 @@
       "file_type": "code",
       "norm_label": "recordingactivitybanner",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L809"
+      "source_location": "L815"
     },
     {
       "id": "quipu_contentview_recordingcontrol",
@@ -110,7 +110,7 @@
       "file_type": "code",
       "norm_label": "recordingcontrol",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L863"
+      "source_location": "L869"
     },
     {
       "id": "quipu_contentview_recordingprivacybanner",
@@ -123,7 +123,7 @@
       "file_type": "code",
       "norm_label": "recordingprivacybanner",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L794"
+      "source_location": "L800"
     },
     {
       "id": "quipu_contentview_view",
@@ -149,7 +149,7 @@
       "file_type": "code",
       "norm_label": "welcomeview",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L988"
+      "source_location": "L994"
     },
     {
       "id": "quipu_viewmodels_appmodel_recordingelapsedtimer",
@@ -643,7 +643,7 @@
       "file_type": "code",
       "norm_label": "sessionrow",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L927"
+      "source_location": "L933"
     },
     {
       "id": "quipu_models_meetingmodels_reporttemplate",
@@ -1228,7 +1228,7 @@
       "file_type": "code",
       "norm_label": "projectsidebar",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L332"
+      "source_location": "L338"
     },
     {
       "id": "quipu_contentview_projectsidebarselection",
@@ -1241,7 +1241,7 @@
       "file_type": "code",
       "norm_label": "projectsidebarselection",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L327"
+      "source_location": "L333"
     },
     {
       "id": "quipu_services_audiomergeservice_audiomergeservice",
@@ -1501,7 +1501,7 @@
       "file_type": "code",
       "norm_label": "editprojectsheet",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L684"
+      "source_location": "L690"
     },
     {
       "id": "quipu_contentview_projectcontextprovidersheet",
@@ -1514,7 +1514,7 @@
       "file_type": "code",
       "norm_label": "projectcontextprovidersheet",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L555"
+      "source_location": "L561"
     },
     {
       "id": "quipu_contentview_renamesessionsheet",
@@ -1527,7 +1527,7 @@
       "file_type": "code",
       "norm_label": "renamesessionsheet",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L724"
+      "source_location": "L730"
     },
     {
       "id": "quipu_services_microphonecaptureservice_captureerror",
@@ -1878,7 +1878,7 @@
       "file_type": "code",
       "norm_label": "newprojectsheet",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L650"
+      "source_location": "L656"
     },
     {
       "id": "quipu_services_serviceprotocols_calendarmeetingprovider",
@@ -1995,7 +1995,7 @@
       "file_type": "code",
       "norm_label": "projectworkspacepage",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L487"
+      "source_location": "L493"
     },
     {
       "id": "quipu_contentview_sessionfilter",
@@ -2008,7 +2008,7 @@
       "file_type": "code",
       "norm_label": "sessionfilter",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L763"
+      "source_location": "L769"
     },
     {
       "id": "quipu_models_projectmodels_array",
@@ -2084,7 +2084,7 @@
       "file_type": "code",
       "norm_label": ".init()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L600"
+      "source_location": "L606"
     },
     {
       "id": "quipu_models_projectmodels_meetingproject_init",
@@ -2310,7 +2310,7 @@
       "file_type": "code",
       "norm_label": ".sessioncontextmenu()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L278"
+      "source_location": "L284"
     },
     {
       "id": "quipu_models_meetingmodels_meetingsession_addreport",
@@ -4804,7 +4804,7 @@
       "file_type": "code",
       "norm_label": ".sessioncount()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L373"
+      "source_location": "L379"
     },
     {
       "id": "quipu_contentview_sessionfilter_count",
@@ -4816,7 +4816,7 @@
       "file_type": "code",
       "norm_label": ".count()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L780"
+      "source_location": "L786"
     },
     {
       "id": "quipu_viewmodels_appmodel_appmodel_reseterror",
@@ -5224,7 +5224,7 @@
       "file_type": "code",
       "norm_label": ".init()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L691"
+      "source_location": "L697"
     },
     {
       "id": "quipu_contentview_editprojectsheet_save",
@@ -5236,7 +5236,7 @@
       "file_type": "code",
       "norm_label": ".save()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L717"
+      "source_location": "L723"
     },
     {
       "id": "quipu_contentview_projectcontextprovidersheet_init",
@@ -5248,7 +5248,7 @@
       "file_type": "code",
       "norm_label": ".init()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L561"
+      "source_location": "L567"
     },
     {
       "id": "quipu_contentview_renamesessionsheet_init",
@@ -5260,7 +5260,7 @@
       "file_type": "code",
       "norm_label": ".init()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L730"
+      "source_location": "L736"
     },
     {
       "id": "quipu_contentview_renamesessionsheet_save",
@@ -5272,7 +5272,7 @@
       "file_type": "code",
       "norm_label": ".save()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L753"
+      "source_location": "L759"
     },
     {
       "id": "quipu_services_fragmentedaudiowriter_fragmentedaudiowriter_append",
@@ -5678,7 +5678,7 @@
       "file_type": "code",
       "norm_label": ".includes()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L784"
+      "source_location": "L790"
     },
     {
       "id": "quipu_services_serviceprotocols_audiocaptureservice_requestpermission",
@@ -6020,7 +6020,7 @@
       "file_type": "code",
       "norm_label": ".save()",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L677"
+      "source_location": "L683"
     },
     {
       "id": "quipu_services_serviceprotocols_calendarmeetingprovider_suggestedparticipants",
@@ -6422,7 +6422,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L1015"
+      "source_location": "L1021"
     },
     {
       "id": "quipu_contentview_projectcontextdocumentview_body",
@@ -6433,7 +6433,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L501"
+      "source_location": "L507"
     },
     {
       "id": "quipu_contentview_projectcontextdocumentview_sourcesessions",
@@ -6444,7 +6444,7 @@
       "file_type": "code",
       "norm_label": ".sourcesessions",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L549"
+      "source_location": "L555"
     },
     {
       "id": "quipu_contentview_projectworkspaceview_body",
@@ -6455,7 +6455,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L387"
+      "source_location": "L393"
     },
     {
       "id": "quipu_contentview_recordingactivitybanner_body",
@@ -6466,7 +6466,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L817"
+      "source_location": "L823"
     },
     {
       "id": "quipu_contentview_recordingcontrol_body",
@@ -6477,7 +6477,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L875"
+      "source_location": "L881"
     },
     {
       "id": "quipu_contentview_recordingprivacybanner_body",
@@ -6488,7 +6488,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L795"
+      "source_location": "L801"
     },
     {
       "id": "quipu_contentview_welcomeview_body",
@@ -6499,7 +6499,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L992"
+      "source_location": "L998"
     },
     {
       "id": "quipu_quipuapp",
@@ -6555,7 +6555,7 @@
       "file_type": "code",
       "norm_label": ".selectedhistorydocument",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L481"
+      "source_location": "L487"
     },
     {
       "id": "quipu_models_projectmodels_codingkeys_clientname",
@@ -8428,7 +8428,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L931"
+      "source_location": "L937"
     },
     {
       "id": "quipu_contentview_sessionrow_statuscolor",
@@ -8439,7 +8439,7 @@
       "file_type": "code",
       "norm_label": ".statuscolor",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L978"
+      "source_location": "L984"
     },
     {
       "id": "quipu_contentview_sessionrow_statusicon",
@@ -8450,7 +8450,7 @@
       "file_type": "code",
       "norm_label": ".statusicon",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L968"
+      "source_location": "L974"
     },
     {
       "id": "quipu_contentview_swift_color",
@@ -9537,7 +9537,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L338"
+      "source_location": "L344"
     },
     {
       "id": "quipu_contentview_projectsidebarselection_allmeetings",
@@ -9548,7 +9548,7 @@
       "file_type": "code",
       "norm_label": "allmeetings",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L328"
+      "source_location": "L334"
     },
     {
       "id": "quipu_contentview_projectsidebarselection_project",
@@ -9559,7 +9559,7 @@
       "file_type": "code",
       "norm_label": "project",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L329"
+      "source_location": "L335"
     },
     {
       "id": "quipu_contentview_swift_int",
@@ -9988,7 +9988,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L605"
+      "source_location": "L611"
     },
     {
       "id": "quipu_models_meetingmodels_meetingreport_commitments",
@@ -10405,7 +10405,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L698"
+      "source_location": "L704"
     },
     {
       "id": "quipu_contentview_projectcontextprovidersheet_body",
@@ -10416,7 +10416,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L567"
+      "source_location": "L573"
     },
     {
       "id": "quipu_contentview_renamesessionsheet_body",
@@ -10427,7 +10427,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L736"
+      "source_location": "L742"
     },
     {
       "id": "quipu_contentview_swift_void",
@@ -11058,13 +11058,13 @@
             "callee": "search",
             "receiver_type": "ContentUnavailableView",
             "lang": "swift",
-            "line": "L273"
+            "line": "L279"
           }
         ]
       },
       "norm_label": ".sessionlistemptystate",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L253"
+      "source_location": "L259"
     },
     {
       "id": "quipu_contentview_contentview_sessionselection",
@@ -11394,7 +11394,7 @@
       "file_type": "code",
       "norm_label": ".body",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L656"
+      "source_location": "L662"
     },
     {
       "id": "quipu_services_serviceprotocols_swift_date",
@@ -11537,7 +11537,7 @@
       "file_type": "code",
       "norm_label": "current",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L488"
+      "source_location": "L494"
     },
     {
       "id": "quipu_contentview_projectworkspacepage_history",
@@ -11548,7 +11548,7 @@
       "file_type": "code",
       "norm_label": "history",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L489"
+      "source_location": "L495"
     },
     {
       "id": "quipu_contentview_projectworkspacepage_id",
@@ -11559,7 +11559,7 @@
       "file_type": "code",
       "norm_label": ".id",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L491"
+      "source_location": "L497"
     },
     {
       "id": "quipu_contentview_projectworkspacepage_symbol",
@@ -11570,7 +11570,7 @@
       "file_type": "code",
       "norm_label": ".symbol",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L493"
+      "source_location": "L499"
     },
     {
       "id": "quipu_contentview_projectworkspacepage_title",
@@ -11581,7 +11581,7 @@
       "file_type": "code",
       "norm_label": ".title",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L492"
+      "source_location": "L498"
     },
     {
       "id": "quipu_contentview_sessionfilter_active",
@@ -11592,7 +11592,7 @@
       "file_type": "code",
       "norm_label": "active",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L766"
+      "source_location": "L772"
     },
     {
       "id": "quipu_contentview_sessionfilter_all",
@@ -11603,7 +11603,7 @@
       "file_type": "code",
       "norm_label": "all",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L764"
+      "source_location": "L770"
     },
     {
       "id": "quipu_contentview_sessionfilter_completed",
@@ -11614,7 +11614,7 @@
       "file_type": "code",
       "norm_label": "completed",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L765"
+      "source_location": "L771"
     },
     {
       "id": "quipu_contentview_sessionfilter_failed",
@@ -11625,7 +11625,7 @@
       "file_type": "code",
       "norm_label": "failed",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L767"
+      "source_location": "L773"
     },
     {
       "id": "quipu_contentview_sessionfilter_id",
@@ -11636,7 +11636,7 @@
       "file_type": "code",
       "norm_label": ".id",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L769"
+      "source_location": "L775"
     },
     {
       "id": "quipu_contentview_sessionfilter_title",
@@ -11647,7 +11647,7 @@
       "file_type": "code",
       "norm_label": ".title",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L771"
+      "source_location": "L777"
     },
     {
       "id": "quipu_contentview_swift_self",
@@ -12729,7 +12729,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L298",
+      "source_location": "L304",
       "weight": 1.0
     },
     {
@@ -12741,7 +12741,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L527",
+      "source_location": "L533",
       "weight": 1.0
     },
     {
@@ -12753,7 +12753,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L626",
+      "source_location": "L632",
       "weight": 1.0
     },
     {
@@ -12765,7 +12765,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L351",
+      "source_location": "L357",
       "weight": 1.0
     },
     {
@@ -12777,7 +12777,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L357",
+      "source_location": "L363",
       "weight": 1.0
     },
     {
@@ -12789,7 +12789,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L374",
+      "source_location": "L380",
       "weight": 1.0
     },
     {
@@ -12801,7 +12801,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L421",
+      "source_location": "L427",
       "weight": 1.0
     },
     {
@@ -12813,7 +12813,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L471",
+      "source_location": "L477",
       "weight": 1.0
     },
     {
@@ -12825,7 +12825,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L474",
+      "source_location": "L480",
       "weight": 1.0
     },
     {
@@ -12837,7 +12837,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L781",
+      "source_location": "L787",
       "weight": 1.0
     },
     {
@@ -12849,7 +12849,7 @@
       "confidence_score": 1.0,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L781",
+      "source_location": "L787",
       "weight": 1.0
     },
     {
@@ -16569,7 +16569,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L685",
+      "source_location": "L691",
       "weight": 1.0
     },
     {
@@ -16581,7 +16581,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L686",
+      "source_location": "L692",
       "weight": 1.0
     },
     {
@@ -16593,7 +16593,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L689",
+      "source_location": "L695",
       "weight": 1.0
     },
     {
@@ -16605,7 +16605,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L1013",
+      "source_location": "L1019",
       "weight": 1.0
     },
     {
@@ -16617,7 +16617,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L651",
+      "source_location": "L657",
       "weight": 1.0
     },
     {
@@ -16629,7 +16629,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L651",
+      "source_location": "L657",
       "weight": 1.0
     },
     {
@@ -16641,7 +16641,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L497",
+      "source_location": "L503",
       "weight": 1.0
     },
     {
@@ -16653,7 +16653,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L498",
+      "source_location": "L504",
       "weight": 1.0
     },
     {
@@ -16665,7 +16665,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L499",
+      "source_location": "L505",
       "weight": 1.0
     },
     {
@@ -16677,7 +16677,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L549",
+      "source_location": "L555",
       "weight": 1.0
     },
     {
@@ -16689,7 +16689,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L558",
+      "source_location": "L564",
       "weight": 1.0
     },
     {
@@ -16701,7 +16701,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L559",
+      "source_location": "L565",
       "weight": 1.0
     },
     {
@@ -16713,7 +16713,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L594",
+      "source_location": "L600",
       "weight": 1.0
     },
     {
@@ -16725,7 +16725,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L596",
+      "source_location": "L602",
       "weight": 1.0
     },
     {
@@ -16737,7 +16737,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L597",
+      "source_location": "L603",
       "weight": 1.0
     },
     {
@@ -16749,7 +16749,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L333",
+      "source_location": "L339",
       "weight": 1.0
     },
     {
@@ -16761,7 +16761,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L334",
+      "source_location": "L340",
       "weight": 1.0
     },
     {
@@ -16773,7 +16773,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L335",
+      "source_location": "L341",
       "weight": 1.0
     },
     {
@@ -16785,7 +16785,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L336",
+      "source_location": "L342",
       "weight": 1.0
     },
     {
@@ -16797,48 +16797,12 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L491",
+      "source_location": "L497",
       "weight": 1.0
     },
     {
       "source": "quipu_contentview_projectworkspaceview",
       "target": "quipu_viewmodels_appmodel_appmodel",
-      "relation": "references",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "field",
-      "source_file": "Quipu/ContentView.swift",
-      "source_location": "L379",
-      "weight": 1.0
-    },
-    {
-      "source": "quipu_contentview_projectworkspaceview",
-      "target": "quipu_models_projectmodels_meetingproject",
-      "relation": "references",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "field",
-      "source_file": "Quipu/ContentView.swift",
-      "source_location": "L380",
-      "weight": 1.0
-    },
-    {
-      "source": "quipu_contentview_projectworkspaceview",
-      "target": "quipu_contentview_swift_void",
-      "relation": "references",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "context": "field",
-      "source_file": "Quipu/ContentView.swift",
-      "source_location": "L381",
-      "weight": 1.0
-    },
-    {
-      "source": "quipu_contentview_projectworkspaceview",
-      "target": "quipu_contentview_swift_uuid",
       "relation": "references",
       "_origin": "ast",
       "confidence": "EXTRACTED",
@@ -16850,6 +16814,42 @@
     },
     {
       "source": "quipu_contentview_projectworkspaceview",
+      "target": "quipu_models_projectmodels_meetingproject",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "Quipu/ContentView.swift",
+      "source_location": "L386",
+      "weight": 1.0
+    },
+    {
+      "source": "quipu_contentview_projectworkspaceview",
+      "target": "quipu_contentview_swift_void",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "Quipu/ContentView.swift",
+      "source_location": "L387",
+      "weight": 1.0
+    },
+    {
+      "source": "quipu_contentview_projectworkspaceview",
+      "target": "quipu_contentview_swift_uuid",
+      "relation": "references",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "context": "field",
+      "source_file": "Quipu/ContentView.swift",
+      "source_location": "L391",
+      "weight": 1.0
+    },
+    {
+      "source": "quipu_contentview_projectworkspaceview",
       "target": "quipu_models_projectmodels_projectcontextdocument",
       "relation": "references",
       "_origin": "ast",
@@ -16857,7 +16857,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L481",
+      "source_location": "L487",
       "weight": 1.0
     },
     {
@@ -16869,7 +16869,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L810",
+      "source_location": "L816",
       "weight": 1.0
     },
     {
@@ -16881,7 +16881,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L811",
+      "source_location": "L817",
       "weight": 1.0
     },
     {
@@ -16893,7 +16893,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L812",
+      "source_location": "L818",
       "weight": 1.0
     },
     {
@@ -16905,7 +16905,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L813",
+      "source_location": "L819",
       "weight": 1.0
     },
     {
@@ -16917,7 +16917,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L815",
+      "source_location": "L821",
       "weight": 1.0
     },
     {
@@ -16929,7 +16929,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L864",
+      "source_location": "L870",
       "weight": 1.0
     },
     {
@@ -16941,7 +16941,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L865",
+      "source_location": "L871",
       "weight": 1.0
     },
     {
@@ -16953,7 +16953,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L866",
+      "source_location": "L872",
       "weight": 1.0
     },
     {
@@ -16965,7 +16965,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L868",
+      "source_location": "L874",
       "weight": 1.0
     },
     {
@@ -16977,7 +16977,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L873",
+      "source_location": "L879",
       "weight": 1.0
     },
     {
@@ -16989,7 +16989,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L725",
+      "source_location": "L731",
       "weight": 1.0
     },
     {
@@ -17001,7 +17001,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L726",
+      "source_location": "L732",
       "weight": 1.0
     },
     {
@@ -17013,7 +17013,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L728",
+      "source_location": "L734",
       "weight": 1.0
     },
     {
@@ -17025,7 +17025,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L769",
+      "source_location": "L775",
       "weight": 1.0
     },
     {
@@ -17037,7 +17037,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L928",
+      "source_location": "L934",
       "weight": 1.0
     },
     {
@@ -17049,7 +17049,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L929",
+      "source_location": "L935",
       "weight": 1.0
     },
     {
@@ -17061,7 +17061,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L968",
+      "source_location": "L974",
       "weight": 1.0
     },
     {
@@ -17073,7 +17073,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L978",
+      "source_location": "L984",
       "weight": 1.0
     },
     {
@@ -17085,7 +17085,7 @@
       "confidence_score": 1.0,
       "context": "field",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L990",
+      "source_location": "L996",
       "weight": 1.0
     },
     {
@@ -20985,7 +20985,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L278",
+      "source_location": "L284",
       "weight": 1.0
     },
     {
@@ -20997,7 +20997,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L691",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -21009,7 +21009,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L691",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -21021,7 +21021,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L691",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -21033,7 +21033,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L561",
+      "source_location": "L567",
       "weight": 1.0
     },
     {
@@ -21045,7 +21045,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L561",
+      "source_location": "L567",
       "weight": 1.0
     },
     {
@@ -21057,7 +21057,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L600",
+      "source_location": "L606",
       "weight": 1.0
     },
     {
@@ -21069,7 +21069,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L373",
+      "source_location": "L379",
       "weight": 1.0
     },
     {
@@ -21081,7 +21081,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L730",
+      "source_location": "L736",
       "weight": 1.0
     },
     {
@@ -21093,7 +21093,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L730",
+      "source_location": "L736",
       "weight": 1.0
     },
     {
@@ -21105,7 +21105,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L730",
+      "source_location": "L736",
       "weight": 1.0
     },
     {
@@ -21117,7 +21117,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L780",
+      "source_location": "L786",
       "weight": 1.0
     },
     {
@@ -21129,7 +21129,7 @@
       "confidence_score": 1.0,
       "context": "parameter_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L784",
+      "source_location": "L790",
       "weight": 1.0
     },
     {
@@ -25455,7 +25455,7 @@
         "swift_plain_return": true
       },
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L373",
+      "source_location": "L379",
       "weight": 1.0
     },
     {
@@ -25470,7 +25470,7 @@
         "swift_plain_return": true
       },
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L780",
+      "source_location": "L786",
       "weight": 1.0
     },
     {
@@ -25485,7 +25485,7 @@
         "swift_plain_return": true
       },
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L784",
+      "source_location": "L790",
       "weight": 1.0
     },
     {
@@ -26601,7 +26601,7 @@
       "confidence_score": 1.0,
       "context": "return_type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L278",
+      "source_location": "L284",
       "weight": 1.0
     },
     {
@@ -27153,7 +27153,7 @@
       "confidence_score": 1.0,
       "context": "type",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L329",
+      "source_location": "L335",
       "weight": 1.0
     },
     {
@@ -27200,7 +27200,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L328",
+      "source_location": "L334",
       "weight": 1.0
     },
     {
@@ -27211,7 +27211,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L329",
+      "source_location": "L335",
       "weight": 1.0
     },
     {
@@ -27222,7 +27222,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L488",
+      "source_location": "L494",
       "weight": 1.0
     },
     {
@@ -27233,7 +27233,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L489",
+      "source_location": "L495",
       "weight": 1.0
     },
     {
@@ -27244,7 +27244,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L764",
+      "source_location": "L770",
       "weight": 1.0
     },
     {
@@ -27255,7 +27255,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L765",
+      "source_location": "L771",
       "weight": 1.0
     },
     {
@@ -27266,7 +27266,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L766",
+      "source_location": "L772",
       "weight": 1.0
     },
     {
@@ -27277,7 +27277,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L767",
+      "source_location": "L773",
       "weight": 1.0
     },
     {
@@ -28476,7 +28476,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L1010",
+      "source_location": "L1016",
       "weight": 1.0
     },
     {
@@ -28509,7 +28509,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L327",
+      "source_location": "L333",
       "weight": 1.0
     },
     {
@@ -28520,7 +28520,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L332",
+      "source_location": "L338",
       "weight": 1.0
     },
     {
@@ -28531,7 +28531,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L378",
+      "source_location": "L384",
       "weight": 1.0
     },
     {
@@ -28542,7 +28542,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L487",
+      "source_location": "L493",
       "weight": 1.0
     },
     {
@@ -28553,7 +28553,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L496",
+      "source_location": "L502",
       "weight": 1.0
     },
     {
@@ -28564,7 +28564,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L555",
+      "source_location": "L561",
       "weight": 1.0
     },
     {
@@ -28575,7 +28575,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L593",
+      "source_location": "L599",
       "weight": 1.0
     },
     {
@@ -28586,7 +28586,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L650",
+      "source_location": "L656",
       "weight": 1.0
     },
     {
@@ -28597,7 +28597,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L684",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -28608,7 +28608,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L724",
+      "source_location": "L730",
       "weight": 1.0
     },
     {
@@ -28619,7 +28619,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L763",
+      "source_location": "L769",
       "weight": 1.0
     },
     {
@@ -28630,7 +28630,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L794",
+      "source_location": "L800",
       "weight": 1.0
     },
     {
@@ -28641,7 +28641,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L809",
+      "source_location": "L815",
       "weight": 1.0
     },
     {
@@ -28652,7 +28652,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L863",
+      "source_location": "L869",
       "weight": 1.0
     },
     {
@@ -28663,7 +28663,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L927",
+      "source_location": "L933",
       "weight": 1.0
     },
     {
@@ -28674,7 +28674,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L988",
+      "source_location": "L994",
       "weight": 1.0
     },
     {
@@ -30225,7 +30225,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L684",
+      "source_location": "L690",
       "weight": 1.0
     },
     {
@@ -30236,7 +30236,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L1010",
+      "source_location": "L1016",
       "weight": 1.0
     },
     {
@@ -30247,7 +30247,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L650",
+      "source_location": "L656",
       "weight": 1.0
     },
     {
@@ -30258,7 +30258,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L496",
+      "source_location": "L502",
       "weight": 1.0
     },
     {
@@ -30269,7 +30269,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L555",
+      "source_location": "L561",
       "weight": 1.0
     },
     {
@@ -30280,7 +30280,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L593",
+      "source_location": "L599",
       "weight": 1.0
     },
     {
@@ -30291,7 +30291,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L332",
+      "source_location": "L338",
       "weight": 1.0
     },
     {
@@ -30302,7 +30302,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L327",
+      "source_location": "L333",
       "weight": 1.0
     },
     {
@@ -30313,7 +30313,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L487",
+      "source_location": "L493",
       "weight": 1.0
     },
     {
@@ -30324,7 +30324,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L487",
+      "source_location": "L493",
       "weight": 1.0
     },
     {
@@ -30335,7 +30335,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L487",
+      "source_location": "L493",
       "weight": 1.0
     },
     {
@@ -30346,7 +30346,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L378",
+      "source_location": "L384",
       "weight": 1.0
     },
     {
@@ -30357,7 +30357,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L809",
+      "source_location": "L815",
       "weight": 1.0
     },
     {
@@ -30368,7 +30368,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L863",
+      "source_location": "L869",
       "weight": 1.0
     },
     {
@@ -30379,7 +30379,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L794",
+      "source_location": "L800",
       "weight": 1.0
     },
     {
@@ -30390,7 +30390,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L724",
+      "source_location": "L730",
       "weight": 1.0
     },
     {
@@ -30401,7 +30401,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L763",
+      "source_location": "L769",
       "weight": 1.0
     },
     {
@@ -30412,7 +30412,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L763",
+      "source_location": "L769",
       "weight": 1.0
     },
     {
@@ -30423,7 +30423,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L763",
+      "source_location": "L769",
       "weight": 1.0
     },
     {
@@ -30434,7 +30434,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L927",
+      "source_location": "L933",
       "weight": 1.0
     },
     {
@@ -30445,7 +30445,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L988",
+      "source_location": "L994",
       "weight": 1.0
     },
     {
@@ -32722,7 +32722,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L253",
+      "source_location": "L259",
       "weight": 1.0
     },
     {
@@ -32733,7 +32733,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L278",
+      "source_location": "L284",
       "weight": 1.0
     },
     {
@@ -32744,7 +32744,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L691",
+      "source_location": "L697",
       "weight": 1.0
     },
     {
@@ -32755,7 +32755,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L698",
+      "source_location": "L704",
       "weight": 1.0
     },
     {
@@ -32766,7 +32766,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L717",
+      "source_location": "L723",
       "weight": 1.0
     },
     {
@@ -32777,7 +32777,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L1015",
+      "source_location": "L1021",
       "weight": 1.0
     },
     {
@@ -32788,7 +32788,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L656",
+      "source_location": "L662",
       "weight": 1.0
     },
     {
@@ -32799,7 +32799,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L677",
+      "source_location": "L683",
       "weight": 1.0
     },
     {
@@ -32810,7 +32810,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L501",
+      "source_location": "L507",
       "weight": 1.0
     },
     {
@@ -32821,7 +32821,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L549",
+      "source_location": "L555",
       "weight": 1.0
     },
     {
@@ -32832,7 +32832,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L561",
+      "source_location": "L567",
       "weight": 1.0
     },
     {
@@ -32843,7 +32843,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L567",
+      "source_location": "L573",
       "weight": 1.0
     },
     {
@@ -32854,7 +32854,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L600",
+      "source_location": "L606",
       "weight": 1.0
     },
     {
@@ -32865,7 +32865,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L605",
+      "source_location": "L611",
       "weight": 1.0
     },
     {
@@ -32876,7 +32876,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L338",
+      "source_location": "L344",
       "weight": 1.0
     },
     {
@@ -32887,7 +32887,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L373",
+      "source_location": "L379",
       "weight": 1.0
     },
     {
@@ -32898,7 +32898,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L491",
+      "source_location": "L497",
       "weight": 1.0
     },
     {
@@ -32909,7 +32909,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L492",
+      "source_location": "L498",
       "weight": 1.0
     },
     {
@@ -32920,7 +32920,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L493",
+      "source_location": "L499",
       "weight": 1.0
     },
     {
@@ -32931,7 +32931,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L387",
+      "source_location": "L393",
       "weight": 1.0
     },
     {
@@ -32942,7 +32942,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L481",
+      "source_location": "L487",
       "weight": 1.0
     },
     {
@@ -32953,7 +32953,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L817",
+      "source_location": "L823",
       "weight": 1.0
     },
     {
@@ -32964,7 +32964,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L875",
+      "source_location": "L881",
       "weight": 1.0
     },
     {
@@ -32975,7 +32975,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L795",
+      "source_location": "L801",
       "weight": 1.0
     },
     {
@@ -32986,7 +32986,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L730",
+      "source_location": "L736",
       "weight": 1.0
     },
     {
@@ -32997,7 +32997,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L736",
+      "source_location": "L742",
       "weight": 1.0
     },
     {
@@ -33008,7 +33008,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L753",
+      "source_location": "L759",
       "weight": 1.0
     },
     {
@@ -33019,7 +33019,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L769",
+      "source_location": "L775",
       "weight": 1.0
     },
     {
@@ -33030,7 +33030,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L771",
+      "source_location": "L777",
       "weight": 1.0
     },
     {
@@ -33041,7 +33041,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L780",
+      "source_location": "L786",
       "weight": 1.0
     },
     {
@@ -33052,7 +33052,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L784",
+      "source_location": "L790",
       "weight": 1.0
     },
     {
@@ -33063,7 +33063,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L931",
+      "source_location": "L937",
       "weight": 1.0
     },
     {
@@ -33074,7 +33074,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L968",
+      "source_location": "L974",
       "weight": 1.0
     },
     {
@@ -33085,7 +33085,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L978",
+      "source_location": "L984",
       "weight": 1.0
     },
     {
@@ -33107,7 +33107,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L992",
+      "source_location": "L998",
       "weight": 1.0
     },
     {
@@ -37672,7 +37672,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L286",
+      "source_location": "L292",
       "weight": 1.0
     },
     {
@@ -37684,7 +37684,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L291",
+      "source_location": "L297",
       "weight": 1.0
     },
     {
@@ -37696,7 +37696,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L296",
+      "source_location": "L302",
       "weight": 1.0
     },
     {
@@ -37708,7 +37708,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L309",
+      "source_location": "L315",
       "weight": 1.0
     },
     {
@@ -37720,7 +37720,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L311",
+      "source_location": "L317",
       "weight": 1.0
     },
     {
@@ -37732,7 +37732,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L313",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -37744,7 +37744,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L315",
+      "source_location": "L321",
       "weight": 1.0
     },
     {
@@ -37756,7 +37756,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L264",
+      "source_location": "L270",
       "weight": 1.0
     },
     {
@@ -37768,7 +37768,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L638",
+      "source_location": "L644",
       "weight": 1.0
     },
     {
@@ -37780,7 +37780,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L415",
+      "source_location": "L421",
       "weight": 1.0
     },
     {
@@ -37792,7 +37792,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L432",
+      "source_location": "L438",
       "weight": 1.0
     },
     {
@@ -37804,7 +37804,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L476",
+      "source_location": "L482",
       "weight": 1.0
     },
     {
@@ -37816,7 +37816,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L482",
+      "source_location": "L488",
       "weight": 1.0
     },
     {
@@ -39952,7 +39952,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L510",
+      "source_location": "L516",
       "weight": 1.0
     },
     {
@@ -39964,7 +39964,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L518",
+      "source_location": "L524",
       "weight": 1.0
     },
     {
@@ -39976,7 +39976,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L551",
+      "source_location": "L557",
       "weight": 1.0
     },
     {
@@ -39988,7 +39988,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L618",
+      "source_location": "L624",
       "weight": 1.0
     },
     {
@@ -40000,7 +40000,7 @@
       "confidence_score": 0.8,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L434",
+      "source_location": "L440",
       "weight": 1.0
     },
     {
@@ -40468,7 +40468,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L582",
+      "source_location": "L588",
       "weight": 1.0
     },
     {
@@ -40480,7 +40480,7 @@
       "confidence_score": 0.85,
       "context": "call",
       "source_file": "Quipu/ContentView.swift",
-      "source_location": "L757",
+      "source_location": "L763",
       "weight": 1.0
     },
     {
@@ -42473,5 +42473,5 @@
       "source_file": ".codex/skills/graphify/SKILL.md"
     }
   ],
-  "built_at_commit": "a78604e7a03be5539da4860444243bf57d579de5"
+  "built_at_commit": "2777ab0af336610f22625e146faf4d3a4cbd8243"
 }

@@ -1,7 +1,7 @@
 # Graph Report - Quipu  (2026-10-02)
 
 ## Corpus Check
-- 44 files · ~44,897 words
+- 44 files · ~44,939 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 1, .pbxproj 1, .xcworkspacedata 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a78604e7`
+- Built from commit: `2777ab0a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
