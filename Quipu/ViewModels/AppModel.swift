@@ -1017,7 +1017,7 @@ final class AppModel: ObservableObject {
         guard var undo = transcriptUndoHistory[session.id], let previous = undo.popLast(),
               let current = sessions.first(where: { $0.id == session.id })?.transcript else { return }
         transcriptUndoHistory[session.id] = undo
-        transcriptRedoHistory[session.id, default: []].append(current.segments)
+        Self.push(current.segments, onto: &transcriptRedoHistory, for: session.id)
         await replaceTranscript(in: session, segments: previous)
     }
 
@@ -1025,7 +1025,7 @@ final class AppModel: ObservableObject {
         guard var redo = transcriptRedoHistory[session.id], let next = redo.popLast(),
               let current = sessions.first(where: { $0.id == session.id })?.transcript else { return }
         transcriptRedoHistory[session.id] = redo
-        transcriptUndoHistory[session.id, default: []].append(current.segments)
+        Self.push(current.segments, onto: &transcriptUndoHistory, for: session.id)
         await replaceTranscript(in: session, segments: next)
     }
 
@@ -1037,10 +1037,25 @@ final class AppModel: ObservableObject {
               var transcript = updated.transcript,
               mutation(&transcript)
         else { return }
-        transcriptUndoHistory[session.id, default: []].append(updated.transcript?.segments ?? [])
+        Self.push(updated.transcript?.segments ?? [], onto: &transcriptUndoHistory, for: session.id)
         transcriptRedoHistory[session.id] = []
         updated.transcript = transcript
         await saveTranscript(updated)
+    }
+
+    /// Each history entry is a full copy of the transcript (thousands of segments in a long
+    /// call), so keep only the most recent steps instead of growing for the whole app session.
+    private static let transcriptHistoryLimit = 50
+
+    private static func push(
+        _ segments: [TranscriptSegment],
+        onto history: inout [UUID: [[TranscriptSegment]]],
+        for id: UUID
+    ) {
+        var steps = history[id] ?? []
+        steps.append(segments)
+        if steps.count > transcriptHistoryLimit { steps.removeFirst(steps.count - transcriptHistoryLimit) }
+        history[id] = steps
     }
 
     private func replaceTranscript(in session: MeetingSession, segments: [TranscriptSegment]) async {

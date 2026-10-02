@@ -203,6 +203,31 @@ struct QuipuTests {
         #expect(model.sessions.first?.transcript?.segments.first?.text == "Texto corregido")
     }
 
+    @MainActor
+    @Test func transcriptUndoHistoryKeepsOnlyTheMostRecentFiftySteps() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuUndoLimitTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = LocalMeetingRepository(rootURL: root)
+        let segment = TranscriptSegment(startTime: 0, endTime: 2, speaker: "Ana", text: "v0")
+        let session = MeetingSession(title: "Edición", status: .completed, transcript: MeetingTranscript(segments: [segment], engine: "Prueba"))
+        _ = try await repository.create(session)
+        let model = AppModel(repository: repository)
+        await model.reload()
+
+        for version in 1 ... 55 {
+            await model.editTranscriptSegment(in: session, id: segment.id, text: "v\(version)")
+        }
+        var undoSteps = 0
+        while model.canUndoTranscript(in: session) {
+            await model.undoTranscriptEdit(in: session)
+            undoSteps += 1
+        }
+
+        #expect(undoSteps == 50)
+        #expect(model.sessions.first?.transcript?.segments.first?.text == "v5")
+    }
+
     @Test func codexLoginDetectionAcceptsAuthenticatedOutputAndRejectsLoggedOutOutput() {
         let authenticated = Data("WARNING: PATH aliases unavailable\nLogged in using ChatGPT\n".utf8)
         let loggedOut = Data("Not logged in\n".utf8)
