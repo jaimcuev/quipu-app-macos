@@ -528,24 +528,6 @@ struct QuipuTests {
         #expect(try AVAudioFile(forReading: outputURL).length > 0)
     }
 
-    @Test func whisperUsesVoiceActivityDetectionOnlyWhenItsModelIsInstalled() {
-        let model = URL(fileURLWithPath: "/models/ggml-small.bin")
-        let input = URL(fileURLWithPath: "/session/input.wav")
-        let output = URL(fileURLWithPath: "/session/output")
-        let vad = URL(fileURLWithPath: "/models/ggml-silero-v5.1.2.bin")
-
-        let without = LocalWhisperTranscriptionService.arguments(
-            modelURL: model, inputURL: input, outputBase: output, vadModelURL: nil
-        )
-        #expect(!without.contains("--vad"))
-
-        let with = LocalWhisperTranscriptionService.arguments(
-            modelURL: model, inputURL: input, outputBase: output, vadModelURL: vad
-        )
-        #expect(with.suffix(3) == ["--vad", "-vm", vad.path])
-        #expect(Array(with.dropLast(3)) == without)
-    }
-
     @Test func processingLeftoversAreRemovedWithoutTouchingRecordings() throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuipuLeftoverTests-\(UUID().uuidString)", isDirectory: true)

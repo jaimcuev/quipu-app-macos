@@ -221,8 +221,7 @@ private struct RuntimeSummary: View {
         guard model.runtimeStatus.whisperExecutablePath != nil else { return "whisper.cpp no instalado" }
         guard let size = model.runtimeStatus.whisperModelSize else { return "modelo no encontrado" }
         if size <= 100_000_000 { return "modelo descargándose" }
-        let modelSize = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-        return model.runtimeStatus.whisperVADModelPath == nil ? modelSize : "\(modelSize) · detección de voz"
+        return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
     }
 
     private var analysisReady: Bool {

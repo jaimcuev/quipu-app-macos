@@ -35,7 +35,7 @@ El audio se guarda en Application Support:
 ```text
 ~/Library/Application Support/Quipu/Sessions/<UUID>/
 ├── metadata.json
-├── microphone.m4a
+├── microphone.caf
 ├── system-audio.m4a
 ├── transcript.json
 ├── transcript.txt
@@ -43,8 +43,6 @@ El audio se guarda en Application Support:
 └── reports/
     └── <UUID-del-reporte>.md
 ```
-
-Ambas fuentes se guardan como AAC en M4A fragmentado (el micrófono en mono, ~30 MB por hora). Si Quipu se cierra inesperadamente durante una grabación, solo se pierden los últimos segundos y la sesión puede recuperarse al volver a abrir la app. Las sesiones anteriores conservan su `microphone.caf` original.
 
 Cada fuente comienza dentro del mismo flujo de inicio y conserva su propio archivo. No se mezcla ni se envía a servicios externos.
 
@@ -86,14 +84,7 @@ curl -L 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bi
   -o "$HOME/Library/Application Support/Quipu/Models/ggml-small.bin"
 ```
 
-Opcionalmente, instala el modelo Silero de detección de voz (VAD). Si Quipu lo encuentra en la carpeta de modelos, whisper.cpp omite los silencios: la transcripción es más rápida y no inventa texto sobre tramos sin voz.
-
-```sh
-curl -L 'https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin' \
-  -o "$HOME/Library/Application Support/Quipu/Models/ggml-silero-v5.1.2.bin"
-```
-
-La pantalla previa a grabar valida ejecutable, modelo y tamaño, e indica si la detección de voz está activa. También puedes pulsar **Reprocesar** en una sesión existente que conserve sus audios.
+La pantalla previa a grabar valida ejecutable, modelo y tamaño. También puedes pulsar **Reprocesar** en una sesión existente que conserve sus audios.
 
 También puedes usar **Importar audio** desde la ventana principal o la barra de menús. Quipu acepta los formatos de audio que AVFoundation puede abrir, copia el original a la carpeta de la sesión y lo etiqueta inicialmente como **Hablante 1**. Un archivo mezclado permite generar una transcripción completa y después ejecutar las plantillas elegidas, pero no identifica por sí solo los nombres de las distintas voces.
 

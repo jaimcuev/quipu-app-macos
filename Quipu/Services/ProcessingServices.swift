@@ -93,7 +93,6 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         }
         let size = ((try? FileManager.default.attributesOfItem(atPath: modelURL.path)[.size]) as? NSNumber)?.int64Value ?? 0
         guard size > 100_000_000 else { throw LocalWhisperError.incompleteModel }
-        let vadModelURL = RuntimeDiagnosticsService.whisperVADModelURL()
 
         let sources: [(URL?, String, String)] = [
             (microphoneURL, "Tú", "microphone"),
@@ -112,7 +111,6 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
                     sourceName: sourceName,
                     executableURL: executableURL,
                     modelURL: modelURL,
-                    vadModelURL: vadModelURL,
                     cancellationToken: cancellationToken
                 )
                 allSegments += segments
@@ -143,7 +141,6 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         sourceName: String,
         executableURL: URL,
         modelURL: URL,
-        vadModelURL: URL?,
         cancellationToken: ProcessCancellationToken
     ) throws -> [TranscriptSegment] {
         let folder = sourceURL.deletingLastPathComponent()
@@ -169,12 +166,15 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
 
         let process = Process()
         process.executableURL = executableURL
-        process.arguments = Self.arguments(
-            modelURL: modelURL,
-            inputURL: inputURL,
-            outputBase: outputBase,
-            vadModelURL: vadModelURL
-        )
+        process.arguments = [
+            "-m", modelURL.path,
+            "-f", inputURL.path,
+            "-l", "es",
+            "-oj",
+            "-of", outputBase.path,
+            "-np",
+            "-t", String(max(2, ProcessInfo.processInfo.activeProcessorCount - 2))
+        ]
         process.standardOutput = logHandle
         process.standardError = logHandle
         try process.run()
@@ -201,24 +201,6 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
                 text: text
             )
         }
-    }
-
-    static func arguments(modelURL: URL, inputURL: URL, outputBase: URL, vadModelURL: URL?) -> [String] {
-        var arguments = [
-            "-m", modelURL.path,
-            "-f", inputURL.path,
-            "-l", "es",
-            "-oj",
-            "-of", outputBase.path,
-            "-np",
-            "-t", String(max(2, ProcessInfo.processInfo.activeProcessorCount - 2))
-        ]
-        // whisper.cpp maps VAD-trimmed timestamps back onto the original timeline, so segment
-        // times stay aligned with the recording and with the other source.
-        if let vadModelURL {
-            arguments += ["--vad", "-vm", vadModelURL.path]
-        }
-        return arguments
     }
 
     private static func seconds(from timestamp: String) -> TimeInterval {
