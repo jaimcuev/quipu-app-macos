@@ -224,7 +224,7 @@ struct SessionDetailView: View {
     }
 
     private var speakerChoices: [String] {
-        Array(Set(["Tú", "Hablante 1", "Hablante 2"] + session.participants +
+        Array(Set([TranscriptSpeaker.microphone, TranscriptSpeaker.generic(1), TranscriptSpeaker.generic(2)] + session.participants +
             (session.transcript?.segments.map(\.speaker) ?? []))).sorted()
     }
 }
@@ -428,10 +428,10 @@ private struct LiveTranscriptPanel: View {
                     }
                     if !isSearching {
                         if !feed.microphonePartial.isEmpty {
-                            line(speaker: "Tú", time: nil, text: feed.microphonePartial, isPartial: true)
+                            line(speaker: TranscriptSpeaker.microphone, time: nil, text: feed.microphonePartial, isPartial: true)
                         }
                         if !feed.systemAudioPartial.isEmpty {
-                            line(speaker: "Hablante 1", time: nil, text: feed.systemAudioPartial, isPartial: true)
+                            line(speaker: TranscriptSpeaker.generic(1), time: nil, text: feed.systemAudioPartial, isPartial: true)
                         }
                     }
                     Color.clear.frame(height: 1).id(Self.bottomID)

@@ -13,7 +13,7 @@ struct ActivityBasedSpeakerAttributionService: Sendable {
 
         var updated = transcript
         updated.segments = transcript.segments.map { segment in
-            guard segment.speaker.localizedCaseInsensitiveContains("Hablante") else { return segment }
+            guard TranscriptSpeaker.isGeneric(segment.speaker) else { return segment }
             guard let speaker = bestSpeaker(
                 for: segment,
                 events: ordered,

@@ -1,58 +1,67 @@
-# Revisión previa a la apertura del repositorio
+# Open-source release readiness
 
-Fecha: 20 de octubre de 2026. Base de referencia: `71576d0`, más el árbol de trabajo existente y los cambios de preparación. La revisión incluye los cambios previos de iOS, transcripción en vivo, CLI personalizado y traducciones; no constituye una certificación de ausencia de defectos.
+Review date: October 20, 2026. The initial preparation was committed and pushed as `608ce18`; this document also tracks the subsequent English-first update. The review includes the mobile companion, live transcription, custom CLI integration, and localization. It is not a certification that the application is defect-free.
 
-## Resultado comprobado
+## Verified results
 
-| Comprobación | Resultado |
+| Check | Result |
 | --- | --- |
-| `scripts/check.sh` | 60 métodos de prueba, 66 ejecuciones incluyendo parámetros: todas pasan. |
-| `scripts/check.sh release` | Compilación Release de Mac correcta para arm64 y x86_64, sin firma. |
-| `scripts/check.sh mobile` | Compilación Release para simulador iOS correcta, sin firma. |
-| Gitleaks 8.30.1, historial de todas las referencias locales | 46 commits; ninguna detección pendiente tras verificar diez falsos positivos. |
-| Gitleaks 8.30.1, snapshot del código público actual incluyendo archivos nuevos | Sin detecciones. No se incluyeron artefactos locales ignorados. |
-| Whisper real | Audio sintético en español convertido a WAV mono de 16 kHz, transcrito con `whisper-cli` y el modelo local `ggml-small.bin`; salida JSON generada correctamente. |
-| Configuración | Plist del proyecto, XML de schemes, sintaxis del script, YAML y enlaces Markdown locales correctos. |
-| `git diff --check` e índice | Sin errores de whitespace. |
+| Mac unit tests after the English-first update | 64 test methods, 73 executions including parameterized cases: all passed. |
+| Unsigned Mac Release build | Passed again for the English-first update. |
+| Unsigned iOS Simulator Release build | Passed again for the English-first update. |
+| Gitleaks 8.30.1, local history including the preparation commit | 47 commits scanned; no unresolved findings after retaining the ten reviewed historical false-positive fingerprints. |
+| Gitleaks 8.30.1, updated public source snapshot including new files | No findings; ignored local artifacts were excluded. |
+| Real Whisper smoke test | A synthetic Spanish phrase was converted to mono 16 kHz WAV and transcribed with `whisper-cli` and local `ggml-small.bin`, producing valid JSON. |
+| Configuration | Project plist, shared scheme XML, script syntax, YAML, and local Markdown links checked. |
+| Whitespace | Working-tree and staged diffs checked with `git diff --check`. |
 
-Entorno: Xcode 27.0, macOS 27.0.1, Mac arm64. Las pruebas de Mac se ejecutaron con el runner de Xcode fuera del sandbox del asistente. Los builds sin firma no verifican aprovisionamiento ni distribución. Xcode emitió un aviso de extracción de metadatos de App Intents porque la app no usa ese framework; no hubo errores de compilación.
+Environment: Xcode 27.0, macOS 27.0.1, arm64 Mac. Mac tests used the Xcode test runner outside the assistant sandbox. Unsigned builds do not verify provisioning or distribution. Xcode emitted an App Intents metadata-extraction warning because the application does not depend on that framework; it did not prevent the builds.
 
-La prueba real de Whisper utilizó una frase sintetizada por macOS, sin grabaciones personales ni llamadas de red. Reconoció la frase y escribió «Kipu» para «Quipu», un ejemplo de que nombres propios y resultados deben revisarse. Esta comprobación del CLI no verifica la captura de audio ni la navegación de la app.
+The real Whisper check used speech synthesized by macOS, with no personal recordings or network calls. It recognized the phrase but wrote “Kipu” for “Quipu,” illustrating why proper names and results need review. This CLI check does not validate recording capture or app navigation.
 
-Los diez falsos positivos de Gitleaks eran valores de hashes en versiones históricas de `graphify-out/cache/stat-index.json`. Se comparó cada valor detectado con los hashes de ese JSON. `.gitleaksignore` contiene sus fingerprints exactos; no se han excluido rutas completas. El escaneo complementario por patrones examinó 644 blobs históricos. Estos escaneos no garantizan detectar todas las clases de secretos ni cubren referencias remotas que no estén disponibles localmente.
+The ten Gitleaks false positives were hashes in historical versions of `graphify-out/cache/stat-index.json`. Each detected value was compared against the JSON's cached hashes. `.gitleaksignore` records only exact fingerprints, not path-wide exclusions. A supplemental pattern scan checked 644 historical blobs. These scans do not guarantee detection of every secret type or cover remote references unavailable locally.
 
-## Correcciones de esta preparación
+## Preparation fixes
 
-- **Carga de sesiones:** se exige que el UUID de los metadatos corresponda al de la carpeta. Una copia de metadatos bajo otra carpeta ya no provoca IDs duplicados al reconstruir el diccionario de sesiones.
-- **Rutas de audio:** se rechazan nombres que salen de la carpeta de sesión y enlaces simbólicos. Los archivos originales no se eliminan; una sesión inválida se omite al cargarla.
-- **Importación de iCloud:** se valida la copia en staging antes de convertirla en la sesión definitiva. Si ya existe un destino local ilegible, la importación falla conservando el Inbox, en lugar de tratarlo como una entrega completada y borrar el origen. Una copia rechazada puede corregirse y reintentarse.
-- **Reportes con IDs repetidos:** la comparación con el caché ya no usa un inicializador que termina el proceso ante claves duplicadas.
-- **Build de colaboradores:** se comparte el scheme móvil y se proporcionan comandos sin firma para pruebas y compilaciones.
-- **Repositorio:** se incorporan licencia Apache 2.0, NOTICE, documentación de terceros, contribución, convivencia, privacidad, seguridad, plantillas y CI. Se excluyen del índice los grafos generados, skills locales y configuración personal de Xcode, conservando sus archivos en disco. El historial no se ha reescrito y sigue conteniendo versiones antiguas de esos archivos.
+- **Session loading:** metadata UUIDs must match their session directory. Duplicate metadata copied under a different directory no longer creates duplicate dictionary keys during loading.
+- **Audio paths:** filenames escaping the session directory and symbolic links are rejected. Original files remain on disk; invalid sessions are omitted during loading.
+- **iCloud import:** a staged copy is validated before committing the destination folder. An unreadable existing destination preserves the inbox copy instead of being mistaken for a completed import. A rejected delivery can be corrected and retried.
+- **Duplicate report IDs:** comparing cached report records no longer uses an initializer that traps on repeated keys.
+- **Contributor builds:** the mobile scheme is shared and unsigned check commands are available.
+- **Repository:** Apache 2.0, NOTICE, third-party references, contribution/conduct/privacy/security documentation, templates, and CI are included. Generated graphs, local skills, and Xcode user settings were untracked while retaining their files on disk. History was not rewritten and still contains older copies.
 
-Se añadieron tres pruebas de regresión para carga de datos inválidos, rechazo y reintento de importaciones y conservación del origen ante un destino ilegible. Las pruebas existentes cubren persistencia y migraciones, recuperación, audio sintético, generación, cancelación, traducciones y transcripción en vivo con dobles.
+Three regression tests were added for malformed sessions, rejected/retried imports, and source preservation when a destination is unreadable. Existing tests cover persistence, migrations, recovery, synthetic audio, generation, cancellation, localization, and live transcription with doubles.
 
-## Pendiente antes de anunciar la primera versión
+## English-first update
 
-Estas comprobaciones necesitan una sesión interactiva y, en algunos casos, cuentas o dispositivos reales. No se marcaron como realizadas por haber compilado el código.
+- All published Markdown documents and GitHub contribution forms use English.
+- English is the default interface and unsupported-system fallback on Mac and mobile. Explicit saved choices remain respected.
+- The String Catalog source language, project development region, and native permission descriptions use English.
+- New built-in templates, project context sections, report headings, speaker labels, and prompts use English. Custom templates may request another output language; stored user content remains unchanged.
+- Whisper now receives the recording's selected recognition language, including automatic detection, instead of always receiving Spanish. New recording options default to English.
+- New regression coverage checks fresh/invalid language preferences, explicit Spanish/system preferences, all three Whisper language choices through an executable stub, English/legacy speaker alignment, and preservation of custom content.
 
-- [ ] Hacer una grabación corta propia con micrófono y audio del sistema; comprobar permisos, silencios por fuente, reproducción y recuperación después de cerrar la app durante la grabación.
-- [ ] Transcribir ese audio con el modelo Whisper instalado; revisar marcas de tiempo, selección de pistas y calidad del resultado.
-- [ ] Probar al menos el proveedor de reportes que se anuncie como validado, incluyendo autenticación fallida, cancelación y conservación de resultados anteriores.
-- [ ] Si se anuncia ElevenLabs, probar transcripción final y en vivo con una cuenta real, reconexión y fallback después de un corte de red. Las pruebas actuales no comprueban el contrato vigente del servicio remoto.
-- [ ] Si se anuncia iCloud, probar iPhone → Mac con firma válida, pantalla bloqueada, conexión interrumpida y entrega repetida. La compilación del simulador y los tests del Inbox local no cubren la sincronización de Apple.
-- [ ] Ejecutar y confirmar el primer workflow en GitHub tras subir una rama de revisión. La imagen `xcode-27` es preview; su disponibilidad puede variar.
-- [ ] Activar el reporte privado de vulnerabilidades cuando GitHub lo permita para el repositorio público y comprobar que el enlace de SECURITY funciona. [Instrucciones oficiales](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository).
-- [ ] Revisar el diff completo, incluidos los cambios que ya estaban en desarrollo, y crear el commit o PR de preparación. Los nuevos archivos deben incluirse al subir.
-- [ ] Decidir si la primera entrega será solo código fuente o también un binario. Un binario para terceros requiere su propia verificación de firma, notarización e instalación en una Mac limpia.
-- [ ] Confirmar la visibilidad pública y publicar solo después de esta revisión. No se ha cambiado la visibilidad ni subido commits durante esta preparación.
+## Remaining checks before announcing the first release
 
-## Mejoras siguientes
+These checks need an interactive session and, in some cases, real devices or provider accounts. Compilation alone does not establish that they pass.
 
-1. Sustituir los ejemplos del target de UI por smoke tests reales de inicio, navegación y ajustes con almacenamiento aislado. Hoy no se ejecutan desde el scheme compartido.
-2. Reducir gradualmente las responsabilidades de `AppModel` separando coordinación de grabación, biblioteca y generación, manteniendo las pruebas de comportamiento.
-3. Mostrar errores de escritura del Llavero en la UI: actualmente el adaptador no devuelve los códigos de fallo de `SecItemAdd` y `SecItemUpdate` a quien lo usa.
-4. Reforzar la recuperación de escrituras interrumpidas entre los distintos archivos de una sesión: cada archivo se guarda atómicamente, pero el conjunto no es una transacción.
-5. Validar instalación y onboarding en un fork sin herramientas preinstaladas y añadir capturas públicas con datos sintéticos.
+- [ ] Make a short recording of your own microphone and system audio. Check permissions, individual mute controls, playback, and recovery after interrupting a recording.
+- [ ] Transcribe that recording with the installed Whisper model; review timestamps, source selection, and recognition quality.
+- [ ] Test each analysis provider advertised as validated, including authentication failures, cancellation, and preservation of earlier results.
+- [ ] If advertising ElevenLabs support, test batch/live transcription with a real account, reconnection, and fallback after a network interruption. Current unit tests do not verify the live remote service contract.
+- [ ] If advertising iCloud transfer, test signed iPhone-to-Mac delivery, screen locking, interrupted connections, and repeated delivery. Simulator compilation and local inbox tests do not exercise Apple's synchronization service.
+- [ ] Confirm the GitHub workflow results after pushing the update. The `xcode-27` runner image is preview and availability may vary.
+- [ ] Enable private vulnerability reporting when available for the public repository and verify the SECURITY link. See [GitHub's instructions](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository).
+- [ ] Review the complete release diff, including earlier feature work, before announcing it. The initial snapshot is already committed and pushed.
+- [ ] Decide whether the first release distributes source only or also a binary. Binary distribution needs signing, notarization, and installation verification on a clean Mac.
+- [ ] Confirm public visibility only after review. Repository visibility has not been changed by this preparation.
 
-Estas mejoras ayudan a consolidar el proyecto; no se han mezclado con una reestructuración extensa durante la preparación de apertura.
+## Follow-up improvements
+
+1. Replace initial UI examples with real launch/navigation/settings smoke tests using isolated storage. The current shared scheme does not run the UI target.
+2. Gradually separate recording, library, and report coordination from `AppModel` while retaining behavioral tests.
+3. Surface Keychain write failures in the UI; the current adapter does not return `SecItemAdd`/`SecItemUpdate` failure codes to callers.
+4. Strengthen recovery across multiple session-file writes: each write is atomic, but the whole session is not a transaction.
+5. Validate installation/onboarding in a fork without preinstalled tools and add public screenshots using synthetic data.
+
+These are follow-up consolidation work rather than a broad restructuring bundled into release preparation.

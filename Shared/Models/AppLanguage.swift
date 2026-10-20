@@ -3,15 +3,20 @@ import Foundation
 /// The interface language is independent of audio recognition and report content.
 enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case system
-    case spanish = "es"
     case english = "en"
+    case spanish = "es"
 
     static let preferenceKey = "interfaceLanguage"
+    static let defaultLanguage: Self = .english
     var id: Self { self }
 
     static var current: Self {
-        // Preserve the existing Spanish interface until the user chooses another language.
-        Self(rawValue: UserDefaults.standard.string(forKey: preferenceKey) ?? "") ?? .spanish
+        resolve(preference: UserDefaults.standard.string(forKey: preferenceKey))
+    }
+
+    /// Keep explicit choices while giving fresh installs and invalid preferences an English default.
+    static func resolve(preference: String?) -> Self {
+        preference.flatMap(Self.init(rawValue:)) ?? defaultLanguage
     }
 
     var name: String {
@@ -28,7 +33,7 @@ enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
             if let code = language.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first,
                code == "es" || code == "en" { return String(code) }
         }
-        return "es"
+        return Self.defaultLanguage.rawValue
     }
 
     var locale: Locale { Locale(identifier: languageCode()) }

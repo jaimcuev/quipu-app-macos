@@ -1,28 +1,28 @@
-# Privacidad y datos
+# Privacy and data
 
-Quipu no incorpora telemetría ni analítica propia. El destino de los datos depende de las funciones que actives.
+Quipu has no first-party telemetry or analytics. Where data goes depends on the features you enable.
 
-| Función | Datos y destino |
+| Feature | Data and destination |
 | --- | --- |
-| Grabación en Mac e importación | Audio y metadatos en Application Support de tu Mac. |
-| Whisper local | Audio procesado por `whisper.cpp` en tu equipo. La descarga del modelo usa Hugging Face. |
-| Diarización local | Audio procesado por pyannote en tu equipo. La instalación y descarga de modelos contactan sus repositorios; el modelo puede requerir un token y aceptar condiciones. |
-| ElevenLabs final | Audio de las pistas seleccionadas enviado a ElevenLabs. |
-| ElevenLabs en vivo | Tramos de audio detectados como voz enviados a ElevenLabs durante la grabación. El detector puede incluir ruido o eco. |
-| Reportes, preguntas en vivo y contexto del proyecto | Transcripción y contexto incluidos en el prompt entregados al CLI elegido. Codex, Claude y Bob pueden enviarlos a los servicios de sus proveedores con tu cuenta. Un CLI personalizado determina su propio destino. |
-| App de iPhone/iPad | Grabaciones enviadas al contenedor de iCloud configurado para entregarlas a la Mac. La Mac elimina su copia del Inbox después de importarla; el iPhone conserva su copia hasta que la borres. |
-| Exportar, copiar o imprimir | Archivos o texto entregados al destino que elijas. |
+| Mac recording and audio import | Audio and metadata in Application Support on your Mac. |
+| Local Whisper | Audio processed by `whisper.cpp` on your machine. Model downloads contact Hugging Face. |
+| Local diarization | Audio processed by pyannote on your machine. Installation and model downloads contact their repositories; model access may require a token and acceptance of conditions. |
+| ElevenLabs final transcription | Selected audio tracks sent to ElevenLabs. |
+| ElevenLabs live transcription | Audio detected as speech sent to ElevenLabs during recording. Detection may also include noise or echo. |
+| Reports, live questions, and project context | Transcripts and context included in the prompt passed to the selected CLI. Codex, Claude, and Bob may send them to their providers using your account. A custom CLI determines its own destination. |
+| iPhone/iPad app | Recordings sent to the configured iCloud container for delivery to the Mac. The Mac removes the inbox copy after import; the phone retains its local copy until you delete it. |
+| Export, copy, or print | Files or text sent to your selected destination. |
 
-## Conservación
+## Retention
 
-Las sesiones de Mac se guardan en `~/Library/Application Support/Quipu/Sessions/`. Incluyen audio, transcripciones, reportes y metadatos. Los proyectos y las plantillas también se conservan en Application Support. Puede haber archivos temporales durante el procesamiento; la app intenta limpiarlos al finalizar y al volver a abrirse después de una interrupción.
+Mac sessions are stored in `~/Library/Application Support/Quipu/Sessions/`, including audio, transcripts, reports, and metadata. Projects and templates are also stored locally. Temporary files may exist during processing; the app attempts to clean them up afterward and on launch after an interruption.
 
-Desactivar **Conservar audio después de procesar** elimina las pistas originales de una sesión tras un procesamiento exitoso. No elimina transcripciones, reportes, exportaciones ni copias hechas por otras aplicaciones. Eliminar una sesión en la Mac no elimina su copia del iPhone. Las preguntas en vivo y sus respuestas no se guardan como parte de la sesión.
+Turning off **Keep audio after processing** removes a session's original tracks after successful processing. It does not delete transcripts, reports, exports, or copies made by other apps. Deleting a Mac session does not delete its iPhone copy. Live questions and their answers are not saved as part of the session.
 
-La app no ofrece borrado seguro ni controla backups de macOS, iCloud o servicios externos. Los datos locales no tienen cifrado adicional de Quipu; usa las protecciones de tu dispositivo y una cuenta apropiada para su sensibilidad.
+Quipu does not offer secure erasure or control backups held by macOS, iCloud, or external services. Local data has no additional Quipu encryption; use device protections appropriate to its sensitivity.
 
-## Uso de servicios externos
+## External services
 
-Los costes, límites, retención y uso de datos dependen de tu cuenta y de los términos de cada proveedor. Usar transcripción local no vuelve locales los reportes de un proveedor remoto. Comprueba el proveedor antes de procesar contenido sensible y evita guardar claves en argumentos de un CLI personalizado.
+Costs, limits, retention, and data usage depend on your account and each provider's terms. Local transcription does not make a remote analysis provider's reports local. Check your provider before processing sensitive content and avoid storing secrets in custom CLI arguments.
 
-Informa a quienes participen y obtén el consentimiento necesario antes de grabar. Revisa los resultados de IA antes de usarlos: la transcripción, los hablantes y los acuerdos generados pueden contener errores.
+Inform participants and obtain the necessary consent before recording. Review AI results before relying on them: transcripts, speaker labels, and generated decisions can be inaccurate.

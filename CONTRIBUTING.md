@@ -1,37 +1,38 @@
-# Contribuir a Quipu
+# Contributing to Quipu
 
-Se aceptan issues y pull requests en español o inglés. Quipu está en desarrollo activo: las propuestas pequeñas y verificables son la mejor forma de empezar. La aceptación de cambios corresponde a los mantenedores; no hay plazos de respuesta garantizados.
+Issues and pull requests are welcome in English or Spanish. Repository documentation is maintained in English. Quipu is under active development: small, verifiable proposals are the best way to get started. Maintainers decide which changes to accept; response times are not guaranteed.
 
-## Preparar el entorno
+## Set up your environment
 
-1. Clona tu fork y abre `Quipu.xcodeproj` con Xcode 27.
-2. Selecciona el scheme compartido **Quipu** y **My Mac**. El mínimo actual es macOS 26.6.
-3. Para ejecutar en dispositivos con iCloud, configura tu equipo de desarrollo y tus propios identificadores según [desarrollo](docs/DEVELOPMENT.md).
-4. Ejecuta `scripts/check.sh`. Las pruebas usan dobles y archivos temporales; no requieren claves, modelos ni cuentas de proveedores.
+1. Clone your fork and open `Quipu.xcodeproj` with Xcode 27.
+2. Select the shared **Quipu** scheme and **My Mac**. The current minimum is macOS 26.6.
+3. For signed devices and iCloud, configure your development team and identifiers as described in [Development](docs/DEVELOPMENT.md).
+4. Run `scripts/check.sh`. Unit tests use doubles and temporary files; no provider keys, downloaded models, or paid accounts are required.
 
-Para probar transcripción real, instala Whisper y descarga un modelo como indica el [README](README.md). Los reportes requieren un proveedor configurado por separado.
+For real transcription, install Whisper and a model as described in the [README](README.md). Reports require a separately configured analysis provider.
 
-## Proponer cambios
+## Propose a change
 
-- Busca issues existentes antes de abrir uno. Para cambios grandes de arquitectura o nuevos proveedores, describe primero el problema y el diseño propuesto en un issue.
-- Crea una rama con un nombre descriptivo. Mantén cada PR centrado en un problema.
-- Describe el comportamiento anterior, el nuevo y cómo lo comprobaste. Adjunta capturas cuando cambies la interfaz, sin datos de reuniones reales.
-- Añade una prueba de regresión cuando corrijas errores de lógica, persistencia, cancelación o procesamiento. Para documentación o cambios visuales pequeños basta una comprobación adecuada al cambio.
-- Actualiza documentación y traducciones cuando cambie el comportamiento público.
+- Search existing issues first. Discuss substantial architecture changes or new providers in an issue before implementing them.
+- Use a descriptive branch name and keep each PR focused on one problem.
+- Explain the previous behavior, the new behavior, and how you verified it. Include screenshots for UI changes, without real meeting data.
+- Add regression coverage for logic, persistence, cancellation, and processing fixes. Documentation and small visual changes need verification appropriate to their scope.
+- Update affected documentation and translations when public behavior changes.
 
-## Convenciones
+## Conventions
 
-- SwiftUI para interfaz; servicios detrás de protocolos e inyección de dependencias para el flujo de procesamiento.
-- Evita trabajo de disco, red, audio o procesos bloqueantes en el actor principal. Respeta la cancelación y conserva los originales cuando una operación falle.
-- Usa `Process` con argumentos separados; no interpolación de shell. No habilites herramientas de agentes para interpretar transcripciones.
-- Mantén la compatibilidad de los archivos guardados o incluye una migración probada.
-- Usa `Shared/Resources/Localizable.xcstrings` y `AppLanguage` para textos visibles. Comprueba español e inglés.
-- No incluyas grabaciones, transcripciones privadas, tokens, perfiles de firma, modelos descargados ni archivos de usuario de Xcode. Usa datos sintéticos para pruebas.
+- Use SwiftUI for presentation and services behind protocols with dependency injection for processing.
+- Keep blocking disk, network, audio, and process work off the main actor. Respect cancellation and preserve original data on failure.
+- Use `Process` with separate arguments, not shell interpolation. Do not enable agent tools to interpret transcripts.
+- Preserve saved-file compatibility or include a tested migration.
+- English is the default interface and documentation language. Keep Spanish available through `Shared/Resources/Localizable.xcstrings` and `AppLanguage`; verify both languages, plural rules, and interpolated values.
+- Existing localization keys are stable lookup identifiers, including older Spanish keys. Both English source values and Spanish translations must be present; do not silently change stored user content when adjusting UI language.
+- Do not commit recordings, private transcripts, tokens, provisioning profiles, downloaded models, or Xcode user state. Use synthetic fixtures.
 
-## Seguridad y convivencia
+## Security and conduct
 
-Sigue el [código de conducta](CODE_OF_CONDUCT.md). Comunica vulnerabilidades mediante [SECURITY.md](SECURITY.md), sin publicar detalles en issues.
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through [SECURITY.md](SECURITY.md) rather than public issues.
 
-## Licencia de las contribuciones
+## Contribution license
 
-Al enviar una contribución para incluirla en Quipu, la ofreces bajo Apache 2.0, como el resto del proyecto, salvo acuerdo explícito distinto. Conservas la titularidad de tu aportación. No envíes código o recursos que no tengas derecho a compartir; identifica sus licencias y atribuciones cuando correspondan.
+Unless explicitly agreed otherwise, contributions intentionally submitted for inclusion in Quipu are offered under Apache 2.0, like the project itself. You retain ownership of your contributions. Only submit code and assets you have the right to share, and identify applicable licenses and attribution.

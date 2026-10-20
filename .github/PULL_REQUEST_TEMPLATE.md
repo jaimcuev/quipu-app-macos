@@ -1,11 +1,11 @@
-## Problema y cambio
+## Problem and change
 
-Describe el problema, el comportamiento resultante y cualquier limitación relevante.
+Describe the problem, the resulting behavior, and any relevant limitations.
 
-## Validación
+## Validation
 
-Indica qué comandos o comprobaciones manuales ejecutaste y sus resultados. Para cambios de interfaz, incluye capturas sin datos privados.
+List the commands or manual checks you ran and their results. Include screenshots for UI changes without exposing private data.
 
-- [ ] Actualicé la documentación y las traducciones afectadas, si corresponde.
-- [ ] Añadí una prueba de regresión para cambios de lógica, si corresponde.
-- [ ] No incluí credenciales, grabaciones ni datos privados.
+- [ ] Updated affected documentation and translations, where applicable.
+- [ ] Added regression coverage for logic changes, where applicable.
+- [ ] Included no credentials, recordings, or private data.

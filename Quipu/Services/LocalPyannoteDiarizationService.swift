@@ -1,6 +1,6 @@
 import Foundation
 
-/// Splits the generic "Hablante N" bucket (everyone captured via system audio) into
+/// Splits the generic "Speaker N" bucket (everyone captured via system audio) into
 /// distinct speakers using pyannote.audio, running fully offline in a local Python venv
 /// at ~/Library/Application Support/Quipu/pyannote-venv (see RuntimeDiagnosticsService).
 ///
@@ -36,7 +36,7 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
         guard let systemAudioURL, FileManager.default.fileExists(atPath: systemAudioURL.path) else {
             return result(transcript, .notNeeded, String(localized: "La sesión no tiene audio del sistema para separar voces.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
-        guard transcript.segments.contains(where: { $0.speaker.localizedCaseInsensitiveContains("Hablante") }) else {
+        guard transcript.segments.contains(where: { TranscriptSpeaker.isGeneric($0.speaker) }) else {
             return result(transcript, .notNeeded, String(localized: "La transcripción ya no contiene etiquetas genéricas de hablante.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         guard let pythonURL = RuntimeDiagnosticsService.pyannotePythonURL() else {
@@ -125,7 +125,7 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
         var nextIndex = 1
         func label(for rawSpeaker: String) -> String {
             if let existing = labelByRawSpeaker[rawSpeaker] { return existing }
-            let name = "Hablante \(nextIndex)"
+            let name = TranscriptSpeaker.generic(nextIndex)
             labelByRawSpeaker[rawSpeaker] = name
             nextIndex += 1
             return name
@@ -133,7 +133,7 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
 
         var updated = transcript
         updated.segments = transcript.segments.map { segment in
-            guard segment.speaker.localizedCaseInsensitiveContains("Hablante") else { return segment }
+            guard TranscriptSpeaker.isGeneric(segment.speaker) else { return segment }
             let segmentDuration = max(0.1, segment.endTime - segment.startTime)
             var overlapByRawSpeaker: [String: Double] = [:]
             for turn in turns {

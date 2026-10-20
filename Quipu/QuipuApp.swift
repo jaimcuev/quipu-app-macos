@@ -4,7 +4,7 @@ import SwiftUI
 struct QuipuApp: App {
     @StateObject private var model = AppModel(importsFromICloud: true, allowsLiveTranscription: true)
 
-    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.spanish.rawValue
+    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.defaultLanguage.rawValue
 
     var body: some Scene {
         Window("Quipu", id: "main") {
@@ -17,7 +17,7 @@ struct QuipuApp: App {
         .commands {
             SidebarCommands()
 
-            CommandMenu(String(localized: "Reunión", bundle: (AppLanguage(rawValue: language) ?? .spanish).resourceBundle)) {
+            CommandMenu(String(localized: "Reunión", bundle: (AppLanguage.resolve(preference: language)).resourceBundle)) {
                 Button(String(localized: "Nueva grabación…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "record.circle") {
                     model.isPresentingRecordingSetup = true
                 }

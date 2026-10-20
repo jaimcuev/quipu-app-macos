@@ -1,16 +1,16 @@
-name: Proponer una mejora
-description: Explica el problema que quieres resolver (español o inglés).
+name: Suggest an improvement
+description: Explain the problem you want to solve (English or Spanish welcome).
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Problema o necesidad
-      description: Describe un caso concreto y a quién ayudaría.
+      label: Problem or need
+      description: Describe a specific use case and who it would help.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Propuesta y alternativas
+      label: Proposal and alternatives
     validations:
       required: true

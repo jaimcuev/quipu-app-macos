@@ -1,23 +1,23 @@
-# Seguridad
+# Security
 
-## Versiones atendidas
+## Supported versions
 
-Durante esta etapa se revisan problemas de seguridad de la versión actual de la rama predeterminada. No hay un calendario de soporte ni mantenimiento garantizado de versiones antiguas.
+During active development, security issues are reviewed against the current default branch. There is no guaranteed support schedule or maintenance commitment for older versions.
 
-## Comunicar una vulnerabilidad
+## Report a vulnerability
 
-Usa **Security → Advisories → Report a vulnerability** en [el repositorio](https://github.com/jaimcuev/quipu-app-macos/security/advisories/new) cuando esté habilitado el reporte privado. No abras un issue público con pasos de explotación, credenciales o contenido de reuniones.
+Use **Security → Advisories → Report a vulnerability** in [the repository](https://github.com/jaimcuev/quipu-app-macos/security/advisories/new) when private reporting is enabled. Do not open a public issue containing exploit steps, credentials, or meeting content.
 
-Si el botón no está disponible, solicita un canal privado al mantenedor por los medios publicados en su [perfil](https://github.com/jaimcuev). También puedes abrir un issue que solo solicite un contacto privado, sin revelar el problema. No hay plazos de respuesta garantizados.
+If the button is unavailable, request a private channel through the contact methods listed on the maintainer's [profile](https://github.com/jaimcuev). You may also open an issue requesting only a private contact, without disclosing the problem. Response times are not guaranteed.
 
-Incluye el commit o versión, macOS/iOS y Xcode usados, una reproducción mínima con datos sintéticos, el impacto y cualquier mitigación conocida. Nunca adjuntes tokens válidos ni grabaciones de terceros. Coordina la publicación de los detalles con el mantenedor.
+Include the affected commit/version, macOS/iOS and Xcode versions, a minimal reproduction using synthetic data, impact, and any known mitigation. Never attach valid tokens or recordings of other people. Coordinate disclosure with the maintainer.
 
-## Límites de seguridad
+## Security boundaries
 
-- La app de Mac no usa App Sandbox porque ejecuta herramientas externas. Un ejecutable configurado tiene los permisos del usuario; instala únicamente herramientas de confianza.
-- El CLI personalizado recibe transcripción e instrucciones por stdin y puede ejecutar lo que permita tu cuenta. Sus argumentos se guardan en preferencias: no los uses para guardar secretos.
-- El audio y los documentos locales no tienen cifrado adicional propio de Quipu. La protección depende de tu cuenta, los permisos del sistema y el cifrado del dispositivo.
-- Las claves configuradas se guardan en el Llavero; también se admiten algunas variables de entorno para desarrollo. No deben aparecer en issues, logs ni capturas.
-- Los proveedores externos tienen sus propios mecanismos de autenticación, retención y privacidad. Consulta [PRIVACY.md](PRIVACY.md).
+- The Mac app does not use App Sandbox because it executes external tools. A configured executable runs with your user's permissions; install only trusted tools.
+- A custom CLI receives transcripts and instructions through stdin and can do whatever your account permits. Its arguments are stored in preferences: do not put secrets in them.
+- Quipu does not add its own encryption to local audio and documents. Protection depends on your account, system permissions, and device encryption.
+- Configured keys are stored in Keychain; some environment variables are also supported for development. Never include them in issues, logs, or screenshots.
+- External providers have their own authentication, retention, and privacy behavior. See [PRIVACY.md](PRIVACY.md).
 
-Los errores de transcripción y los reportes inexactos deben reportarse como bugs ordinarios, salvo que impliquen una vulnerabilidad.
+Transcription errors and inaccurate reports should be reported as ordinary bugs unless they involve a vulnerability.

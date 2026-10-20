@@ -1,31 +1,31 @@
-name: Reportar un error
-description: Describe un problema reproducible (se acepta español o inglés).
+name: Report a bug
+description: Describe a reproducible problem (English or Spanish welcome).
 body:
   - type: markdown
     attributes:
-      value: "No adjuntes credenciales ni contenido de reuniones. Para vulnerabilidades usa SECURITY.md."
+      value: "Do not attach credentials or meeting content. Use SECURITY.md for vulnerabilities."
   - type: textarea
     id: environment
     attributes:
-      label: Entorno
-      description: Commit o versión, macOS/iOS, Xcode y proveedor afectado.
+      label: Environment
+      description: Commit or version, macOS/iOS, Xcode, and affected provider.
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: Pasos para reproducir
-      description: Usa datos sintéticos y detalla lo necesario para reproducir el fallo.
+      label: Steps to reproduce
+      description: Use synthetic data and include the details needed to reproduce the issue.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Resultado esperado y observado
+      label: Expected and actual behavior
     validations:
       required: true
   - type: textarea
     id: diagnostics
     attributes:
-      label: Diagnósticos o capturas
-      description: Revisa y elimina rutas personales, tokens y contenido privado antes de compartirlos.
+      label: Diagnostics or screenshots
+      description: Remove personal paths, tokens, and private content before sharing.

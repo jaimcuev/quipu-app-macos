@@ -185,7 +185,7 @@ private struct SettingsGroup<Content: View, Trailing: View>: View {
 }
 
 private struct LanguageSettingsView: View {
-    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.spanish.rawValue
+    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.defaultLanguage.rawValue
 
     var body: some View {
         ScrollView {
@@ -790,7 +790,7 @@ private struct TranscriptionSettingsView: View {
                     }
                     Text(model.transcriptionProvider.isCloud
                         ? String(localized: "Transcribe los archivos grabados al procesar la reunión. El audio se envía a \(model.transcriptionProvider.vendorName); el idioma solo aplica a este motor.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-                        : String(localized: "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Whisper local transcribe siempre en español.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        : String(localized: "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Usa el idioma de reconocimiento seleccionado.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

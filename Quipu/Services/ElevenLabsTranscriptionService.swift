@@ -135,7 +135,7 @@ enum ScribeSegmentBuilder {
         return result
     }
 
-    /// `speaker_0`, `speaker_1`… → `Hablante 1`, `Hablante 2`… in order of appearance, the
+    /// `speaker_0`, `speaker_1`… → `Speaker 1`, `Speaker 2`… in order of appearance, the
     /// labels speaker identification and the speaker manager already understand.
     static func speakerNamer(defaultSpeaker: String, diarized: Bool) -> (String?) -> String {
         guard diarized else { return { _ in defaultSpeaker } }
@@ -143,7 +143,7 @@ enum ScribeSegmentBuilder {
         return { id in
             guard let id else { return defaultSpeaker }
             if let name = names[id] { return name }
-            let name = "Hablante \(names.count + 1)"
+            let name = TranscriptSpeaker.generic(names.count + 1)
             names[id] = name
             return name
         }
@@ -151,7 +151,7 @@ enum ScribeSegmentBuilder {
 }
 
 /// Batch transcription of the recorded files with ElevenLabs Scribe v2. Each source is
-/// uploaded separately so the microphone stays "Tú" and the system audio is diarized.
+/// uploaded separately so the microphone stays "You" and the system audio is diarized.
 struct ElevenLabsTranscriptionService: TranscriptionService {
     var apiKey: String?
     var language: TranscriptionLanguage
@@ -165,8 +165,8 @@ struct ElevenLabsTranscriptionService: TranscriptionService {
     func transcribe(microphoneURL: URL?, systemAudioURL: URL?, duration: TimeInterval) async throws -> MeetingTranscript {
         guard let apiKey, !apiKey.isEmpty else { throw ElevenLabsAPI.Failure.missingAPIKey }
         let sources: [(URL?, String, Bool)] = [
-            (microphoneURL, "Tú", false),
-            (systemAudioURL, "Hablante 1", true)
+            (microphoneURL, TranscriptSpeaker.microphone, false),
+            (systemAudioURL, TranscriptSpeaker.generic(1), true)
         ]
         var segments: [TranscriptSegment] = []
         var processed = 0

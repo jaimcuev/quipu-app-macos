@@ -93,13 +93,13 @@ struct ReportSectionSpec: Identifiable, Codable, Hashable, Sendable {
     /// The sections every template had before templates could define their own —
     /// used as the default for `.general` and for templates saved before this feature existed.
     static let defaultSections: [ReportSectionSpec] = [
-        ReportSectionSpec(key: "executiveSummary", title: "Resumen ejecutivo", kind: .text),
-        ReportSectionSpec(key: "topics", title: "Temas tratados", kind: .list),
-        ReportSectionSpec(key: "decisions", title: "Decisiones", kind: .list),
-        ReportSectionSpec(key: "tasks", title: "Tareas y responsables", kind: .list),
-        ReportSectionSpec(key: "commitments", title: "Fechas o compromisos", kind: .list),
-        ReportSectionSpec(key: "risks", title: "Riesgos y asuntos pendientes", kind: .list),
-        ReportSectionSpec(key: "nextSteps", title: "Próximos pasos", kind: .list)
+        ReportSectionSpec(key: "executiveSummary", title: "Executive summary", kind: .text),
+        ReportSectionSpec(key: "topics", title: "Topics discussed", kind: .list),
+        ReportSectionSpec(key: "decisions", title: "Decisions", kind: .list),
+        ReportSectionSpec(key: "tasks", title: "Tasks and owners", kind: .list),
+        ReportSectionSpec(key: "commitments", title: "Dates and commitments", kind: .list),
+        ReportSectionSpec(key: "risks", title: "Risks and open issues", kind: .list),
+        ReportSectionSpec(key: "nextSteps", title: "Next steps", kind: .list)
     ]
 
     /// Derives a stable JSON key from a section title (e.g. "Riesgos legales" -> "riesgosLegales"),
@@ -164,8 +164,8 @@ struct ReportTemplate: Identifiable, Codable, Hashable, Sendable {
 
     static let general = ReportTemplate(
         id: UUID(uuidString: "73A1C33D-99C6-4F65-8D29-DB4BA57194FC")!,
-        name: "Reporte general",
-        instructions: "Resume los temas principales y destaca decisiones, tareas, responsables, fechas, riesgos y próximos pasos.",
+        name: "General report",
+        instructions: "Summarize the main topics and highlight decisions, tasks, owners, dates, risks, and next steps.",
         isBuiltIn: true,
         sections: ReportSectionSpec.defaultSections
     )
@@ -275,7 +275,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     init(
         id: UUID = UUID(),
         projectID: UUID? = MeetingProject.defaultID,
-        title: String = "Nueva reunión",
+        title: String = "New meeting",
         startedAt: Date = .now,
         duration: TimeInterval = 0,
         participants: [String] = [],
@@ -326,7 +326,7 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         return [MeetingReportRecord(
             id: id,
             templateID: nil,
-            templateName: "Reporte general",
+            templateName: "General report",
             templateInstructions: ReportTemplate.general.instructions,
             report: report
         )]
@@ -464,13 +464,13 @@ struct MeetingReport: Codable, Hashable, Sendable {
             duration: duration,
             participants: participants,
             sections: [
-                ReportSectionContent(key: "executiveSummary", title: "Resumen ejecutivo", kind: .text, text: executiveSummary),
-                ReportSectionContent(key: "topics", title: "Temas tratados", kind: .list, items: topics),
-                ReportSectionContent(key: "decisions", title: "Decisiones", kind: .list, items: decisions),
-                ReportSectionContent(key: "tasks", title: "Tareas y responsables", kind: .list, items: tasks),
-                ReportSectionContent(key: "commitments", title: "Fechas o compromisos", kind: .list, items: commitments),
-                ReportSectionContent(key: "risks", title: "Riesgos y asuntos pendientes", kind: .list, items: risks),
-                ReportSectionContent(key: "nextSteps", title: "Próximos pasos", kind: .list, items: nextSteps)
+                ReportSectionContent(key: "executiveSummary", title: "Executive summary", kind: .text, text: executiveSummary),
+                ReportSectionContent(key: "topics", title: "Topics discussed", kind: .list, items: topics),
+                ReportSectionContent(key: "decisions", title: "Decisions", kind: .list, items: decisions),
+                ReportSectionContent(key: "tasks", title: "Tasks and owners", kind: .list, items: tasks),
+                ReportSectionContent(key: "commitments", title: "Dates and commitments", kind: .list, items: commitments),
+                ReportSectionContent(key: "risks", title: "Risks and open issues", kind: .list, items: risks),
+                ReportSectionContent(key: "nextSteps", title: "Next steps", kind: .list, items: nextSteps)
             ],
             engine: engine
         )
@@ -550,11 +550,11 @@ struct MeetingReport: Codable, Hashable, Sendable {
     var nextSteps: [String] { section("nextSteps")?.items ?? [] }
 
     func markdown(transcript: MeetingTranscript?) -> String {
-        let people = participants.isEmpty ? "No especificados" : participants.joined(separator: ", ")
+        let people = participants.isEmpty ? "Not specified" : participants.joined(separator: ", ")
         let body = sections.map { section -> String in
             switch section.kind {
             case .text:
-                return "## \(section.title)\n\n\(section.text.isEmpty ? "No se identificó información." : section.text)"
+                return "## \(section.title)\n\n\(section.text.isEmpty ? "No information identified." : section.text)"
             case .list:
                 return Self.section(section.title, section.items)
             }
@@ -563,21 +563,21 @@ struct MeetingReport: Codable, Hashable, Sendable {
         var value = """
         # \(title)
 
-        - **Fecha:** \(date.formatted(date: .long, time: .shortened))
-        - **Duración:** \(duration.clock)
-        - **Participantes:** \(people)
-        \(engine.map { "- **Motor del reporte:** \($0)" } ?? "")
+        - **Date:** \(date.appFormatted(date: .long, time: .shortened))
+        - **Duration:** \(duration.clock)
+        - **Participants:** \(people)
+        \(engine.map { "- **Report engine:** \($0)" } ?? "")
 
         \(body)
         """
         if let transcript {
-            value += "\n\n## Transcripción\n\n\(transcript.plainText)\n"
+            value += "\n\n## Transcript\n\n\(transcript.plainText)\n"
         }
         return value
     }
 
     private static func section(_ title: String, _ items: [String]) -> String {
-        let body = items.isEmpty ? "- No se identificaron elementos." : items.map { "- \($0)" }.joined(separator: "\n")
+        let body = items.isEmpty ? "- No items identified." : items.map { "- \($0)" }.joined(separator: "\n")
         return "## \(title)\n\n\(body)"
     }
 }
@@ -599,5 +599,19 @@ extension TimeInterval {
         let minutes = (milliseconds % 3_600_000) / 60_000
         let seconds = (milliseconds % 60_000) / 1_000
         return String(format: "%02d:%02d:%02d,%03d", hours, minutes, seconds, milliseconds % 1_000)
+    }
+}
+
+/// New transcripts use English labels. Processing also recognizes labels from older sessions.
+enum TranscriptSpeaker {
+    static let microphone = "You"
+    static func generic(_ number: Int) -> String { "Speaker \(number)" }
+
+    static func isMicrophone(_ name: String) -> Bool {
+        name == microphone || name == "Tú"
+    }
+
+    static func isGeneric(_ name: String) -> Bool {
+        name.localizedCaseInsensitiveContains("Speaker") || name.localizedCaseInsensitiveContains("Hablante")
     }
 }

@@ -68,9 +68,9 @@ struct MeetingProcessingPipeline {
         var aligned = transcript
         aligned.segments = transcript.segments.map { segment in
             let offset: TimeInterval
-            if segment.speaker == "Tú" {
+            if TranscriptSpeaker.isMicrophone(segment.speaker) {
                 offset = microphoneStartOffset
-            } else if segment.speaker.localizedCaseInsensitiveContains("Hablante") {
+            } else if TranscriptSpeaker.isGeneric(segment.speaker) {
                 offset = systemAudioStartOffset
             } else {
                 offset = 0
@@ -89,10 +89,10 @@ struct MeetingProcessingPipeline {
     /// one used for diarization. This intentionally only removes high-confidence matches so a
     /// person's distinct contribution is never discarded merely because it shares a few words.
     private func removingEchoedMicrophoneSegments(from transcript: MeetingTranscript) -> MeetingTranscript {
-        let systemSegments = transcript.segments.filter { $0.speaker.localizedCaseInsensitiveContains("Hablante") }
+        let systemSegments = transcript.segments.filter { TranscriptSpeaker.isGeneric($0.speaker) }
         var cleaned = transcript
         cleaned.segments = transcript.segments.filter { microphoneSegment in
-            guard microphoneSegment.speaker == "Tú" else { return true }
+            guard TranscriptSpeaker.isMicrophone(microphoneSegment.speaker) else { return true }
             let words = normalizedWords(in: microphoneSegment.text)
             guard words.count >= 3 else { return true }
             return !systemSegments.contains { systemSegment in

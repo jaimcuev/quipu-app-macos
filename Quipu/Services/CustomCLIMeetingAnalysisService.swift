@@ -63,18 +63,18 @@ struct CustomCLIMeetingAnalysisService: MeetingAnalysisService {
             let schema = String(decoding: try ReportPromptKit.jsonSchemaData(for: template.sections), as: UTF8.self)
             let prompt = """
             \(ReportPromptKit.safetyPreamble)
-            Plantilla: \(template.name)
-            <instrucciones_plantilla>
+            Template: \(template.name)
+            <template_instructions>
             \(template.instructions)
-            </instrucciones_plantilla>
-            Título: \(session.title)
-            Participantes declarados: \(session.participants.joined(separator: ", "))
-            Duración en segundos: \(Int(session.duration))
-            Devuelve únicamente JSON válido, sin Markdown, conforme a este esquema:
+            </template_instructions>
+            Title: \(session.title)
+            Declared participants: \(session.participants.joined(separator: ", "))
+            Duration in seconds: \(Int(session.duration))
+            Return only valid JSON, without Markdown, matching this schema:
             \(schema)
-            <transcripcion>
+            <transcript>
             \(transcript.plainText)
-            </transcripcion>
+            </transcript>
             """
             let inputURL = folder.appendingPathComponent("prompt.txt")
             let outputURL = folder.appendingPathComponent("report.json")

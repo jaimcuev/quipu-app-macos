@@ -7,7 +7,7 @@ struct AppLanguageTests {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Shared/Resources/Localizable.xcstrings"))
         let catalog = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(catalog["sourceLanguage"] as? String == "es")
+        #expect(catalog["sourceLanguage"] as? String == "en")
         let strings = try #require(catalog["strings"] as? [String: [String: Any]])
         let arguments = try NSRegularExpression(pattern: #"%(?:\d+\$)?(?:lld|ld|d|@|f)"#)
         func placeholders(in value: String) -> [String] {
@@ -33,12 +33,20 @@ struct AppLanguageTests {
         }
     }
 
+    @Test func englishIsTheDefaultWithoutOverridingExplicitChoices() {
+        #expect(AppLanguage.resolve(preference: nil) == .english)
+        #expect(AppLanguage.resolve(preference: "invalid") == .english)
+        #expect(AppLanguage.resolve(preference: "es") == .spanish)
+        #expect(AppLanguage.resolve(preference: "system") == .system)
+        #expect(RecordingOptions().transcriptionLanguage == .english)
+    }
+
     @Test func systemLanguageSupportsRegionalTagsAndFallbacks() {
         #expect(AppLanguage.system.languageCode(preferredLanguages: ["es-PE", "en-US"]) == "es")
         #expect(AppLanguage.system.languageCode(preferredLanguages: ["en_GB", "es"]) == "en")
         #expect(AppLanguage.system.languageCode(preferredLanguages: ["fr-FR", "en-US"]) == "en")
-        #expect(AppLanguage.system.languageCode(preferredLanguages: ["fr", "de"]) == "es")
-        #expect(AppLanguage.system.languageCode(preferredLanguages: []) == "es")
+        #expect(AppLanguage.system.languageCode(preferredLanguages: ["fr", "de"]) == "en")
+        #expect(AppLanguage.system.languageCode(preferredLanguages: []) == "en")
         #expect(AppLanguage.english.languageCode(preferredLanguages: ["es-PE"]) == "en")
     }
 

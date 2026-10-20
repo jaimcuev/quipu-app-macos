@@ -1,5 +1,5 @@
 {
-  "sourceLanguage": "es",
+  "sourceLanguage": "en",
   "strings": {
     "": {
       "extractionState": "manual",
@@ -7417,23 +7417,6 @@
         }
       }
     },
-    "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Whisper local transcribe siempre en español.": {
-      "extractionState": "manual",
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Whisper local transcribe siempre en español."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribe recorded files when processing the meeting, keeping audio on this Mac. Local Whisper always transcribes in Spanish."
-          }
-        }
-      }
-    },
     "Transcribe los archivos grabados al procesar la reunión. El audio se envía a %@; el idioma solo aplica a este motor.": {
       "extractionState": "manual",
       "localizations": {
@@ -8328,6 +8311,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "•"
+          }
+        }
+      }
+    },
+    "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Usa el idioma de reconocimiento seleccionado.": {
+      "extractionState": "manual",
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Usa el idioma de reconocimiento seleccionado."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe recorded files when processing the meeting, without sending audio outside this Mac. Uses the selected recognition language."
+          }
+        }
+      }
+    },
+    "This project does not have any transcribed meetings to build its context yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project does not have any transcribed meetings to build its context yet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este proyecto aún no tiene llamadas transcritas para crear su contexto."
           }
         }
       }

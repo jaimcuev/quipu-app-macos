@@ -156,7 +156,7 @@ struct QuipuTests {
         #expect(report.tasks.count == 1)
         #expect(report.risks.count == 1)
         #expect(report.engine == "IA de prueba")
-        #expect(report.markdown(transcript: transcript).contains("## Transcripción"))
+        #expect(report.markdown(transcript: transcript).contains("## Transcript"))
     }
 
     @Test func processingPipelineAlignsEachSourceToItsCaptureStart() async throws {
@@ -382,7 +382,7 @@ struct QuipuTests {
         #expect(model.sessions.first?.transcript?.segments == transcript.segments)
         #expect(model.sessions.first?.transcript?.engine == transcript.engine)
         #expect(model.sessions.first?.reportRecords.last?.report.engine == "IA de prueba")
-        #expect(model.sessions.first?.reportRecords.last?.templateName == "Reporte general")
+        #expect(model.sessions.first?.reportRecords.last?.templateName == "General report")
     }
 
     @MainActor
@@ -494,7 +494,7 @@ struct QuipuTests {
 
         #expect(model.sessions.first?.reportRecords.count == 2)
         #expect(model.sessions.first?.reportRecords.map(\.templateName) == [
-            "Reporte general",
+            "General report",
             "Seguimiento comercial"
         ])
         #expect(model.sessions.first?.transcript?.segments == transcript.segments)
@@ -526,7 +526,7 @@ struct QuipuTests {
         // The fixed-schema convenience accessors must not resurrect the old sections.
         #expect(report.topics.isEmpty)
         #expect(report.executiveSummary.isEmpty)
-        #expect(!report.markdown(transcript: nil).contains("Resumen ejecutivo"))
+        #expect(!report.markdown(transcript: nil).contains("Executive summary"))
         #expect(report.markdown(transcript: nil).contains("## Objeciones"))
     }
 
@@ -1021,7 +1021,7 @@ struct QuipuTests {
             speakerName: ScribeSegmentBuilder.speakerNamer(defaultSpeaker: "Hablante 1", diarized: true)
         )
         #expect(segments.map(\.text) == ["Hola equipo.", "Buenas", "Seguimos"])
-        #expect(segments.map(\.speaker) == ["Hablante 1", "Hablante 2", "Hablante 2"])
+        #expect(segments.map(\.speaker) == ["Speaker 1", "Speaker 2", "Speaker 2"])
         #expect(segments.first?.startTime == 10)
         #expect(segments.first?.endTime == 11)
     }
@@ -1462,7 +1462,7 @@ private struct AnsweringAnalysisService: MeetingAnalysisService {
         transcript: MeetingTranscript,
         template: ReportTemplate
     ) async throws -> MeetingReport {
-        let question = template.instructions.components(separatedBy: "Pregunta del usuario: ").last ?? ""
+        let question = template.instructions.components(separatedBy: "User question: ").last ?? ""
         return MeetingReport(
             title: session.title,
             date: session.startedAt,

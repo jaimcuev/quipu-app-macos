@@ -3,7 +3,7 @@ import SwiftUI
 struct RecordingsView: View {
     @EnvironmentObject private var model: MobileModel
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.spanish.rawValue
+    @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.defaultLanguage.rawValue
     @State private var isPresentingSetup = false
     @State private var sessionToDelete: MeetingSession?
 

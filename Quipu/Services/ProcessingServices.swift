@@ -11,7 +11,7 @@ struct MockTranscriptionService: TranscriptionService {
                 TranscriptSegment(
                     startTime: 0,
                     endTime: end,
-                    speaker: "Tú",
+                    speaker: TranscriptSpeaker.microphone,
                     text: "Transcripción simulada. Configura whisper.cpp para obtener el contenido real de esta reunión."
                 )
             ],
@@ -32,6 +32,10 @@ struct PassthroughDiarizationService: SpeakerDiarizationService {
 }
 
 struct LocalWhisperTranscriptionService: TranscriptionService {
+    var language: TranscriptionLanguage = .english
+    var executableURL: URL?
+    var modelURL: URL?
+
     enum LocalWhisperError: LocalizedError {
         case missingExecutable
         case missingModel
@@ -87,18 +91,18 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
     }
 
     private func transcribeLocally(microphoneURL: URL?, systemAudioURL: URL?, cancellationToken: ProcessCancellationToken) throws -> MeetingTranscript {
-        guard let executableURL = RuntimeDiagnosticsService.whisperExecutableURL() else {
+        guard let executableURL = executableURL ?? RuntimeDiagnosticsService.whisperExecutableURL() else {
             throw LocalWhisperError.missingExecutable
         }
-        guard let modelURL = RuntimeDiagnosticsService.whisperModelURL() else {
+        guard let modelURL = modelURL ?? RuntimeDiagnosticsService.whisperModelURL() else {
             throw LocalWhisperError.missingModel
         }
         let size = ((try? FileManager.default.attributesOfItem(atPath: modelURL.path)[.size]) as? NSNumber)?.int64Value ?? 0
         guard size > 100_000_000 else { throw LocalWhisperError.incompleteModel }
 
         let sources: [(URL?, String, String)] = [
-            (microphoneURL, "Tú", "microphone"),
-            (systemAudioURL, "Hablante 1", "system")
+            (microphoneURL, TranscriptSpeaker.microphone, "microphone"),
+            (systemAudioURL, TranscriptSpeaker.generic(1), "system")
         ]
         var allSegments: [TranscriptSegment] = []
         var errors: [String] = []
@@ -171,7 +175,7 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         process.arguments = [
             "-m", modelURL.path,
             "-f", inputURL.path,
-            "-l", "es",
+            "-l", language.code ?? "auto",
             "-oj",
             "-of", outputBase.path,
             "-np",
@@ -368,20 +372,20 @@ struct CodexCLIMeetingAnalysisService: MeetingAnalysisService {
         """
         \(ReportPromptKit.safetyPreamble)
 
-        Plantilla: \(template.name)
-        <instrucciones_plantilla>
+        Template: \(template.name)
+        <template_instructions>
         \(template.instructions)
-        </instrucciones_plantilla>
+        </template_instructions>
 
-        Genera exactamente estas secciones: \(Self.sectionsDescription(template.sections)).
+        Generate exactly these sections: \(Self.sectionsDescription(template.sections)).
 
-        Título: \(session.title)
-        Participantes declarados: \(session.participants.joined(separator: ", "))
-        Duración en segundos: \(Int(session.duration))
+        Title: \(session.title)
+        Declared participants: \(session.participants.joined(separator: ", "))
+        Duration in seconds: \(Int(session.duration))
 
-        <transcripcion>
+        <transcript>
         \(transcript.plainText)
-        </transcripcion>
+        </transcript>
         """
     }
 
@@ -532,21 +536,21 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
         """
         \(ReportPromptKit.safetyPreamble)
 
-        Responde ÚNICAMENTE con un objeto JSON válido (sin texto adicional, sin bloques de código) con exactamente estas claves:
+        Reply ONLY with a valid JSON object (no additional text or code fences) containing exactly these keys:
         \(template.sections.map { "\($0.key) (\($0.kind == .text ? "string" : "string[]"))" }.joined(separator: ", ")).
 
-        Plantilla: \(template.name)
-        <instrucciones_plantilla>
+        Template: \(template.name)
+        <template_instructions>
         \(template.instructions)
-        </instrucciones_plantilla>
+        </template_instructions>
 
-        Título: \(session.title)
-        Participantes declarados: \(session.participants.joined(separator: ", "))
-        Duración en segundos: \(Int(session.duration))
+        Title: \(session.title)
+        Declared participants: \(session.participants.joined(separator: ", "))
+        Duration in seconds: \(Int(session.duration))
 
-        <transcripcion>
+        <transcript>
         \(transcript.plainText)
-        </transcripcion>
+        </transcript>
         """
     }
 }
@@ -684,20 +688,20 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
         """
         \(ReportPromptKit.safetyPreamble)
 
-        Plantilla: \(template.name)
-        <instrucciones_plantilla>
+        Template: \(template.name)
+        <template_instructions>
         \(template.instructions)
-        </instrucciones_plantilla>
+        </template_instructions>
 
-        Genera exactamente estas secciones: \(ReportPromptKit.sectionsDescription(template.sections)).
+        Generate exactly these sections: \(ReportPromptKit.sectionsDescription(template.sections)).
 
-        Título: \(session.title)
-        Participantes declarados: \(session.participants.joined(separator: ", "))
-        Duración en segundos: \(Int(session.duration))
+        Title: \(session.title)
+        Declared participants: \(session.participants.joined(separator: ", "))
+        Duration in seconds: \(Int(session.duration))
 
-        <transcripcion>
+        <transcript>
         \(transcript.plainText)
-        </transcripcion>
+        </transcript>
         """
     }
 

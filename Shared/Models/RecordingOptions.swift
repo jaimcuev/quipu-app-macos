@@ -90,6 +90,6 @@ struct RecordingOptions: Codable, Hashable, Sendable {
     var transcriptionProvider: TranscriptionProvider = .whisperLocal
     var liveTranscriptionProvider: TranscriptionProvider?
     var liveTranscriptFinalization: LiveTranscriptFinalization = .useLive
-    var transcriptionLanguage: TranscriptionLanguage = .spanish
+    var transcriptionLanguage: TranscriptionLanguage = .english
     var keepAudioAfterProcessing: Bool = true
 }

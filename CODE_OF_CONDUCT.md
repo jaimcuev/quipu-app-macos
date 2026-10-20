@@ -1,12 +1,12 @@
-# Código de conducta
+# Code of conduct
 
-Queremos una comunidad donde sea posible aprender, discrepar y colaborar con respeto. Estas reglas se aplican a issues, pull requests y otros espacios oficiales de Quipu.
+This community should be a place to learn, disagree, and collaborate respectfully. These rules apply to issues, pull requests, and other official Quipu spaces.
 
-- Trata a las personas con respeto, independientemente de su experiencia, idioma, origen, identidad o capacidades.
-- Critica ideas y código con argumentos concretos. Acepta correcciones y reconoce los errores.
-- No se permiten acoso, amenazas, insultos personales, discriminación, contenido sexual no solicitado ni divulgación de información privada.
-- No publiques grabaciones, transcripciones, credenciales o datos personales de otras personas sin su autorización.
+- Respect people regardless of experience, language, background, identity, or ability.
+- Critique ideas and code with specific reasoning. Accept corrections and acknowledge mistakes.
+- Harassment, threats, personal insults, discrimination, unsolicited sexual content, and disclosure of private information are not acceptable.
+- Do not share recordings, transcripts, credentials, or another person's personal data without authorization.
 
-Los mantenedores pueden editar o retirar contenido, cerrar conversaciones y limitar temporal o permanentemente la participación según la gravedad y la reiteración de la conducta. Aplicarán estas medidas al comportamiento observado y procurarán explicar el motivo sin exponer información privada.
+Maintainers may edit or remove content, close discussions, and temporarily or permanently restrict participation according to severity and repetition. They will address observed behavior and aim to explain enforcement without exposing private information.
 
-Para reportar una conducta, contacta al mantenedor mediante un canal privado publicado en su [perfil de GitHub](https://github.com/jaimcuev). Si no hay uno disponible, abre un issue solicitando un canal de contacto, sin incluir información sensible. Si la conducta afecta a un mantenedor o infringe las reglas de GitHub, utiliza también las herramientas de reporte de la plataforma. No se garantiza confidencialidad absoluta de los reportes públicos.
+To report conduct, contact the maintainer through a private channel listed on their [GitHub profile](https://github.com/jaimcuev). If none is available, open an issue requesting a contact channel without including sensitive details. If the conduct involves a maintainer or violates GitHub's rules, you may also use the platform's reporting tools. Public reports cannot be guaranteed confidentiality.

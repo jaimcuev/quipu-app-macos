@@ -45,12 +45,12 @@ struct MeetingProject: Identifiable, Codable, Hashable, Sendable {
 
 extension Array where Element == ReportSectionSpec {
     static let projectContextDefaults: [ReportSectionSpec] = [
-        ReportSectionSpec(key: "overview", title: "Panorama actual", kind: .text),
-        ReportSectionSpec(key: "stakeholders", title: "Stakeholders y roles", kind: .list),
-        ReportSectionSpec(key: "technicalComponents", title: "Componentes técnicos", kind: .list),
-        ReportSectionSpec(key: "decisions", title: "Decisiones vigentes", kind: .list),
-        ReportSectionSpec(key: "risks", title: "Riesgos y temas abiertos", kind: .list),
-        ReportSectionSpec(key: "nextSteps", title: "Próximos pasos", kind: .list)
+        ReportSectionSpec(key: "overview", title: "Current overview", kind: .text),
+        ReportSectionSpec(key: "stakeholders", title: "Stakeholders and roles", kind: .list),
+        ReportSectionSpec(key: "technicalComponents", title: "Technical components", kind: .list),
+        ReportSectionSpec(key: "decisions", title: "Current decisions", kind: .list),
+        ReportSectionSpec(key: "risks", title: "Risks and open issues", kind: .list),
+        ReportSectionSpec(key: "nextSteps", title: "Next steps", kind: .list)
     ]
 }
 

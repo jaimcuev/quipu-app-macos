@@ -1,18 +1,18 @@
-# Herramientas, modelos y servicios externos
+# External tools, models, and services
 
-La licencia Apache 2.0 de Quipu cubre el código y la documentación propios del proyecto. Las herramientas, modelos y servicios externos conservan sus licencias y condiciones. Este repositorio no incluye sus binarios ni pesos de modelos.
+Quipu's Apache 2.0 license applies to the project's own code and documentation. External tools, models, and services retain their licenses and terms. This repository does not bundle their binaries or model weights.
 
-| Componente | Integración | Referencia |
+| Component | Integration | Reference |
 | --- | --- | --- |
-| Swift, SwiftUI, AVFoundation, ScreenCaptureKit e iCloud | Compilación y frameworks de Apple | [Apple Developer](https://developer.apple.com/support/terms/) |
-| whisper.cpp | Ejecutable externo instalado por el usuario | [Código y licencia MIT](https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE) |
-| Modelos Whisper convertidos a GGML | Descarga independiente | [Repositorio de modelos](https://huggingface.co/ggerganov/whisper.cpp) |
-| pyannote.audio | Entorno Python opcional instalado por el usuario | [Código y licencia](https://github.com/pyannote/pyannote-audio) |
-| pyannote/speaker-diarization-3.1 | Descarga opcional, sujeta a las condiciones de acceso del modelo | [Ficha del modelo](https://huggingface.co/pyannote/speaker-diarization-3.1) |
-| ElevenLabs | API de transcripción opcional | [Términos](https://elevenlabs.io/terms-of-use) |
-| Codex, Claude e IBM Bob | CLIs opcionales instalados y autenticados por el usuario | [Codex](https://github.com/openai/codex), [Claude](https://code.claude.com/docs/en/overview), [IBM Bob](https://www.ibm.com/products/bob) |
-| CLI personalizado | Ejecutable elegido por el usuario | Licencia y términos del ejecutable elegido |
+| Swift, SwiftUI, AVFoundation, ScreenCaptureKit, and iCloud | Apple build tools and frameworks | [Apple Developer](https://developer.apple.com/support/terms/) |
+| whisper.cpp | User-installed external executable | [Source and MIT license](https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE) |
+| Whisper models converted to GGML | Independent download | [Model repository](https://huggingface.co/ggerganov/whisper.cpp) |
+| pyannote.audio | Optional user-installed Python environment | [Source and license](https://github.com/pyannote/pyannote-audio) |
+| pyannote/speaker-diarization-3.1 | Optional download subject to the model's access conditions | [Model card](https://huggingface.co/pyannote/speaker-diarization-3.1) |
+| ElevenLabs | Optional transcription API | [Terms](https://elevenlabs.io/terms-of-use) |
+| Codex, Claude, and IBM Bob | Optional user-installed and authenticated CLIs | [Codex](https://github.com/openai/codex), [Claude](https://code.claude.com/docs/en/overview), [IBM Bob](https://www.ibm.com/products/bob) |
+| Custom CLI | User-selected executable | The chosen executable's license and terms |
 
-Si distribuyes una versión que incorpora herramientas, dependencias Python o modelos dentro del bundle, revisa las versiones exactas, conserva sus licencias y avisos y cumple sus condiciones de redistribución. La posibilidad de descargar un modelo no implica que sus términos sean los mismos que los del motor que lo ejecuta.
+If you distribute a build bundling tools, Python dependencies, or models, review the exact versions, preserve their licenses and notices, and comply with their redistribution conditions. Availability for download does not mean a model has the same license as the engine running it.
 
-Las herramientas locales de agentes y los artefactos generados de graphify no forman parte del código de la aplicación y no son necesarios para compilarla. No se relicencian bajo Apache 2.0 por aparecer en el historial de desarrollo.
+Local agent tools and generated graphify artifacts are not part of the application and are not needed to build it. Their presence in development history does not relicense them under Apache 2.0.

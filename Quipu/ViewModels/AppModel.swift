@@ -269,8 +269,8 @@ final class AppModel: ObservableObject {
             rawValue: defaults.string(forKey: "liveTranscriptFinalization") ?? ""
         ) ?? .useLive
         self.transcriptionLanguage = TranscriptionLanguage(
-            rawValue: defaults.string(forKey: "transcriptionLanguage") ?? "es"
-        ) ?? .spanish
+            rawValue: defaults.string(forKey: "transcriptionLanguage") ?? "en"
+        ) ?? .english
         self.reportTemplates = ReportTemplateStore().load()
         self.projectStore = projectStore
         self.projectContextStore = projectContextStore
@@ -417,21 +417,21 @@ final class AppModel: ObservableObject {
             .filter { ($0.projectID ?? MeetingProject.defaultID) == project.id && $0.transcript != nil }
             .sorted { $0.startedAt < $1.startedAt }
         guard !sourceSessions.isEmpty else {
-            alertMessage = "Este proyecto aún no tiene llamadas transcritas para actualizar su contexto."
+            alertMessage = String(localized: "This project does not have any transcribed meetings to build its context yet.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
 
         let transcript = Self.projectTranscript(from: sourceSessions)
         let template = ReportTemplate(
-            name: "Contexto vivo · \(project.name)",
-            instructions: "Sintetiza el estado actual del proyecto a partir de todas las llamadas incluidas. " +
-                "Deduplica la información repetida, prioriza lo más reciente cuando exista un cambio explícito " +
-                "y no presentes inferencias como hechos. Cada elemento debe ser breve y útil como memoria de proyecto.",
+            name: "Living context · \(project.name)",
+            instructions: "Summarize the current project state from all included meetings. " +
+                "Deduplicate repeated information, prioritize the latest explicit changes, " +
+                "and do not present inferences as facts. Keep each item concise and useful as project memory.",
             sections: project.contextSections
         )
         let syntheticSession = MeetingSession(
             projectID: project.id,
-            title: "Contexto del proyecto: \(project.name)",
+            title: "Project context: \(project.name)",
             startedAt: .now,
             duration: sourceSessions.reduce(0) { $0 + $1.duration },
             participants: Array(Set(sourceSessions.flatMap(\.participants))).sorted(),
@@ -474,7 +474,7 @@ final class AppModel: ObservableObject {
         var segments: [TranscriptSegment] = []
         for session in sessions {
             let label = String(localized: "Llamada: \(session.title) · \(session.startedAt.appFormatted(date: .abbreviated, time: .omitted))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-            segments.append(TranscriptSegment(startTime: offset, endTime: offset, speaker: "Sistema", text: label))
+            segments.append(TranscriptSegment(startTime: offset, endTime: offset, speaker: "System", text: label))
             let source = session.transcript?.segments ?? []
             segments += source.map { segment in
                 TranscriptSegment(
@@ -641,7 +641,7 @@ final class AppModel: ObservableObject {
             if microphoneAllowed {
                 do {
                     let name = "microphone.m4a"
-                    attachLiveTranscription(liveService, to: .microphone, speaker: "Tú", echo: echo)
+                    attachLiveTranscription(liveService, to: .microphone, speaker: TranscriptSpeaker.microphone, echo: echo)
                     try await microphone.startRecording(to: folder.appendingPathComponent(name))
                     session.microphoneFileName = name
                     session.microphoneStartedAt = .now
@@ -662,7 +662,7 @@ final class AppModel: ObservableObject {
             if systemAllowed {
                 do {
                     let name = "system-audio.m4a"
-                    attachLiveTranscription(liveService, to: .systemAudio, speaker: "Hablante 1", echo: echo)
+                    attachLiveTranscription(liveService, to: .systemAudio, speaker: TranscriptSpeaker.generic(1), echo: echo)
                     try await systemAudio.startRecording(to: folder.appendingPathComponent(name))
                     session.systemAudioFileName = name
                     session.systemAudioStartedAt = .now
@@ -1603,7 +1603,7 @@ final class AppModel: ObservableObject {
         let options = options ?? defaultRecordingOptions
         switch options.transcriptionProvider {
         case .whisperLocal:
-            return LocalWhisperTranscriptionService()
+            return LocalWhisperTranscriptionService(language: options.transcriptionLanguage)
         case .elevenLabs:
             return ElevenLabsTranscriptionService(apiKey: ElevenLabsAPI.apiKey(), language: options.transcriptionLanguage)
         }
