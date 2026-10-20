@@ -300,7 +300,7 @@ struct QuipuTests {
         await model.launch()
 
         #expect(model.sessions.first?.status == .readyToProcess)
-        #expect(model.sessions.first?.errorMessage?.contains("interrumpió") == true)
+        #expect(model.sessions.first?.errorMessage == String(localized: "La grabación se interrumpió antes de cerrarse. Revisa el audio y vuelve a procesarla.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
     }
 
     @MainActor
@@ -586,6 +586,47 @@ struct QuipuTests {
         #expect(try AVAudioFile(forReading: outputURL).length > 0)
     }
 
+    @Test func iPhoneRecordingsLeaveTheICloudInboxOnlyOnceTheMacHasThem() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuICloudInboxTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let inbox = ICloudInbox(rootURL: root.appendingPathComponent("Inbox", isDirectory: true))
+        let phone = LocalMeetingRepository(rootURL: root.appendingPathComponent("Phone", isDirectory: true))
+        let mac = LocalMeetingRepository(rootURL: root.appendingPathComponent("Mac", isDirectory: true))
+
+        func record(_ title: String, writingAudio: Bool) async throws -> MeetingSession {
+            let session = MeetingSession(title: title, status: .readyToProcess, systemAudioFileName: "recording.m4a")
+            let folder = try await phone.create(session)
+            if writingAudio {
+                try Data("audio".utf8).write(to: folder.appendingPathComponent("recording.m4a"))
+            }
+            try FileManager.default.createDirectory(at: inbox.rootURL, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: folder, to: inbox.directory(for: session.id))
+            return session
+        }
+        let complete = try await record("Completa", writingAudio: true)
+        // iCloud delivers files one by one: the metadata can land before the audio.
+        let arriving = try await record("Llegando", writingAudio: false)
+
+        let importer = ICloudInboxImporter(inbox: inbox, repository: mac)
+        #expect(await importer.importReady().map(\.id) == [complete.id])
+        #expect(try await mac.sessions().map(\.title) == ["Completa"])
+        #expect(FileManager.default.fileExists(
+            atPath: mac.directory(for: complete.id).appendingPathComponent("recording.m4a").path
+        ))
+        #expect(!inbox.contains(complete.id))
+        #expect(inbox.contains(arriving.id))
+
+        // A delivery repeated after an interrupted import must not overwrite the Mac's work.
+        var renamed = try #require(try await mac.sessions().first)
+        renamed.title = "Renombrada en la Mac"
+        try await mac.save(renamed)
+        try FileManager.default.copyItem(at: phone.directory(for: complete.id), to: inbox.directory(for: complete.id))
+        #expect(await importer.importReady().isEmpty)
+        #expect(try await mac.sessions().map(\.title) == ["Renombrada en la Mac"])
+        #expect(!inbox.contains(complete.id))
+    }
+
     @Test func transcriptIsStoredOnlyInItsOwnFileAndLegacyMetadataIsMigrated() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuipuTranscriptStorageTests-\(UUID().uuidString)", isDirectory: true)
@@ -637,6 +678,30 @@ struct QuipuTests {
         for speech in ["Sí.", "Claro (risas), avancemos.", "P*ta, necesito documentar.", "[MÚSICA] Bienvenidos", "2026"] {
             #expect(!LocalWhisperTranscriptionService.isNonSpeechAnnotation(speech), "\(speech)")
         }
+    }
+
+    @Test func transcriptSegmentsOverSilenceAreRecognizedWithoutDroppingQuietSpeech() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuSilenceTests-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 32_000))
+        buffer.frameLength = 32_000
+        let samples = try #require(buffer.floatChannelData?[0])
+        // Second 0-1: silence. Second 1-2: a tone at -34 dBFS, the quietest real phrase measured.
+        for frame in 16_000..<32_000 {
+            samples[frame] = 0.028 * sin(Float(frame) * 2 * .pi * 220 / 16_000)
+        }
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: format.settings)
+            try file.write(from: buffer)
+        }
+
+        let audio = try AVAudioFile(forReading: url)
+        #expect(LocalWhisperTranscriptionService.isSilent(audio, from: 0, to: 1))
+        #expect(!LocalWhisperTranscriptionService.isSilent(audio, from: 1, to: 2))
+        #expect(!LocalWhisperTranscriptionService.isSilent(audio, from: 0.5, to: 2))
+        #expect(!LocalWhisperTranscriptionService.isSilent(audio, from: 5, to: 6))
     }
 
     @Test func processingLeftoversAreRemovedWithoutTouchingRecordings() throws {
@@ -784,9 +849,309 @@ struct QuipuTests {
         model.cancelProcessing()
         await processingTask.value
 
-        #expect(model.phase == .failed("Cancelado por el usuario."))
+        #expect(model.phase == .failed(String(localized: "Cancelado por el usuario.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)))
         #expect(model.sessions.first?.status == .failed)
-        #expect(model.sessions.first?.errorMessage == "Cancelado por el usuario.")
+        #expect(model.sessions.first?.errorMessage == String(localized: "Cancelado por el usuario.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+    }
+
+    @MainActor
+    @Test func recordingOptionsStayWithTheSessionWithoutChangingDefaults() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuOptions-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = LocalMeetingRepository(rootURL: root)
+        let model = AppModel(
+            repository: repository,
+            microphone: StubCaptureService(permission: true),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: TranscriptionMustNotRunService(),
+            liveTranscription: FakeLiveTranscriptionService(isComplete: true)
+        )
+        let defaults = model.defaultRecordingOptions
+        let options = RecordingOptions(
+            transcriptionProvider: .elevenLabs,
+            liveTranscriptionProvider: nil,
+            liveTranscriptFinalization: .reprocess,
+            transcriptionLanguage: .english,
+            keepAudioAfterProcessing: true
+        )
+        await model.startRecording(title: "Sin streaming", participants: [], options: options)
+        #expect(model.isRecording)
+        #expect(!model.liveTranscript.isActive)
+        await model.stopRecording()
+        #expect(model.sessions.first?.status == .readyToProcess)
+        #expect(model.defaultRecordingOptions == defaults)
+        // Read metadata from a new repository to verify the options survive reopening.
+        let reopened = LocalMeetingRepository(rootURL: root)
+        #expect(try await reopened.sessions().first?.recordingOptions == options)
+
+        // The next recording starts from the defaults again.
+        await model.startRecording(title: "Predeterminados", participants: [])
+        #expect(model.sessions.first(where: { $0.title == "Predeterminados" })?.recordingOptions == defaults)
+        await model.stopRecording()
+    }
+
+    @MainActor
+    @Test(arguments: [LiveTranscriptFinalization.useLive, .reprocess])
+    func recordingUsesItsOwnFinalizationChoice(finalization: LiveTranscriptFinalization) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuFinalizeOptions-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = AppModel(
+            repository: LocalMeetingRepository(rootURL: root),
+            microphone: StubCaptureService(permission: true),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: DualTrackTranscriptionService(),
+            liveTranscription: FakeLiveTranscriptionService(isComplete: true),
+            diarization: PassthroughDiarizationService(),
+            analysis: StubAnalysisService()
+        )
+        let defaults = model.defaultRecordingOptions
+        let options = RecordingOptions(liveTranscriptionProvider: .elevenLabs, liveTranscriptFinalization: finalization)
+        await model.startRecording(title: "Elección por sesión", participants: [], options: options)
+        #expect(model.liveTranscript.isActive)
+        await model.stopRecording()
+        #expect(model.sessions.first?.status == .completed)
+        #expect(model.sessions.first?.transcript?.engine == (finalization == .useLive ? "Fake en vivo" : "Prueba"))
+        #expect(model.defaultRecordingOptions == defaults)
+    }
+
+    @Test func olderSessionMetadataDoesNotRequireRecordingOptions() throws {
+        var session = MeetingSession(title: "Anterior")
+        session.recordingOptions = nil
+        let data = try JSONEncoder().encode(session)
+        #expect(try JSONDecoder().decode(MeetingSession.self, from: data).recordingOptions == nil)
+    }
+
+    @MainActor
+    @Test func stoppingWithACompleteLiveTranscriptFinishesTheSessionWithoutBatchTranscription() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuLiveTests-\(UUID().uuidString)", isDirectory: true)
+        let repository = LocalMeetingRepository(rootURL: root)
+        let microphone = StubCaptureService(permission: true)
+        let live = FakeLiveTranscriptionService(isComplete: true)
+        let model = AppModel(
+            repository: repository,
+            microphone: microphone,
+            systemAudio: StubCaptureService(permission: false),
+            transcription: TranscriptionMustNotRunService(),
+            liveTranscription: live,
+            diarization: PassthroughDiarizationService(),
+            analysis: StubAnalysisService()
+        )
+        await model.startRecording(title: "En vivo", participants: [], options: RecordingOptions(liveTranscriptionProvider: .elevenLabs))
+        #expect(model.liveTranscript.engine == "Fake en vivo")
+        #expect(model.recordingSessionID == model.sessions.first?.id)
+        // The stub captures only silence, which is never streamed.
+        #expect(live.appendedBuffers == 0)
+
+        await model.stopRecording()
+        let session = try #require(model.sessions.first)
+        #expect(model.phase == .idle)
+        #expect(session.status == .completed)
+        #expect(session.transcript?.engine == "Fake en vivo")
+        #expect(session.transcript?.segments.map(\.text) == ["Hola en vivo"])
+        #expect(model.liveTranscript.isActive == false)
+        let saved = repository.directory(for: session.id).appendingPathComponent(AppModel.liveTranscriptFileName)
+        #expect(FileManager.default.fileExists(atPath: saved.path))
+    }
+
+    @MainActor
+    @Test func anIncompleteLiveTranscriptFallsBackToTheBatchProvider() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuLiveTests-\(UUID().uuidString)", isDirectory: true)
+        let model = AppModel(
+            repository: LocalMeetingRepository(rootURL: root),
+            microphone: StubCaptureService(permission: true),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: DualTrackTranscriptionService(),
+            liveTranscription: FakeLiveTranscriptionService(isComplete: false),
+            diarization: PassthroughDiarizationService(),
+            analysis: StubAnalysisService()
+        )
+
+        await model.startRecording(title: "En vivo", participants: [], options: RecordingOptions(liveTranscriptionProvider: .elevenLabs))
+        await model.stopRecording()
+        let session = try #require(model.sessions.first)
+        #expect(session.status == .completed)
+        #expect(session.transcript?.engine == "Prueba")
+        #expect(model.alertMessage?.contains(String(localized: "La transcripción en vivo quedó incompleta", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) == true)
+    }
+
+    @MainActor
+    @Test func liveQuestionsAreAnsweredFromTheTranscriptSoFarAndDiscardedOnStop() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("QuipuLiveTests-\(UUID().uuidString)", isDirectory: true)
+        let model = AppModel(
+            repository: LocalMeetingRepository(rootURL: root),
+            microphone: StubCaptureService(permission: true),
+            systemAudio: StubCaptureService(permission: false),
+            transcription: TranscriptionMustNotRunService(),
+            liveTranscription: FakeLiveTranscriptionService(isComplete: true),
+            diarization: PassthroughDiarizationService(),
+            analysis: AnsweringAnalysisService()
+        )
+        await model.startRecording(title: "En vivo", participants: [], options: RecordingOptions(liveTranscriptionProvider: .elevenLabs))
+        // Let the fake provider's committed phrase reach the feed.
+        for _ in 0 ..< 50 where model.liveTranscript.segments.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        model.askLiveQuestion("¿Qué se dijo?")
+        #expect(model.liveTranscript.questions.first?.state == .pending)
+        for _ in 0 ..< 100 where model.liveTranscript.questions.first?.state == .pending {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(model.liveTranscript.questions.first?.state == .answered("1 frase · ¿Qué se dijo?"))
+
+        await model.stopRecording()
+        #expect(model.liveTranscript.questions.isEmpty)
+    }
+
+    @Test func scribeWordsAreGroupedBySpeakerAndPause() {
+        let words = [
+            ScribeWord(text: "Hola", start: 0, end: 0.4, type: "word", speakerID: "speaker_0"),
+            ScribeWord(text: " ", start: 0.4, end: 0.5, type: "spacing", speakerID: "speaker_0"),
+            ScribeWord(text: "equipo.", start: 0.5, end: 1, type: "word", speakerID: "speaker_0"),
+            ScribeWord(text: " ", start: 1, end: 1.1, type: "spacing", speakerID: nil),
+            ScribeWord(text: "Buenas", start: 1.2, end: 1.6, type: "word", speakerID: "speaker_1"),
+            ScribeWord(text: "Seguimos", start: 4, end: 4.5, type: "word", speakerID: "speaker_1")
+        ]
+        let segments = ScribeSegmentBuilder.segments(
+            from: words,
+            offset: 10,
+            speakerName: ScribeSegmentBuilder.speakerNamer(defaultSpeaker: "Hablante 1", diarized: true)
+        )
+        #expect(segments.map(\.text) == ["Hola equipo.", "Buenas", "Seguimos"])
+        #expect(segments.map(\.speaker) == ["Hablante 1", "Hablante 2", "Hablante 2"])
+        #expect(segments.first?.startTime == 10)
+        #expect(segments.first?.endTime == 11)
+    }
+
+    @Test func realtimeCommitsKeepOneTimedSegmentPerPhraseInEitherOrder() {
+        var accumulator = RealtimeTranscriptAccumulator(speaker: "Tú")
+        let words = [
+            ScribeWord(text: "Hola", start: 0.5, end: 0.9, type: "word", speakerID: nil),
+            ScribeWord(text: " ", start: 0.9, end: 1, type: "spacing", speakerID: nil),
+            ScribeWord(text: "a todos", start: 1, end: 1.5, type: "word", speakerID: nil)
+        ]
+        _ = accumulator.committed(text: "Hola a todos", clock: 2)
+        _ = accumulator.committedWithTimestamps(text: "Hola a todos", words: words, offset: 30)
+        _ = accumulator.committedWithTimestamps(text: "Segunda frase", words: [
+            ScribeWord(text: "Segunda frase", start: 3, end: 4, type: "word", speakerID: nil)
+        ], offset: 30)
+        _ = accumulator.committed(text: "Segunda frase", clock: 5)
+        _ = accumulator.committed(text: "Sin tiempos", clock: 40)
+        _ = accumulator.flushPending()
+
+        #expect(accumulator.segments.map(\.text) == ["Hola a todos", "Segunda frase", "Sin tiempos"])
+        #expect(accumulator.segments[0].startTime == 30.5)
+        #expect(accumulator.segments[0].endTime == 31.5)
+        #expect(accumulator.segments[2].endTime == 40)
+        #expect(accumulator.segments.allSatisfy { $0.speaker == "Tú" })
+    }
+
+    @Test func realtimeErrorsDistinguishFatalFromRecoverable() throws {
+        func message(_ json: String) throws -> ScribeRealtimeMessage {
+            try JSONDecoder().decode(ScribeRealtimeMessage.self, from: Data(json.utf8))
+        }
+        guard case .fatal = try message(#"{"message_type":"auth_error","error":"bad key"}"#).disposition else {
+            Issue.record("auth_error debe ser definitivo")
+            return
+        }
+        #expect(try message(#"{"message_type":"session_time_limit_exceeded"}"#).disposition == .retry("session_time_limit_exceeded"))
+        #expect(try message(#"{"message_type":"commit_throttled"}"#).disposition == .ignore)
+    }
+
+    @Test func pcmConverterResamplesStereoFloatToMono16Bit() throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4_800))
+        buffer.frameLength = 4_800
+        for channel in 0 ..< 2 {
+            for frame in 0 ..< 4_800 {
+                buffer.floatChannelData![channel][frame] = sin(Float(frame) * 0.05) * 0.5
+            }
+        }
+        let converter = PCM16StreamConverter(sampleRate: 16_000)
+        var bytes = 0
+        for _ in 0 ..< 10 { bytes += converter.convert(buffer)?.count ?? 0 }
+        // One second of 48 kHz audio → about one second of 16 kHz 16-bit mono (32 000 bytes),
+        // give or take what the resampler keeps between calls.
+        #expect(abs(bytes - 32_000) < 1_000)
+    }
+
+    @Test func voiceDetectorIgnoresSilenceAndSteadyNoiseButHearsSpeech() {
+        var detector = VoiceActivityDetector()
+        let silence = detector.isVoice(level: -120, duration: 0.1)
+        #expect(!silence)
+        // A steady -45 dBFS hum is above the minimum but becomes the floor within seconds.
+        for _ in 0 ..< 150 { _ = detector.isVoice(level: -45, duration: 0.1) }
+        let hum = detector.isVoice(level: -45, duration: 0.1)
+        let speech = detector.isVoice(level: -20, duration: 0.1)
+        #expect(!hum)
+        #expect(speech)
+    }
+
+    @Test func echoSuppressorLearnsTheCallLeakingIntoTheMicrophone() {
+        var suppressor = EchoSuppressor()
+        // Speakers: the call reaches the microphone 3 dB below its own level, for a while.
+        for _ in 0 ..< 600 { _ = suppressor.isUserSpeech(microphoneLevel: -23, systemLevel: -20) }
+        let leak = suppressor.isUserSpeech(microphoneLevel: -23, systemLevel: -20)
+        // The user talking over the call is much louder at the microphone than the leak.
+        let overlap = suppressor.isUserSpeech(microphoneLevel: -8, systemLevel: -20)
+        #expect(!leak)
+        #expect(overlap)
+
+        var headphones = EchoSuppressor()
+        for _ in 0 ..< 200 { _ = headphones.isUserSpeech(microphoneLevel: -65, systemLevel: -20) }
+        let userWithHeadphones = headphones.isUserSpeech(microphoneLevel: -30, systemLevel: -20)
+        #expect(userWithHeadphones)
+    }
+
+    @Test func streamTimelineMapsSkippedSilencesBackToTheRecordingClock() {
+        var timeline = StreamTimeline()
+        timeline.beginRun(stream: 0, source: 10)
+        timeline.beginRun(stream: 4, source: 60)
+        #expect(timeline.sourceTime(for: 1.5) == 11.5)
+        #expect(timeline.sourceTime(for: 5) == 61)
+        let segment = timeline.mapping(TranscriptSegment(startTime: 3.5, endTime: 4.5, speaker: "Tú", text: "x"))
+        #expect(segment.startTime == 13.5)
+        #expect(segment.endTime == 60.5)
+    }
+
+    @Test func voiceGateStreamsOnlySpeechAndRestoresRecordingTimes() async throws {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        func buffer(amplitude: Float) -> AVAudioPCMBuffer {
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1_600)!
+            buffer.frameLength = 1_600
+            for frame in 0 ..< 1_600 {
+                buffer.floatChannelData![0][frame] = amplitude * sin(Float(frame) * 0.3)
+            }
+            return buffer
+        }
+        let recorder = RecordingLiveTranscriptionService()
+        let gate = VoiceGatedLiveTranscriptionSession(
+            service: recorder,
+            speaker: "Tú",
+            role: .microphone,
+            echo: EchoReference()
+        ) { _ in }
+        gate.start()
+        // 1 s silence, 1 s speech, 2 s silence, 0.5 s speech, in 100 ms buffers.
+        for _ in 0 ..< 10 { gate.append(buffer(amplitude: 0)) }
+        for _ in 0 ..< 10 { gate.append(buffer(amplitude: 0.3)) }
+        for _ in 0 ..< 20 { gate.append(buffer(amplitude: 0)) }
+        for _ in 0 ..< 5 { gate.append(buffer(amplitude: 0.3)) }
+
+        // Lead-in + speech + tail of the first phrase, then lead-in + the second phrase:
+        // well under the 4.5 s captured.
+        let sent = recorder.state.sentSeconds
+        #expect(sent > 2.6 && sent < 3.4)
+        #expect(recorder.state.commits == 1)
+
+        // The provider reports a phrase at 0.35 s of what it received: that is 1.05 s into
+        // the recording (the first run starts with the 0.3 s lead-in before 1.0 s).
+        let outcome = await gate.finish()
+        let first = try #require(outcome.segments.first)
+        #expect(abs(first.startTime - 1.05) < 0.001)
     }
 
     @Test func processWaitUntilExitTerminatesAndThrowsWhenItTimesOut() throws {
@@ -951,6 +1316,7 @@ private struct SleepingTranscriptionService: TranscriptionService {
 private final class StubCaptureService: AudioCaptureService, @unchecked Sendable {
     var levelHandler: (@Sendable (Float) -> Void)?
     var failureHandler: (@Sendable (String) -> Void)?
+    var bufferHandler: (@Sendable (AVAudioPCMBuffer) -> Void)?
     let permission: Bool
     private(set) var started = false
     private(set) var stopped = false
@@ -968,6 +1334,7 @@ private final class StubCaptureService: AudioCaptureService, @unchecked Sendable
         let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160)!
         buffer.frameLength = 160
         try file.write(from: buffer)
+        bufferHandler?(buffer)
     }
 
     func stopRecording() async {
@@ -975,4 +1342,138 @@ private final class StubCaptureService: AudioCaptureService, @unchecked Sendable
     }
 
     func setMuted(_ muted: Bool) async {}
+}
+
+
+private struct FakeLiveTranscriptionService: LiveTranscriptionService {
+    let isComplete: Bool
+    private let counter = BufferCounter()
+
+    init(isComplete: Bool) {
+        self.isComplete = isComplete
+    }
+
+    var engineName: String { "Fake en vivo" }
+    var appendedBuffers: Int { counter.value }
+
+    func makeSession(
+        speaker: String,
+        eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
+    ) -> any LiveTranscriptionSession {
+        FakeLiveTranscriptionSession(speaker: speaker, isComplete: isComplete, counter: counter, eventHandler: eventHandler)
+    }
+
+    final class BufferCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        var value: Int { lock.withLock { count } }
+        func increment() { lock.withLock { count += 1 } }
+    }
+}
+
+private final class FakeLiveTranscriptionSession: LiveTranscriptionSession, @unchecked Sendable {
+    let speaker: String
+    let isComplete: Bool
+    let counter: FakeLiveTranscriptionService.BufferCounter
+    let eventHandler: @Sendable (LiveTranscriptEvent) -> Void
+
+    init(
+        speaker: String,
+        isComplete: Bool,
+        counter: FakeLiveTranscriptionService.BufferCounter,
+        eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
+    ) {
+        self.speaker = speaker
+        self.isComplete = isComplete
+        self.counter = counter
+        self.eventHandler = eventHandler
+    }
+
+    func start() {
+        eventHandler(.stateChanged(.live))
+        eventHandler(.committed(TranscriptSegment(startTime: 0, endTime: 2, speaker: speaker, text: "Hola en vivo")))
+    }
+    func append(_ buffer: AVAudioPCMBuffer) { counter.increment() }
+    func commitPendingSpeech() {}
+    func cancel() {}
+
+    func finish() async -> LiveTranscriptionOutcome {
+        LiveTranscriptionOutcome(
+            segments: [TranscriptSegment(startTime: 0, endTime: 2, speaker: speaker, text: "Hola en vivo")],
+            isComplete: isComplete,
+            failure: isComplete ? nil : "sin conexión"
+        )
+    }
+}
+
+
+/// Records what a gated session forwards, as the provider would receive it.
+private struct RecordingLiveTranscriptionService: LiveTranscriptionService {
+    final class State: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seconds: TimeInterval = 0
+        private var commitCount = 0
+        var sentSeconds: TimeInterval { lock.withLock { seconds } }
+        var commits: Int { lock.withLock { commitCount } }
+        func add(_ duration: TimeInterval) { lock.withLock { seconds += duration } }
+        func commit() { lock.withLock { commitCount += 1 } }
+    }
+
+    let state = State()
+    var engineName: String { "Grabadora" }
+
+    func makeSession(
+        speaker: String,
+        eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
+    ) -> any LiveTranscriptionSession {
+        Session(speaker: speaker, state: state)
+    }
+
+    final class Session: LiveTranscriptionSession, @unchecked Sendable {
+        let speaker: String
+        let state: State
+
+        init(speaker: String, state: State) {
+            self.speaker = speaker
+            self.state = state
+        }
+
+        func start() {}
+        func cancel() {}
+        func append(_ buffer: AVAudioPCMBuffer) {
+            state.add(Double(buffer.frameLength) / buffer.format.sampleRate)
+        }
+        func commitPendingSpeech() { state.commit() }
+        func finish() async -> LiveTranscriptionOutcome {
+            LiveTranscriptionOutcome(
+                segments: [TranscriptSegment(startTime: 0.35, endTime: 0.9, speaker: speaker, text: "Hola")],
+                isComplete: true,
+                failure: nil
+            )
+        }
+    }
+}
+
+
+/// Answers a live question with how much transcript it received, proving what was sent.
+private struct AnsweringAnalysisService: MeetingAnalysisService {
+    func analyze(
+        session: MeetingSession,
+        transcript: MeetingTranscript,
+        template: ReportTemplate
+    ) async throws -> MeetingReport {
+        let question = template.instructions.components(separatedBy: "Pregunta del usuario: ").last ?? ""
+        return MeetingReport(
+            title: session.title,
+            date: session.startedAt,
+            duration: session.duration,
+            participants: session.participants,
+            sections: [ReportSectionContent(
+                key: "respuesta",
+                title: "Respuesta",
+                kind: .text,
+                text: "\(transcript.segments.count) frase · \(question)"
+            )]
+        )
+    }
 }

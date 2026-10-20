@@ -8,8 +8,8 @@ struct AudioPreparationService: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .noFrames: "El archivo de audio está vacío."
-            case .renderingFailed: "No se pudo convertir el audio al formato requerido por Whisper."
+            case .noFrames: String(localized: "El archivo de audio está vacío.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .renderingFailed: String(localized: "No se pudo convertir el audio al formato requerido por Whisper.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }

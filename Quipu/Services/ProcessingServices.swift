@@ -1,3 +1,5 @@
+import AVFoundation
+import Accelerate
 import Foundation
 
 struct MockTranscriptionService: TranscriptionService {
@@ -42,19 +44,19 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         var errorDescription: String? {
             switch self {
             case .missingExecutable:
-                "No se encontró whisper-cli. Instala whisper.cpp con Homebrew o configura su ubicación."
+                String(localized: "No se encontró whisper-cli. Instala whisper.cpp con Homebrew o configura su ubicación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .missingModel:
-                "No se encontró un modelo Whisper local en Application Support/Quipu/Models."
+                String(localized: "No se encontró un modelo Whisper local en Application Support/Quipu/Models.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .incompleteModel:
-                "El modelo Whisper todavía está incompleto. Espera a que termine la descarga."
+                String(localized: "El modelo Whisper todavía está incompleto. Espera a que termine la descarga.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .noAudio:
-                "La sesión no contiene audio válido para transcribir."
+                String(localized: "La sesión no contiene audio válido para transcribir.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .conversionFailed(let detail):
-                "No se pudo preparar el audio para Whisper: \(detail)"
+                String(localized: "No se pudo preparar el audio para Whisper: \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .processFailed(let detail):
-                "whisper.cpp terminó con error: \(detail)"
+                String(localized: "whisper.cpp terminó con error: \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .invalidOutput:
-                "whisper.cpp no devolvió una transcripción JSON válida."
+                String(localized: "whisper.cpp no devolvió una transcripción JSON válida.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }
@@ -173,6 +175,10 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
             "-oj",
             "-of", outputBase.path,
             "-np",
+            // Without this Whisper feeds its previous output back in as a prompt: one "[Música]"
+            // over a silent stretch (waiting for a call to start) then repeated for the rest of
+            // the file, and a 40-minute meeting came back as eight seconds of transcript.
+            "-mc", "0",
             "-t", String(max(2, ProcessInfo.processInfo.activeProcessorCount - 2))
         ]
         process.standardOutput = logHandle
@@ -191,16 +197,39 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
               let output = try? JSONDecoder().decode(WhisperOutput.self, from: data) else {
             throw LocalWhisperError.invalidOutput
         }
+        let audio = try? AVAudioFile(forReading: inputURL)
         return output.transcription.compactMap { segment in
             let text = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, !Self.isNonSpeechAnnotation(text) else { return nil }
-            return TranscriptSegment(
-                startTime: Self.seconds(from: segment.timestamps.from),
-                endTime: Self.seconds(from: segment.timestamps.to),
-                speaker: speaker,
-                text: text
-            )
+            let startTime = Self.seconds(from: segment.timestamps.from)
+            let endTime = Self.seconds(from: segment.timestamps.to)
+            if let audio, Self.isSilent(audio, from: startTime, to: endTime) { return nil }
+            return TranscriptSegment(startTime: startTime, endTime: endTime, speaker: speaker, text: text)
         }
+    }
+
+    /// -55 dBFS. Measured on real recordings: silence sits near -73 dBFS and the quietest
+    /// real phrase at -34 dBFS.
+    private static let silenceRMS: Float = 0.001_8
+
+    /// Over silence (nobody talking on the call yet, a muted source) Whisper invents plausible
+    /// phrases such as "Suscríbete y dale like", which would reach the report as if spoken.
+    /// A segment that cannot be read is kept: losing speech is worse than keeping a doubt.
+    static func isSilent(_ audio: AVAudioFile, from startTime: TimeInterval, to endTime: TimeInterval) -> Bool {
+        let format = audio.processingFormat
+        let start = AVAudioFramePosition(startTime * format.sampleRate)
+        let end = min(AVAudioFramePosition(endTime * format.sampleRate), audio.length)
+        guard start >= 0, end > start,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(end - start))
+        else { return false }
+        audio.framePosition = start
+        guard (try? audio.read(into: buffer, frameCount: buffer.frameCapacity)) != nil,
+              buffer.frameLength > 0,
+              let samples = buffer.floatChannelData?[0]
+        else { return false }
+        var rms: Float = 0
+        vDSP_rmsqv(samples, 1, &rms, vDSP_Length(buffer.frameLength))
+        return rms < silenceRMS
     }
 
     /// Whisper labels noise, music or a TV in the background with bracketed annotations
@@ -230,11 +259,11 @@ struct CodexCLIMeetingAnalysisService: MeetingAnalysisService {
         var errorDescription: String? {
             switch self {
             case .missingExecutable:
-                "No se encontró Codex CLI."
+                String(localized: "No se encontró Codex CLI.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .unavailable(let detail):
-                "Codex CLI no pudo generar el reporte: \(detail)"
+                String(localized: "Codex CLI no pudo generar el reporte: \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .invalidResponse:
-                "Codex CLI devolvió un reporte con formato no válido."
+                String(localized: "Codex CLI devolvió un reporte con formato no válido.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }
@@ -375,13 +404,13 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
         var errorDescription: String? {
             switch self {
             case .missingExecutable:
-                "No se encontró IBM Bob CLI (bobshell)."
+                String(localized: "No se encontró IBM Bob CLI (bobshell).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .missingAPIKey:
-                "Falta configurar la API key de IBM Bob CLI. Agrégala en Preferencias → General."
+                String(localized: "Falta configurar la API key de IBM Bob CLI. Agrégala en Ajustes → IA generativa.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .unavailable(let detail):
-                "IBM Bob CLI no pudo generar el reporte: \(detail)"
+                String(localized: "IBM Bob CLI no pudo generar el reporte: \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .invalidResponse:
-                "IBM Bob CLI devolvió un reporte con formato no válido."
+                String(localized: "IBM Bob CLI devolvió un reporte con formato no válido.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }
@@ -531,11 +560,11 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
         var errorDescription: String? {
             switch self {
             case .missingExecutable:
-                "No se encontró Claude CLI."
+                String(localized: "No se encontró Claude CLI.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .unavailable(let detail):
-                "Claude CLI no pudo generar el reporte: \(detail)"
+                String(localized: "Claude CLI no pudo generar el reporte: \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .invalidResponse:
-                "Claude CLI devolvió un reporte con formato no válido."
+                String(localized: "Claude CLI devolvió un reporte con formato no válido.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }

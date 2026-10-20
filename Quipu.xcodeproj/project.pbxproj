@@ -27,7 +27,18 @@
 		4AA4724E3066E8A100E5DE51 /* Quipu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Quipu.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AA4725B3066E8A300E5DE51 /* QuipuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuipuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AA472653066E8A300E5DE51 /* QuipuUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = QuipuUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4AB100073066F00000E5DE51 /* QuipuMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuipuMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		4AB100023066F00000E5DE51 /* Exceptions for "QuipuMobile" folder in "QuipuMobile" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4AB100033066F00000E5DE51 /* QuipuMobile */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		4AA472503066E8A100E5DE51 /* Quipu */ = {
@@ -43,6 +54,19 @@
 		4AA472683066E8A300E5DE51 /* QuipuUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = QuipuUITests;
+			sourceTree = "<group>";
+		};
+		4AB100003066F00000E5DE51 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		4AB100013066F00000E5DE51 /* QuipuMobile */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4AB100023066F00000E5DE51 /* Exceptions for "QuipuMobile" folder in "QuipuMobile" target */,
+			);
+			path = QuipuMobile;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -63,6 +87,11 @@
 			files = (
 			);
 		};
+		4AB100053066F00000E5DE51 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -70,6 +99,8 @@
 			isa = PBXGroup;
 			children = (
 				4AA472503066E8A100E5DE51 /* Quipu */,
+				4AB100013066F00000E5DE51 /* QuipuMobile */,
+				4AB100003066F00000E5DE51 /* Shared */,
 				4AA4725E3066E8A300E5DE51 /* QuipuTests */,
 				4AA472683066E8A300E5DE51 /* QuipuUITests */,
 				4AA4724F3066E8A100E5DE51 /* Products */,
@@ -82,6 +113,7 @@
 				4AA4724E3066E8A100E5DE51 /* Quipu.app */,
 				4AA4725B3066E8A300E5DE51 /* QuipuTests.xctest */,
 				4AA472653066E8A300E5DE51 /* QuipuUITests.xctest */,
+				4AB100073066F00000E5DE51 /* QuipuMobile.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -101,6 +133,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				4AA472503066E8A100E5DE51 /* Quipu */,
+				4AB100003066F00000E5DE51 /* Shared */,
 			);
 			name = Quipu;
 			productName = Quipu;
@@ -149,6 +182,25 @@
 			productReference = 4AA472653066E8A300E5DE51 /* QuipuUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		4AB100033066F00000E5DE51 /* QuipuMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4AB100083066F00000E5DE51 /* Build configuration list for PBXNativeTarget "QuipuMobile" */;
+			buildPhases = (
+				4AB100043066F00000E5DE51 /* Sources */,
+				4AB100053066F00000E5DE51 /* Frameworks */,
+				4AB100063066F00000E5DE51 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				4AB100003066F00000E5DE51 /* Shared */,
+				4AB100013066F00000E5DE51 /* QuipuMobile */,
+			);
+			name = QuipuMobile;
+			productName = QuipuMobile;
+			productReference = 4AB100073066F00000E5DE51 /* QuipuMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -170,12 +222,16 @@
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = 4AA4724D3066E8A100E5DE51;
 					};
+					4AB100033066F00000E5DE51 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 				};
 			};
 			buildConfigurationList = 4AA472493066E8A100E5DE51 /* Build configuration list for PBXProject "Quipu" */;
-			developmentRegion = en;
+			developmentRegion = es;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				es,
 				en,
 				Base,
 			);
@@ -189,6 +245,7 @@
 				4AA4724D3066E8A100E5DE51 /* Quipu */,
 				4AA4725A3066E8A300E5DE51 /* QuipuTests */,
 				4AA472643066E8A300E5DE51 /* QuipuUITests */,
+				4AB100033066F00000E5DE51 /* QuipuMobile */,
 			);
 		};
 /* End PBXProject section */
@@ -209,6 +266,11 @@
 			files = (
 			);
 		};
+		4AB100063066F00000E5DE51 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -223,6 +285,11 @@
 			);
 		};
 		4AA472613066E8A300E5DE51 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		4AB100043066F00000E5DE51 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
 			);
@@ -368,6 +435,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Quipu/Quipu.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -392,7 +460,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.morph.Quipu;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -407,6 +475,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Quipu/Quipu.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -431,7 +500,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.morph.Quipu;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -525,6 +594,88 @@
 			};
 			name = Release;
 		};
+		4AB100093066F00000E5DE51 /* Debug configuration for PBXNativeTarget "QuipuMobile" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = QuipuMobile/QuipuMobile.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = KLX4R56FY4;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuipuMobile/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Quipu;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quipu necesita el micrófono para grabar la reunión.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.morph.Quipu;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		4AB1000A3066F00000E5DE51 /* Release configuration for PBXNativeTarget "QuipuMobile" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = QuipuMobile/QuipuMobile.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = KLX4R56FY4;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuipuMobile/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Quipu;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quipu necesita el micrófono para grabar la reunión.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.morph.Quipu;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -557,6 +708,14 @@
 			buildConfigurations = (
 				4AA472743066E8A300E5DE51 /* Debug configuration for PBXNativeTarget "QuipuUITests" */,
 				4AA472753066E8A300E5DE51 /* Release configuration for PBXNativeTarget "QuipuUITests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		4AB100083066F00000E5DE51 /* Build configuration list for PBXNativeTarget "QuipuMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4AB100093066F00000E5DE51 /* Debug configuration for PBXNativeTarget "QuipuMobile" */,
+				4AB1000A3066F00000E5DE51 /* Release configuration for PBXNativeTarget "QuipuMobile" */,
 			);
 			defaultConfigurationName = Release;
 		};

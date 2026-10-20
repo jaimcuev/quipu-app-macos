@@ -40,7 +40,10 @@ struct LocalRuntimeStatus: Equatable, Sendable {
     }
 
     var diarizationReady: Bool {
-        pyannotePythonPath != nil && RuntimeDiagnosticsService.hfToken() != nil
+        pyannotePythonPath != nil && (
+            KeychainService().containsValue(forAccount: RuntimeDiagnosticsService.hfTokenAccount) ||
+                ProcessInfo.processInfo.environment[RuntimeDiagnosticsService.hfTokenAccount]?.isEmpty == false
+        )
     }
 
     func state(for provider: MeetingAnalysisProvider) -> AIProviderState {
@@ -48,6 +51,8 @@ struct LocalRuntimeStatus: Equatable, Sendable {
         case .codex: codex
         case .claude: claude
         case .bob: bob
+        case .custom:
+            if let message = CustomCLIConfiguration.load().validationMessage { .unavailable(message) } else { .ready }
         }
     }
 }

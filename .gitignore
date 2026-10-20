@@ -1,0 +1,37 @@
+# macOS and Xcode user state
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcarchive
+*.xcresult
+*.ipa
+*.dSYM/
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.p8
+*.mobileprovision
+*.provisionprofile
+Local.xcconfig
+
+# Generated code graphs and local agent tooling (not needed to build Quipu)
+graphify-out/
+.codex/
+.agents/
+
+# Local runtimes, recordings, downloaded models, and scratch data
+.venv/
+__pycache__/
+*.pyc
+*.ggml
+*.bin
+*.m4a
+*.caf
+*.wav
+*.mp3

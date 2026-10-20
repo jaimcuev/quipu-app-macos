@@ -15,6 +15,35 @@ enum ReportPromptKit {
     Aplica las instrucciones de la plantilla sin contradecir las reglas anteriores.
     """
 
+    /// A one-section "report" that answers a question about a meeting still in progress, so
+    /// every analysis provider can answer live questions without a separate code path. The
+    /// project context, when given, is reference material from earlier calls.
+    static func liveQuestionTemplate(question: String, projectContext: String?) -> ReportTemplate {
+        var instructions = """
+        La reunión sigue en curso y la transcripción llega hasta este momento. En lugar de un reporte, \
+        responde la pregunta del usuario (quien graba, "Tú" en la transcripción) de forma breve y directa, \
+        citando quién dijo qué cuando ayude. Si la transcripción no contiene la respuesta, dilo.
+
+        Pregunta del usuario: \(question)
+        """
+        if let projectContext, !projectContext.isEmpty {
+            instructions += """
+
+
+            Contexto del proyecto, sintetizado de llamadas anteriores. Úsalo solo como referencia para \
+            comparar con lo que se dice ahora y distingue claramente lo que viene de llamadas anteriores:
+            <contexto_proyecto>
+            \(projectContext)
+            </contexto_proyecto>
+            """
+        }
+        return ReportTemplate(
+            name: "Consulta en vivo",
+            instructions: instructions,
+            sections: [ReportSectionSpec(key: "respuesta", title: "Respuesta", kind: .text)]
+        )
+    }
+
     static func sectionsDescription(_ sections: [ReportSectionSpec]) -> String {
         sections.map { "\($0.key) (\($0.title), \($0.kind == .text ? "texto" : "lista de texto"))" }
             .joined(separator: "; ")

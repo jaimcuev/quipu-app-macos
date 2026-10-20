@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Security
 
 struct KeychainService {
@@ -6,6 +7,22 @@ struct KeychainService {
 
     init(service: String = "com.jcueva.Quipu") {
         self.service = service
+    }
+
+    /// Settings/readiness only need to know whether an item exists. Do not decrypt its
+    /// secret (or trigger a Keychain authorization prompt) just to draw a status badge.
+    func containsValue(forAccount account: String) -> Bool {
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationContext as String: context
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 
     func string(forAccount account: String) -> String? {

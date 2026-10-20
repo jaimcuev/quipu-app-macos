@@ -8,88 +8,140 @@ struct StartRecordingSheet: View {
     @State private var participants = ""
     @State private var consentConfirmed = false
     @State private var showsSetupDetails = false
+    @State private var options = RecordingOptions()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(spacing: 0) {
             RecordingSheetHeader()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(24)
 
-            Form {
-                TextField("Título (opcional)", text: $title)
-                TextField("Participantes, separados por comas", text: $participants)
-                Picker("Proyecto", selection: $projectID) {
-                    ForEach(model.projects) { project in
-                        Text(project.name).tag(project.id)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 14) {
+                        TextField(String(localized: "Título (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $title)
+                        TextField(String(localized: "Participantes, separados por comas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $participants)
+                        Picker(String(localized: "Proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $projectID) {
+                            ForEach(model.projects) { project in
+                                Text(project.name).tag(project.id)
+                            }
+                        }
+
+                        Divider()
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(String(localized: "Transcripción para esta grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+                            Picker(String(localized: "Motor final", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $options.transcriptionProvider) {
+                                ForEach(TranscriptionProvider.batchProviders) { provider in
+                                    Text(provider.batchModelName).tag(provider)
+                                }
+                            }
+                            if options.transcriptionProvider.isCloud || options.liveTranscriptionProvider != nil {
+                                Picker(String(localized: "Idioma", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $options.transcriptionLanguage) {
+                                    ForEach(TranscriptionLanguage.allCases) { language in
+                                        Text(language.name).tag(language)
+                                    }
+                                }
+                            }
+                            Toggle(String(localized: "Transcribir en vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: liveEnabled)
+                            if options.liveTranscriptionProvider != nil {
+                                Picker(String(localized: "Motor en vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $options.liveTranscriptionProvider) {
+                                    ForEach(TranscriptionProvider.liveProviders) { provider in
+                                        Text(provider.liveModelName ?? provider.batchModelName).tag(Optional(provider))
+                                    }
+                                }
+                                Picker(String(localized: "Al detener", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $options.liveTranscriptFinalization) {
+                                    ForEach(LiveTranscriptFinalization.allCases) { option in
+                                        Text(option.name).tag(option)
+                                    }
+                                }
+                            }
+                            Text(transcriptionNotice)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(String(localized: "Se parte de tus ajustes. Los cambios aquí solo se aplican a esta grabación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                }
-            }
-            .formStyle(.grouped)
-
-            RecordingReadinessBanner(
-                hasSetupIssue: hasSetupIssue,
-                needsPermissions: !model.microphonePermissionGranted || !model.screenPermissionGranted,
-                needsTranscription: !model.runtimeStatus.whisperReady,
-                needsAnalysis: !analysisReady
-            )
-
-            DisclosureGroup(
-                "Configuración y permisos",
-                isExpanded: setupDetailsBinding
-            ) {
-                VStack(spacing: 12) {
-                    PermissionsSummary().environmentObject(model)
-                    RuntimeSummary().environmentObject(model)
-                }
-                .padding(.top, 8)
-            }
-
-            Toggle(isOn: $consentConfirmed) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Confirmo que avisaré a los participantes").fontWeight(.medium)
-                    Text("Obtén el consentimiento de todas las personas antes de grabar.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.checkbox)
-
-            if !consentConfirmed {
-                Text("Marca la confirmación para continuar.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            if model.phase == .preparing {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(model.processingStage?.label ?? "Solicitando permisos…")
-                        .font(.callout)
-                }
-                .foregroundStyle(.secondary)
-            }
-
-            HStack {
-                Toggle("Conservar audio al terminar", isOn: $model.keepAudioAfterProcessing)
-                    .toggleStyle(.checkbox)
-                Spacer()
-                Button("Cancelar") { dismiss() }
+                    .textFieldStyle(.roundedBorder)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
                     .disabled(model.phase == .preparing)
-                Button("Iniciar grabación") {
-                    let people = participants.split(separator: ",")
-                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                        .filter { !$0.isEmpty }
-                    Task {
-                        await model.startRecording(title: title, participants: people, projectID: projectID)
-                        if model.isRecording { dismiss() }
+
+                    RecordingReadinessBanner(
+                        hasSetupIssue: hasSetupIssue,
+                        needsPermissions: !model.microphonePermissionGranted || !model.screenPermissionGranted,
+                        needsTranscription: !transcriptionReady,
+                        needsAnalysis: !analysisReady
+                    )
+
+                    DisclosureGroup(
+                        String(localized: "Configuración y permisos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                        isExpanded: $showsSetupDetails
+                    ) {
+                        VStack(spacing: 12) {
+                            PermissionsSummary().environmentObject(model)
+                            RuntimeSummary(options: options).environmentObject(model)
+                        }
+                        .padding(.top, 8)
+                    }
+
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 20)
+            }
+            .clipped()
+
+            Divider()
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(isOn: $consentConfirmed) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(String(localized: "Confirmo que avisaré a los participantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).fontWeight(.medium)
+                        Text(String(localized: "Obtén el consentimiento de todas las personas antes de grabar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(!consentConfirmed || model.phase == .preparing)
+                .toggleStyle(.checkbox)
+
+                if model.phase == .preparing {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(model.processingStage?.label ?? String(localized: "Solicitando permisos…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .font(.callout)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+
+                HStack {
+                    Toggle(String(localized: "Conservar audio al terminar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $options.keepAudioAfterProcessing)
+                        .toggleStyle(.checkbox)
+                    Spacer()
+                    Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                        .disabled(model.phase == .preparing)
+                    Button(String(localized: "Iniciar grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                        let people = participants.split(separator: ",")
+                            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                            .filter { !$0.isEmpty }
+                        Task {
+                            await model.startRecording(title: title, participants: people, projectID: projectID, options: options)
+                            if model.isRecording { dismiss() }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!consentConfirmed || model.phase == .preparing)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(24)
         }
-        .padding(24)
-        .frame(width: 540)
+        .frame(width: 620)
+        .frame(height: 760)
         .onAppear {
             projectID = model.selectedProjectID ?? MeetingProject.defaultID
+            options = model.defaultRecordingOptions
         }
     }
 
@@ -98,24 +150,36 @@ struct StartRecordingSheet: View {
     private var hasSetupIssue: Bool {
         !model.microphonePermissionGranted ||
         !model.screenPermissionGranted ||
-        !model.runtimeStatus.whisperReady ||
+        !transcriptionReady ||
         !analysisReady
     }
 
-    private var analysisReady: Bool {
-        switch model.analysisProvider {
-        case .codex: model.runtimeStatus.codex == .ready
-        case .claude: model.runtimeStatus.claude == .ready
-        case .bob: model.runtimeStatus.bob == .ready
-        }
-    }
-
-    private var setupDetailsBinding: Binding<Bool> {
+    private var liveEnabled: Binding<Bool> {
         Binding(
-            get: { hasSetupIssue || showsSetupDetails },
-            set: { showsSetupDetails = $0 }
+            get: { options.liveTranscriptionProvider != nil },
+            set: { options.liveTranscriptionProvider = $0 ? (model.liveTranscriptionProvider ?? TranscriptionProvider.liveProviders.first) : nil }
         )
     }
+
+    private var transcriptionNotice: String {
+        if let live = options.liveTranscriptionProvider {
+            return String(localized: "El audio se envía a \(live.vendorName) mientras grabas. Si la transcripción queda incompleta, se usa el motor final.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+        return options.transcriptionProvider.isCloud
+            ? String(localized: "Al procesar, el audio se enviará a \(options.transcriptionProvider.vendorName).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            : String(localized: "El audio se guarda en esta Mac. Podrás transcribirlo con Whisper cuando decidas procesarlo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+    }
+
+    private var transcriptionReady: Bool {
+        model.transcriptionIsReady(for: options.transcriptionProvider) &&
+            (options.liveTranscriptionProvider.map { model.transcriptionIsReady(for: $0) } ?? true)
+    }
+
+    private var analysisReady: Bool {
+        model.runtimeStatus.state(for: model.analysisProvider) == .ready
+    }
+
+
 }
 
 private struct RecordingReadinessBanner: View {
@@ -127,7 +191,7 @@ private struct RecordingReadinessBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(
-                hasSetupIssue ? "Hay elementos por revisar" : "Todo listo para grabar",
+                hasSetupIssue ? String(localized: "Hay elementos por revisar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Todo listo para grabar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 systemImage: hasSetupIssue ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
             )
             .font(.callout.weight(.semibold))
@@ -136,19 +200,19 @@ private struct RecordingReadinessBanner: View {
             if hasSetupIssue {
                 VStack(alignment: .leading, spacing: 4) {
                     if needsPermissions {
-                        Label("Concede acceso al micrófono y a la grabación de pantalla.", systemImage: "hand.raised")
+                        Label(String(localized: "Concede acceso al micrófono y a la grabación de pantalla.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "hand.raised")
                     }
                     if needsTranscription {
-                        Label("Instala la transcripción local para procesar el audio.", systemImage: "waveform")
+                        Label(String(localized: "Revisa los motores y las claves de transcripción seleccionados.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "waveform")
                     }
                     if needsAnalysis {
-                        Label("Conecta el proveedor de IA para generar reportes.", systemImage: "sparkles")
+                        Label(String(localized: "Conecta el proveedor de IA para generar reportes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "sparkles")
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
             } else {
-                Text("El audio se guardará localmente y podrás procesarlo al terminar.")
+                Text(String(localized: "El audio se guardará localmente y podrás procesarlo al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -169,8 +233,8 @@ private struct RecordingSheetHeader: View {
                 .font(.system(size: 34))
                 .foregroundStyle(.tint)
             VStack(alignment: .leading) {
-                Text("Nueva grabación").font(.title2.bold())
-                Text("El audio se transcribe en esta Mac; el reporte puede usar la IA elegida.")
+                Text(String(localized: "Nueva grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+                Text(String(localized: "Elige cómo transcribir esta reunión antes de comenzar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .foregroundStyle(.secondary)
             }
         }
@@ -179,11 +243,12 @@ private struct RecordingSheetHeader: View {
 
 private struct RuntimeSummary: View {
     @EnvironmentObject private var model: AppModel
+    let options: RecordingOptions
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                statusRow("Transcripción", detail: whisperDetail, ready: model.runtimeStatus.whisperReady)
+                statusRow(String(localized: "Motor final", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: options.transcriptionProvider.batchModelName, ready: model.transcriptionIsReady(for: options.transcriptionProvider))
                 Spacer()
                 Button {
                     Task { await model.refreshRuntimeStatus() }
@@ -191,16 +256,19 @@ private struct RuntimeSummary: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .help("Volver a comprobar motores locales")
+                .help(String(localized: "Volver a comprobar motores locales", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
-            statusRow("Reporte", detail: analysisDetail, ready: analysisReady)
-            if !model.runtimeStatus.whisperReady {
-                Text("Puedes grabar, pero el procesamiento no podrá completar la transcripción hasta instalar whisper.cpp y un modelo local.")
+            statusRow(String(localized: "Reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: analysisDetail, ready: analysisReady)
+            if let live = options.liveTranscriptionProvider {
+                statusRow(String(localized: "En vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: live.liveModelName ?? live.batchModelName, ready: model.transcriptionIsReady(for: live))
+            }
+            if !model.transcriptionIsReady(for: options.transcriptionProvider) {
+                Text(String(localized: "Puedes grabar. Antes de transcribir, configura el motor final en Ajustes → Transcripción.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.caption2)
                     .foregroundStyle(.orange)
             }
             if !analysisReady {
-                Text("El proveedor seleccionado no está disponible. El audio podrá guardarse, pero el reporte requerirá iniciar sesión en la IA elegida.")
+                Text(String(localized: "El proveedor seleccionado no está disponible. El audio podrá guardarse, pero el reporte requerirá iniciar sesión en la IA elegida.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.caption2)
                     .foregroundStyle(.orange)
             }
@@ -217,19 +285,8 @@ private struct RuntimeSummary: View {
         }
     }
 
-    private var whisperDetail: String {
-        guard model.runtimeStatus.whisperExecutablePath != nil else { return "whisper.cpp no instalado" }
-        guard let size = model.runtimeStatus.whisperModelSize else { return "modelo no encontrado" }
-        if size <= 100_000_000 { return "modelo descargándose" }
-        return ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-    }
-
     private var analysisReady: Bool {
-        switch model.analysisProvider {
-        case .codex: model.runtimeStatus.codex == .ready
-        case .claude: model.runtimeStatus.claude == .ready
-        case .bob: model.runtimeStatus.bob == .ready
-        }
+        model.runtimeStatus.state(for: model.analysisProvider) == .ready
     }
 
     private var analysisDetail: String {
@@ -237,22 +294,24 @@ private struct RuntimeSummary: View {
         case .codex:
             return providerDetail(
                 model.runtimeStatus.codex,
-                ready: "Codex · gpt-5.6-luna · esfuerzo bajo",
-                login: "ejecuta ‘codex login’",
+                ready: String(localized: "Codex · gpt-5.6-luna · esfuerzo bajo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                login: String(localized: "ejecuta ‘codex login’", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 missing: "Codex CLI no instalado"
             )
         case .claude:
             return providerDetail(
                 model.runtimeStatus.claude,
                 ready: "Claude CLI · esfuerzo bajo",
-                login: "ejecuta ‘claude auth login’",
+                login: String(localized: "ejecuta ‘claude auth login’", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 missing: "Claude CLI no instalado"
             )
+        case .custom:
+            return model.customCLIConfiguration.validationMessage ?? String(localized: "CLI personalizado configurado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .bob:
             return providerDetail(
                 model.runtimeStatus.bob,
                 ready: "IBM Bob CLI",
-                login: "ejecuta ‘bob --accept-license’",
+                login: String(localized: "ejecuta ‘bob --accept-license’", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 missing: "IBM Bob CLI no instalado"
             )
         }
@@ -265,10 +324,10 @@ private struct RuntimeSummary: View {
         missing: String
     ) -> String {
         switch state {
-        case .checking: "comprobando…"
+        case .checking: String(localized: "comprobando…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .missing: missing
         case .loggedOut: login
-        case .unavailable(let detail): "no se pudo ejecutar: \(detail)"
+        case .unavailable(let detail): String(localized: "no se pudo ejecutar: \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .ready: ready
         }
     }
@@ -279,17 +338,17 @@ private struct PermissionsSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Fuentes de audio").font(.caption.bold())
+            Text(String(localized: "Fuentes de audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption.bold())
             PermissionRow(
-                name: "Micrófono",
-                detail: "Graba tu voz y los sonidos que lleguen a tu micrófono.",
+                name: String(localized: "Micrófono", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                detail: String(localized: "Graba tu voz y los sonidos que lleguen a tu micrófono.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 granted: model.microphonePermissionGranted,
                 icon: "mic",
                 settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
             )
             PermissionRow(
-                name: "Audio del sistema",
-                detail: "Graba el audio de las apps y llamadas en tu Mac.",
+                name: String(localized: "Audio del sistema", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                detail: String(localized: "Graba el audio de las apps y llamadas en tu Mac.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 granted: model.screenPermissionGranted,
                 icon: "display",
                 settingsURL: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
@@ -314,13 +373,13 @@ private struct PermissionRow: View {
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.caption.weight(.medium))
-                Text(granted ? "Permitido · \(detail)" : "Se solicitará al iniciar · \(detail)")
+                Text(granted ? String(localized: "Permitido · \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Se solicitará al iniciar · \(detail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if !granted {
-                Button("Ajustes") {
+                Button(String(localized: "Ajustes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                     requestAccess?()
                     guard let url = URL(string: settingsURL) else { return }
                     NSWorkspace.shared.open(url)

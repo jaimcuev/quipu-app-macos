@@ -9,7 +9,7 @@ struct AudioMergeService: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .noSources: "No hay archivos de audio disponibles para unir."
+            case .noSources: String(localized: "No hay archivos de audio disponibles para unir.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }

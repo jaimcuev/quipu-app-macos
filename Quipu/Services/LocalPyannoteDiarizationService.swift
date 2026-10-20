@@ -34,16 +34,16 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
         cancellationToken: ProcessCancellationToken
     ) throws -> DiarizationResult {
         guard let systemAudioURL, FileManager.default.fileExists(atPath: systemAudioURL.path) else {
-            return result(transcript, .notNeeded, "La sesión no tiene audio del sistema para separar voces.")
+            return result(transcript, .notNeeded, String(localized: "La sesión no tiene audio del sistema para separar voces.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         guard transcript.segments.contains(where: { $0.speaker.localizedCaseInsensitiveContains("Hablante") }) else {
-            return result(transcript, .notNeeded, "La transcripción ya no contiene etiquetas genéricas de hablante.")
+            return result(transcript, .notNeeded, String(localized: "La transcripción ya no contiene etiquetas genéricas de hablante.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         guard let pythonURL = RuntimeDiagnosticsService.pyannotePythonURL() else {
-            return result(transcript, .unavailable, "No se encontró el entorno local de pyannote.")
+            return result(transcript, .unavailable, String(localized: "No se encontró el entorno local de pyannote.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         guard let token = RuntimeDiagnosticsService.hfToken() else {
-            return result(transcript, .unavailable, "Falta el token de Hugging Face necesario para el modelo local.")
+            return result(transcript, .unavailable, String(localized: "Falta el token de Hugging Face necesario para el modelo local.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
 
         let folder = systemAudioURL.deletingLastPathComponent()
@@ -60,12 +60,12 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
             try preparation.prepare(inputURL: systemAudioURL, outputURL: inputURL)
             try Self.writeScriptIfNeeded()
         } catch {
-            return result(transcript, .failed, "No se pudo preparar el audio para identificar hablantes.")
+            return result(transcript, .failed, String(localized: "No se pudo preparar el audio para identificar hablantes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
 
         FileManager.default.createFile(atPath: logURL.path, contents: nil)
         guard let logHandle = try? FileHandle(forWritingTo: logURL) else {
-            return result(transcript, .failed, "No se pudo iniciar el registro de diarización.")
+            return result(transcript, .failed, String(localized: "No se pudo iniciar el registro de diarización.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         defer { try? logHandle.close() }
 
@@ -88,7 +88,7 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
             try process.waitUntilExit(timeout: Self.timeout)
         } catch {
             if cancellationToken.wasCancelled { throw CancellationError() }
-            return result(transcript, .failed, "Pyannote no pudo completar la identificación de hablantes.")
+            return result(transcript, .failed, String(localized: "Pyannote no pudo completar la identificación de hablantes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         if cancellationToken.wasCancelled { throw CancellationError() }
 
@@ -96,12 +96,12 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
               let data = try? Data(contentsOf: outputURL),
               let turns = try? JSONDecoder().decode([DiarizationTurn].self, from: data),
               !turns.isEmpty
-        else { return result(transcript, .noSpeakersDetected, "Pyannote no encontró voces separables en el audio del sistema.") }
+        else { return result(transcript, .noSpeakersDetected, String(localized: "Pyannote no encontró voces separables en el audio del sistema.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
 
         return result(
             Self.apply(turns: turns, to: transcript),
             .applied,
-            "Pyannote separó las voces detectadas localmente.",
+            String(localized: "Pyannote separó las voces detectadas localmente.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
             speakerCount: Set(turns.map(\.speaker)).count
         )
     }

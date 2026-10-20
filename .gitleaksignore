@@ -1,0 +1,13 @@
+# Reviewed false positives from historical graphify stat-index records.
+# Each detected value was verified against the cached file hashes, not credentials.
+# Exact fingerprints keep future changes to the same path subject to scanning.
+71576d042bc70ca070b84940bbb483b0dfcc8029:graphify-out/cache/stat-index.json:generic-api-key:1
+34b58b1a88f377dd4f9f0e0661973a606bcd4d07:graphify-out/cache/stat-index.json:generic-api-key:1
+5265be35cce1fc8db84491084bff11f22d34391f:graphify-out/cache/stat-index.json:generic-api-key:1
+b410badee35962abe586b95b656be1e7948e412d:graphify-out/cache/stat-index.json:generic-api-key:1
+295fd3846d7998409e96f7158f436c95e5c72453:graphify-out/cache/stat-index.json:generic-api-key:1
+d8c306eab6e8f88f2bc1354d73d3145bb77bdf2d:graphify-out/cache/stat-index.json:generic-api-key:1
+f4bd90aed2ad43df2fead751f021edf54f9cd7c9:graphify-out/cache/stat-index.json:generic-api-key:1
+f7dc2182ee01d4bd53d618c6fc6048f653193714:graphify-out/cache/stat-index.json:generic-api-key:1
+bef9f8c31e5afc31511be9fd1a732ceb79e43639:graphify-out/cache/stat-index.json:generic-api-key:1
+7cedb8a3dcc2a4eabf03abc394fabe3f2332a5d9:graphify-out/cache/stat-index.json:generic-api-key:1

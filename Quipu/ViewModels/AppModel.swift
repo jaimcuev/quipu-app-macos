@@ -8,16 +8,18 @@ import UniformTypeIdentifiers
 
 enum ProcessingStage: Equatable {
     case preparingSources
+    case finalizingLiveTranscript
     case transcribing
     case identifyingSpeakers
     case generatingReport
 
     var label: String {
         switch self {
-        case .preparingSources: "Preparando fuentes de audio…"
-        case .transcribing: "Transcribiendo audio…"
-        case .identifyingSpeakers: "Identificando hablantes…"
-        case .generatingReport: "Generando reporte…"
+        case .preparingSources: String(localized: "Preparando fuentes de audio…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .finalizingLiveTranscript: String(localized: "Cerrando la transcripción en vivo…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .transcribing: String(localized: "Transcribiendo audio…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .identifyingSpeakers: String(localized: "Identificando hablantes…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .generatingReport: String(localized: "Generando reporte…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 }
@@ -31,6 +33,92 @@ enum ProcessingStage: Equatable {
 @MainActor
 final class RecordingElapsedTimer: ObservableObject {
     @Published fileprivate(set) var value: TimeInterval = 0
+}
+
+/// A question about the meeting asked while it is being recorded. Answers are deliberately
+/// not saved: they are about that moment, and the transcript and reports cover the meeting.
+struct LiveQuestion: Identifiable, Equatable {
+    enum State: Equatable {
+        case pending
+        case answered(String)
+        case failed(String)
+    }
+
+    let id = UUID()
+    let question: String
+    let askedAt: TimeInterval
+    var state: State = .pending
+}
+
+/// The transcript streamed while recording, kept out of `AppModel` for the same reason as
+/// `RecordingElapsedTimer`: it changes several times per second and only the live panel shows it.
+@MainActor
+final class LiveTranscriptFeed: ObservableObject {
+    @Published private(set) var engine: String?
+    @Published private(set) var segments: [TranscriptSegment] = []
+    @Published private(set) var microphonePartial = ""
+    @Published private(set) var systemAudioPartial = ""
+    @Published private(set) var microphoneState: LiveTranscriptionState?
+    @Published private(set) var systemAudioState: LiveTranscriptionState?
+    @Published private(set) var microphoneUsage: (sent: TimeInterval, captured: TimeInterval) = (0, 0)
+    @Published private(set) var systemAudioUsage: (sent: TimeInterval, captured: TimeInterval) = (0, 0)
+    @Published private(set) var questions: [LiveQuestion] = []
+
+    var isActive: Bool { engine != nil }
+    /// Audio billed so far across both sources.
+    var sentSeconds: TimeInterval { microphoneUsage.sent + systemAudioUsage.sent }
+    var capturedSeconds: TimeInterval { max(microphoneUsage.captured, systemAudioUsage.captured) }
+
+    fileprivate func begin(engine: String) {
+        reset()
+        self.engine = engine
+    }
+
+    fileprivate func reset() {
+        engine = nil
+        segments = []
+        microphonePartial = ""
+        systemAudioPartial = ""
+        microphoneState = nil
+        systemAudioState = nil
+        microphoneUsage = (0, 0)
+        systemAudioUsage = (0, 0)
+        questions = []
+    }
+
+    fileprivate func add(_ question: LiveQuestion) {
+        questions.append(question)
+    }
+
+    fileprivate func resolve(_ id: UUID, as state: LiveQuestion.State) {
+        guard let index = questions.firstIndex(where: { $0.id == id }) else { return }
+        questions[index].state = state
+    }
+
+    fileprivate func handle(_ event: LiveTranscriptEvent, from source: CaptureSource) {
+        guard isActive else { return }
+        switch event {
+        case .partial(let text):
+            switch source {
+            case .microphone: microphonePartial = text
+            case .systemAudio: systemAudioPartial = text
+            }
+        case .committed(let segment):
+            // Sources commit independently; keep the merged list in time order.
+            let index = segments.lastIndex { $0.startTime <= segment.startTime }.map { $0 + 1 } ?? 0
+            segments.insert(segment, at: index)
+        case .stateChanged(let state):
+            switch source {
+            case .microphone: microphoneState = state
+            case .systemAudio: systemAudioState = state
+            }
+        case .usage(let sent, let captured):
+            switch source {
+            case .microphone: microphoneUsage = (sent, captured)
+            case .systemAudio: systemAudioUsage = (sent, captured)
+            }
+        }
+    }
 }
 
 @MainActor
@@ -61,9 +149,42 @@ final class AppModel: ObservableObject {
     @Published private(set) var processingStage: ProcessingStage?
     @Published var alertMessage: String?
     @Published var isPresentingRecordingSetup = false
-    @Published var keepAudioAfterProcessing = true
+    @Published var keepAudioAfterProcessing: Bool {
+        didSet { UserDefaults.standard.set(keepAudioAfterProcessing, forKey: "keepAudioAfterProcessing") }
+    }
+
+    var defaultRecordingOptions: RecordingOptions {
+        RecordingOptions(
+            transcriptionProvider: transcriptionProvider,
+            liveTranscriptionProvider: liveTranscriptionProvider,
+            liveTranscriptFinalization: liveTranscriptFinalization,
+            transcriptionLanguage: transcriptionLanguage,
+            keepAudioAfterProcessing: keepAudioAfterProcessing
+        )
+    }
     @Published var analysisProvider: MeetingAnalysisProvider {
         didSet { UserDefaults.standard.set(analysisProvider.rawValue, forKey: "analysisProvider") }
+    }
+    @Published var customCLIConfiguration: CustomCLIConfiguration {
+        didSet {
+            if let data = try? JSONEncoder().encode(customCLIConfiguration) {
+                UserDefaults.standard.set(data, forKey: CustomCLIConfiguration.defaultsKey)
+            }
+        }
+    }
+    /// Transcribes recorded files after the meeting (and live transcripts that came out incomplete).
+    @Published var transcriptionProvider: TranscriptionProvider {
+        didSet { UserDefaults.standard.set(transcriptionProvider.rawValue, forKey: "transcriptionProvider") }
+    }
+    /// `nil` turns live transcription off.
+    @Published var liveTranscriptionProvider: TranscriptionProvider? {
+        didSet { UserDefaults.standard.set(liveTranscriptionProvider?.rawValue ?? "", forKey: "liveTranscriptionProvider") }
+    }
+    @Published var liveTranscriptFinalization: LiveTranscriptFinalization {
+        didSet { UserDefaults.standard.set(liveTranscriptFinalization.rawValue, forKey: "liveTranscriptFinalization") }
+    }
+    @Published var transcriptionLanguage: TranscriptionLanguage {
+        didSet { UserDefaults.standard.set(transcriptionLanguage.rawValue, forKey: "transcriptionLanguage") }
     }
     @Published private(set) var reportTemplates: [ReportTemplate]
     @Published private(set) var projectContextHistory: [UUID: [ProjectContextDocument]]
@@ -71,13 +192,21 @@ final class AppModel: ObservableObject {
 
     let elapsedTimer = RecordingElapsedTimer()
     let audioLevels = RecordingAudioLevels()
+    let liveTranscript = LiveTranscriptFeed()
     private let audioLevelMonitor = AudioLevelMonitor()
     var elapsed: TimeInterval { elapsedTimer.value }
 
     private let repository: any MeetingRepository
     private let microphone: any AudioCaptureService
     private let systemAudio: any AudioCaptureService
-    private let processingPipeline: MeetingProcessingPipeline
+    private let transcriptionOverride: (any TranscriptionService)?
+    private let liveTranscriptionOverride: (any LiveTranscriptionService)?
+    private let diarization: any SpeakerDiarizationService
+    /// Off by default, like `importsFromICloud`, so tests and previews never stream audio to a
+    /// provider because of the user's saved settings.
+    private let allowsLiveTranscription: Bool
+    private var liveSessions: [CaptureSource: any LiveTranscriptionSession] = [:]
+    private var liveQuestionTasks: [UUID: Task<Void, Never>] = [:]
     private let audioMergeService = AudioMergeService()
     private let analysisOverride: (any MeetingAnalysisService)?
     private let exportService = ReportExportService()
@@ -96,6 +225,11 @@ final class AppModel: ObservableObject {
     /// Interrupted sessions can only come from a previous launch, so recovery (which checks the
     /// audio files of every session and may rewrite them) runs once instead of on every reload.
     private var hasRecoveredInterruptedSessions = false
+    /// Off by default so tests and previews never pull the user's real iPhone recordings.
+    private let importsFromICloud: Bool
+    private let iCloudInboxWatcher = ICloudInboxWatcher()
+    private var iCloudImportTask: Task<Void, Never>?
+    private var iCloudImportIsStale = false
     private var microphoneLastAudibleAt: Date?
     private var systemAudioLastAudibleAt: Date?
 
@@ -108,15 +242,35 @@ final class AppModel: ObservableObject {
         repository: any MeetingRepository = LocalMeetingRepository(),
         microphone: any AudioCaptureService = MicrophoneCaptureService(),
         systemAudio: any AudioCaptureService = SystemAudioCaptureService(),
-        transcription: any TranscriptionService = LocalWhisperTranscriptionService(),
+        transcription: (any TranscriptionService)? = nil,
+        liveTranscription: (any LiveTranscriptionService)? = nil,
         diarization: any SpeakerDiarizationService = LocalPyannoteDiarizationService(),
         analysis: (any MeetingAnalysisService)? = nil,
         projectStore: ProjectStore = ProjectStore(),
-        projectContextStore: ProjectContextStore = ProjectContextStore()
+        projectContextStore: ProjectContextStore = ProjectContextStore(),
+        importsFromICloud: Bool = false,
+        allowsLiveTranscription: Bool = false
     ) {
+        self.customCLIConfiguration = CustomCLIConfiguration.load()
+        self.importsFromICloud = importsFromICloud
+        self.allowsLiveTranscription = allowsLiveTranscription
+        let defaults = UserDefaults.standard
+        self.keepAudioAfterProcessing = defaults.object(forKey: "keepAudioAfterProcessing") as? Bool ?? true
         self.analysisProvider = MeetingAnalysisProvider(
-            rawValue: UserDefaults.standard.string(forKey: "analysisProvider") ?? "codex"
+            rawValue: defaults.string(forKey: "analysisProvider") ?? "codex"
         ) ?? .codex
+        self.transcriptionProvider = TranscriptionProvider(
+            rawValue: defaults.string(forKey: "transcriptionProvider") ?? ""
+        ) ?? .whisperLocal
+        self.liveTranscriptionProvider = TranscriptionProvider(
+            rawValue: defaults.string(forKey: "liveTranscriptionProvider") ?? ""
+        ).flatMap { $0.supportsLive ? $0 : nil }
+        self.liveTranscriptFinalization = LiveTranscriptFinalization(
+            rawValue: defaults.string(forKey: "liveTranscriptFinalization") ?? ""
+        ) ?? .useLive
+        self.transcriptionLanguage = TranscriptionLanguage(
+            rawValue: defaults.string(forKey: "transcriptionLanguage") ?? "es"
+        ) ?? .spanish
         self.reportTemplates = ReportTemplateStore().load()
         self.projectStore = projectStore
         self.projectContextStore = projectContextStore
@@ -126,7 +280,9 @@ final class AppModel: ObservableObject {
         self.repository = repository
         self.microphone = microphone
         self.systemAudio = systemAudio
-        self.processingPipeline = MeetingProcessingPipeline(transcription: transcription, diarization: diarization)
+        self.transcriptionOverride = transcription
+        self.liveTranscriptionOverride = liveTranscription
+        self.diarization = diarization
         self.analysisOverride = analysis
 
         let monitor = audioLevelMonitor
@@ -151,10 +307,10 @@ final class AppModel: ObservableObject {
         switch source {
         case .microphone:
             captureStatus.microphone = .failed
-            alertMessage = "El micrófono dejó de guardarse: \(message)"
+            alertMessage = String(localized: "El micrófono dejó de guardarse: \(message)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .systemAudio:
             captureStatus.systemAudio = .failed
-            alertMessage = "El audio del sistema dejó de guardarse: \(message)"
+            alertMessage = String(localized: "El audio del sistema dejó de guardarse: \(message)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
         Self.logger.error("Fallo de escritura de audio: \(message, privacy: .public)")
     }
@@ -176,7 +332,7 @@ final class AppModel: ObservableObject {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         guard !projects.contains(where: { $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
-            alertMessage = "Ya existe un proyecto con ese nombre."
+            alertMessage = String(localized: "Ya existe un proyecto con ese nombre.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         let clientName = clientName?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -192,7 +348,7 @@ final class AppModel: ObservableObject {
             projects = updatedProjects
             selectedProjectID = project.id
         } catch {
-            alertMessage = "No se pudo guardar el proyecto: \(error.localizedDescription)"
+            alertMessage = String(localized: "No se pudo guardar el proyecto: \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 
@@ -200,13 +356,13 @@ final class AppModel: ObservableObject {
         guard !project.isDefault else { return }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
-            alertMessage = "El nombre del proyecto no puede estar vacío."
+            alertMessage = String(localized: "El nombre del proyecto no puede estar vacío.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         guard !projects.contains(where: {
             $0.id != project.id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }) else {
-            alertMessage = "Ya existe un proyecto con ese nombre."
+            alertMessage = String(localized: "Ya existe un proyecto con ese nombre.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return }
@@ -218,7 +374,7 @@ final class AppModel: ObservableObject {
             try projectStore.persist(updated)
             projects = updated
         } catch {
-            alertMessage = "No se pudo actualizar el proyecto: \(error.localizedDescription)"
+            alertMessage = String(localized: "No se pudo actualizar el proyecto: \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 
@@ -248,7 +404,7 @@ final class AppModel: ObservableObject {
             try projectStore.persist(updated)
             projects = updated
         } catch {
-            alertMessage = "No se pudo guardar las secciones del proyecto: \(error.localizedDescription)"
+            alertMessage = String(localized: "No se pudo guardar las secciones del proyecto: \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 
@@ -317,7 +473,7 @@ final class AppModel: ObservableObject {
         var offset: TimeInterval = 0
         var segments: [TranscriptSegment] = []
         for session in sessions {
-            let label = "Llamada: \(session.title) · \(session.startedAt.formatted(date: .abbreviated, time: .omitted))"
+            let label = String(localized: "Llamada: \(session.title) · \(session.startedAt.appFormatted(date: .abbreviated, time: .omitted))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             segments.append(TranscriptSegment(startTime: offset, endTime: offset, speaker: "Sistema", text: label))
             let source = session.transcript?.segments ?? []
             segments += source.map { segment in
@@ -330,7 +486,7 @@ final class AppModel: ObservableObject {
             }
             offset += max(session.duration, source.last?.endTime ?? 0) + 1
         }
-        return MeetingTranscript(segments: segments, engine: "Contexto de proyecto")
+        return MeetingTranscript(segments: segments, engine: String(localized: "Contexto de proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
     }
 
     func move(_ session: MeetingSession, to project: MeetingProject) async {
@@ -347,6 +503,9 @@ final class AppModel: ObservableObject {
     }
 
     var isRecording: Bool { phase == .recording }
+
+    /// The meeting being recorded right now, whose detail view shows the live transcript.
+    var recordingSessionID: UUID? { phase == .recording ? currentSession?.id : nil }
 
     var isBusy: Bool {
         switch phase {
@@ -382,13 +541,41 @@ final class AppModel: ObservableObject {
     }
 
     private func message(for error: Error) -> String {
-        error is CancellationError ? "Cancelado por el usuario." : error.localizedDescription
+        error is CancellationError ? String(localized: "Cancelado por el usuario.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : error.localizedDescription
     }
 
     func launch() async {
         async let sessions: Void = reload()
         async let runtime: Void = refreshRuntimeStatus()
         _ = await (sessions, runtime)
+        if importsFromICloud {
+            iCloudInboxWatcher.start { [weak self] in self?.importFromICloud() }
+            importFromICloud()
+        }
+    }
+
+    /// Brings in recordings made on the iPhone. They arrive as "Lista para procesar", exactly
+    /// like a recording stopped on this Mac. Changes that land while an import is running are
+    /// picked up by one more pass instead of overlapping it.
+    private func importFromICloud() {
+        guard iCloudImportTask == nil else {
+            iCloudImportIsStale = true
+            return
+        }
+        let repository = repository
+        iCloudImportTask = Task { [weak self] in
+            let imported = await Task.detached(priority: .utility) { () -> [MeetingSession] in
+                guard let inbox = ICloudInbox.locate() else { return [] }
+                return await ICloudInboxImporter(inbox: inbox, repository: repository).importReady()
+            }.value
+            guard let self else { return }
+            if !imported.isEmpty { await self.reload() }
+            self.iCloudImportTask = nil
+            if self.iCloudImportIsStale {
+                self.iCloudImportIsStale = false
+                self.importFromICloud()
+            }
+        }
     }
 
     func refreshRuntimeStatus() async {
@@ -410,8 +597,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func startRecording(title: String, participants: [String], projectID: UUID? = nil) async {
+    func startRecording(
+        title: String,
+        participants: [String],
+        projectID: UUID? = nil,
+        options: RecordingOptions? = nil
+    ) async {
         guard phase == .idle || isFailure else { return }
+        let recordingOptions = options ?? defaultRecordingOptions
         audioLevelMonitor.reset()
         audioLevels.update(AudioLevels())
         phase = .preparing
@@ -425,16 +618,21 @@ final class AppModel: ObservableObject {
         captureStatus.systemAudio = systemAllowed ? .inactive : .unavailable
 
         guard microphoneAllowed || systemAllowed else {
-            phase = .failed("Quipu necesita al menos una fuente de audio disponible.")
+            phase = .failed(String(localized: "Quipu necesita al menos una fuente de audio disponible.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             return
         }
 
         var session = MeetingSession(
             projectID: projectID ?? selectedProjectID ?? MeetingProject.defaultID,
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Reunión \(Date.now.formatted(date: .abbreviated, time: .shortened))" : title,
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "Reunión \(Date.now.appFormatted(date: .abbreviated, time: .shortened))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : title,
             participants: participants,
+            recordingOptions: recordingOptions,
             speakerActivity: []
         )
+
+        let liveService = makeLiveTranscriptionService(options: recordingOptions)
+        if let liveService { liveTranscript.begin(engine: liveService.engineName) }
+        let echo = EchoReference()
 
         do {
             let folder = try await repository.create(session)
@@ -443,6 +641,7 @@ final class AppModel: ObservableObject {
             if microphoneAllowed {
                 do {
                     let name = "microphone.m4a"
+                    attachLiveTranscription(liveService, to: .microphone, speaker: "Tú", echo: echo)
                     try await microphone.startRecording(to: folder.appendingPathComponent(name))
                     session.microphoneFileName = name
                     session.microphoneStartedAt = .now
@@ -454,6 +653,7 @@ final class AppModel: ObservableObject {
                     microphoneLastAudibleAt = .now
                     startedSources += 1
                 } catch {
+                    detachLiveTranscription(from: .microphone)
                     captureStatus.microphone = .failed
                     alertMessage = error.localizedDescription
                 }
@@ -462,6 +662,7 @@ final class AppModel: ObservableObject {
             if systemAllowed {
                 do {
                     let name = "system-audio.m4a"
+                    attachLiveTranscription(liveService, to: .systemAudio, speaker: "Hablante 1", echo: echo)
                     try await systemAudio.startRecording(to: folder.appendingPathComponent(name))
                     session.systemAudioFileName = name
                     session.systemAudioStartedAt = .now
@@ -470,14 +671,16 @@ final class AppModel: ObservableObject {
                     systemAudioLastAudibleAt = .now
                     startedSources += 1
                 } catch {
+                    detachLiveTranscription(from: .systemAudio)
                     captureStatus.systemAudio = .failed
                     alertMessage = error.localizedDescription
                 }
             }
 
             guard startedSources > 0 else {
+                cancelLiveTranscription()
                 session.status = .failed
-                session.errorMessage = "No fue posible iniciar ninguna fuente de audio."
+                session.errorMessage = String(localized: "No fue posible iniciar ninguna fuente de audio.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 try await repository.save(session)
                 phase = .failed(session.errorMessage!)
                 await reload()
@@ -493,6 +696,7 @@ final class AppModel: ObservableObject {
             await reload()
             selection = session.id
         } catch {
+            cancelLiveTranscription()
             phase = .failed(error.localizedDescription)
         }
     }
@@ -515,6 +719,14 @@ final class AppModel: ObservableObject {
         async let micStop: Void = microphone.stopRecording()
         async let systemStop: Void = systemAudio.stopRecording()
         _ = await (micStop, systemStop)
+        microphone.bufferHandler = nil
+        systemAudio.bufferHandler = nil
+        var liveResult: (transcript: MeetingTranscript, isComplete: Bool, failure: String?)?
+        if !liveSessions.isEmpty {
+            phase = .processing
+            processingStage = .finalizingLiveTranscript
+            liveResult = await finishLiveTranscription()
+        }
         captureStatus = AudioCaptureStatus()
         audioLevelMonitor.reset()
         audioLevels.update(AudioLevels())
@@ -528,10 +740,182 @@ final class AppModel: ObservableObject {
         )
         currentSession = nil
         await saveIgnoringErrors(session)
-        phase = .idle
-        processingStage = nil
+
+        guard let liveResult else {
+            phase = .idle
+            processingStage = nil
+            await reload()
+            selection = session.id
+            return
+        }
+        // With live transcription on, the user expects a transcript as soon as they stop: use
+        // the streamed one, or transcribe the files right away when it has gaps or the user
+        // prefers the batch provider's quality.
+        let folder = repository.directory(for: session.id)
+        if !liveResult.transcript.segments.isEmpty, let data = try? JSONEncoder().encode(liveResult.transcript) {
+            try? data.write(to: folder.appendingPathComponent(Self.liveTranscriptFileName), options: .atomic)
+        }
+        let options = session.recordingOptions ?? defaultRecordingOptions
+        let usesLive = options.liveTranscriptFinalization == .useLive && liveResult.isComplete &&
+            !liveResult.transcript.segments.isEmpty
+        if !liveResult.isComplete {
+            alertMessage = String(localized: "La transcripción en vivo quedó incompleta", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) +
+                (liveResult.failure.map { " (\($0))" } ?? "") +
+                String(localized: ". Quipu transcribirá la grabación con \(options.transcriptionProvider.batchModelName).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+        var processingSession = session
+        processingSession.status = .processing
+        activeProcessingSessionID = processingSession.id
+        processingStage = usesLive ? .identifyingSpeakers : .transcribing
+        await saveIgnoringErrors(processingSession)
         await reload()
         selection = session.id
+        let pretranscribed = usesLive ? liveResult.transcript : nil
+        await withCancellableTask { [weak self] in
+            await self?.processSession(processingSession, sourceMode: .bothDeduplicated, pretranscribed: pretranscribed)
+        }
+    }
+
+    /// Kept next to the audio so a live transcript survives a failed or cancelled processing.
+    static let liveTranscriptFileName = "live-transcript.json"
+
+    private func makeLiveTranscriptionService(options: RecordingOptions) -> (any LiveTranscriptionService)? {
+        guard let provider = options.liveTranscriptionProvider, provider.supportsLive else { return nil }
+        if let liveTranscriptionOverride { return liveTranscriptionOverride }
+        guard allowsLiveTranscription else { return nil }
+        switch provider {
+        case .elevenLabs:
+            guard let apiKey = ElevenLabsAPI.apiKey() else {
+                alertMessage = String(localized: "La transcripción en vivo está activada, pero falta la API key de ElevenLabs. ", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) +
+                    String(localized: "La reunión se graba igual y podrás transcribirla al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                return nil
+            }
+            return ElevenLabsRealtimeTranscriptionService(apiKey: apiKey, language: options.transcriptionLanguage)
+        case .whisperLocal:
+            return nil
+        }
+    }
+
+    private func attachLiveTranscription(
+        _ service: (any LiveTranscriptionService)?,
+        to source: CaptureSource,
+        speaker: String,
+        echo: EchoReference
+    ) {
+        guard let service else { return }
+        // Only speech is streamed (both sources when they overlap), so the provider bills
+        // roughly the speaking time of each source instead of the whole meeting twice.
+        let session = VoiceGatedLiveTranscriptionSession(
+            service: service,
+            speaker: speaker,
+            role: source == .microphone ? .microphone : .systemAudio,
+            echo: echo
+        ) { [weak self] event in
+            Task { @MainActor in self?.handleLiveTranscriptEvent(event, from: source) }
+        }
+        let capture = source == .microphone ? microphone : systemAudio
+        capture.bufferHandler = { buffer in session.append(buffer) }
+        liveSessions[source] = session
+        session.start()
+    }
+
+    private func handleLiveTranscriptEvent(_ event: LiveTranscriptEvent, from source: CaptureSource) {
+        liveTranscript.handle(event, from: source)
+        if case .stateChanged(.failed(let message)) = event, phase == .recording {
+            alertMessage = String(localized: "La transcripción en vivo se detuvo: \(message) La grabación continúa y se transcribirá al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+    }
+
+    private func detachLiveTranscription(from source: CaptureSource) {
+        (source == .microphone ? microphone : systemAudio).bufferHandler = nil
+        liveSessions.removeValue(forKey: source)?.cancel()
+        if liveSessions.isEmpty { liveTranscript.reset() }
+    }
+
+    private func cancelLiveTranscription() {
+        liveQuestionTasks.values.forEach { $0.cancel() }
+        liveQuestionTasks = [:]
+        detachLiveTranscription(from: .microphone)
+        detachLiveTranscription(from: .systemAudio)
+    }
+
+    /// Answers a question about the meeting so far with the selected report provider. The
+    /// recording keeps going; several questions can be in flight at once.
+    func askLiveQuestion(_ text: String) {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty, phase == .recording, var snapshot = currentSession, liveTranscript.isActive else { return }
+        var entry = LiveQuestion(question: question, askedAt: elapsed)
+        guard !liveTranscript.segments.isEmpty else {
+            entry.state = .failed(String(localized: "Todavía no hay texto transcrito para responder.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            liveTranscript.add(entry)
+            return
+        }
+        liveTranscript.add(entry)
+        snapshot.duration = elapsed
+        let transcript = MeetingTranscript(segments: liveTranscript.segments, engine: liveTranscript.engine ?? "")
+        let template = ReportPromptKit.liveQuestionTemplate(
+            question: question,
+            projectContext: projectContext(for: project(for: snapshot)).map(Self.contextText)
+        )
+        let service = analysisService(for: analysisProvider)
+        let id = entry.id
+        liveQuestionTasks[id] = Task { [weak self] in
+            let state: LiveQuestion.State
+            do {
+                let report = try await service.analyze(session: snapshot, transcript: transcript, template: template)
+                let answer = report.sections.first.map { $0.text.isEmpty ? $0.items.joined(separator: "\n") : $0.text } ?? ""
+                state = answer.isEmpty ? .failed(String(localized: "El proveedor no devolvió una respuesta.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) : .answered(answer)
+            } catch is CancellationError {
+                return
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            self?.liveTranscript.resolve(id, as: state)
+            self?.liveQuestionTasks[id] = nil
+        }
+    }
+
+    func copyText(_ text: String) {
+        exportService.copyText(text)
+    }
+
+    private static func contextText(_ document: ProjectContextDocument) -> String {
+        document.report.sections.map { section in
+            let body = section.kind == .text ? section.text : section.items.map { "- \($0)" }.joined(separator: "\n")
+            return "\(section.title):\n\(body)"
+        }
+        .joined(separator: "\n\n")
+    }
+
+    private func finishLiveTranscription() async -> (transcript: MeetingTranscript, isComplete: Bool, failure: String?) {
+        liveQuestionTasks.values.forEach { $0.cancel() }
+        liveQuestionTasks = [:]
+        let sessions = liveSessions
+        liveSessions = [:]
+        let engine = liveTranscript.engine ?? String(localized: "Transcripción en vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        var segments: [TranscriptSegment] = []
+        var isComplete = true
+        var failures: [String] = []
+        await withTaskGroup(of: LiveTranscriptionOutcome.self) { group in
+            for session in sessions.values {
+                group.addTask { await session.finish() }
+            }
+            for await outcome in group {
+                segments += outcome.segments
+                isComplete = isComplete && outcome.isComplete
+                if let failure = outcome.failure { failures.append(failure) }
+            }
+        }
+        liveTranscript.reset()
+        segments.sort { lhs, rhs in
+            if lhs.startTime == rhs.startTime { return lhs.speaker < rhs.speaker }
+            return lhs.startTime < rhs.startTime
+        }
+        return (
+            MeetingTranscript(segments: segments, engine: engine),
+            isComplete,
+            failures.isEmpty ? nil : failures.joined(separator: " ")
+        )
     }
 
     func toggleMicrophoneCapture() async {
@@ -570,7 +954,7 @@ final class AppModel: ObservableObject {
     func retranscribe(_ session: MeetingSession, using sourceMode: TranscriptSourceMode = .bothDeduplicated) async {
         guard phase == .idle || isFailure else { return }
         guard session.microphoneFileName != nil || session.systemAudioFileName != nil else {
-            alertMessage = "Esta sesión ya no conserva archivos de audio para volver a transcribir."
+            alertMessage = String(localized: "Esta sesión ya no conserva archivos de audio para volver a transcribir.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         var processingSession = session
@@ -606,13 +990,13 @@ final class AppModel: ObservableObject {
             Self.existingAudioURL(named: session.systemAudioFileName, in: folder)
         }
         guard !microphoneURLs.isEmpty || !systemURLs.isEmpty else {
-            alertMessage = "Las grabaciones seleccionadas ya no conservan audio utilizable."
+            alertMessage = String(localized: "Las grabaciones seleccionadas ya no conservan audio utilizable.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
 
         var merged = MeetingSession(
             projectID: first.projectID ?? selectedProjectID ?? MeetingProject.defaultID,
-            title: "\(parts[0].title) + \(parts[1].title)",
+            title: String(localized: "\(parts[0].title) + \(parts[1].title)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
             startedAt: parts[0].startedAt,
             duration: parts.reduce(0) { $0 + $1.duration },
             participants: Array(Set(parts.flatMap(\.participants))).sorted(),
@@ -658,7 +1042,7 @@ final class AppModel: ObservableObject {
     func generateReports(_ session: MeetingSession, templates: [ReportTemplate], provider: MeetingAnalysisProvider? = nil) async {
         guard phase == .idle || isFailure else { return }
         guard let transcript = session.transcript else {
-            alertMessage = "Esta sesión todavía no tiene una transcripción para generar el reporte."
+            alertMessage = String(localized: "Esta sesión todavía no tiene una transcripción para generar el reporte.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         guard !templates.isEmpty else { return }
@@ -718,14 +1102,14 @@ final class AppModel: ObservableObject {
                         wasCancelled = true
                         group.cancelAll()
                     case .failure(let error):
-                        failures.append("\(template.name): \(error.localizedDescription)")
+                        failures.append(String(localized: "\(template.name): \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     }
                     if !wasCancelled { enqueueNext() }
                 }
             }
         }
         processingSession.status = wasCancelled ? .failed : .completed
-        if wasCancelled { processingSession.errorMessage = "Generación de reportes cancelada." }
+        if wasCancelled { processingSession.errorMessage = String(localized: "Generación de reportes cancelada.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
         await saveIgnoringErrors(processingSession)
         activeProcessingSessionID = nil
         phase = .idle
@@ -805,7 +1189,7 @@ final class AppModel: ObservableObject {
 
     func importAudio() async {
         guard !isBusy else {
-            alertMessage = "Espera a que termine la grabación o el procesamiento actual."
+            alertMessage = String(localized: "Espera a que termine la grabación o el procesamiento actual.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
 
@@ -813,8 +1197,11 @@ final class AppModel: ObservableObject {
         panel.allowedContentTypes = [.audio]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = "El audio se transcribirá localmente. Después podrás elegir una o varias plantillas para generar reportes."
-        panel.prompt = "Importar audio"
+        panel.message = (transcriptionProvider.isCloud
+            ? String(localized: "El audio se enviará a \(transcriptionProvider.vendorName) para transcribirlo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            : String(localized: "El audio se transcribirá localmente.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) +
+            String(localized: " Después podrás elegir una o varias plantillas para generar reportes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        panel.prompt = String(localized: "Importar audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         guard panel.runModal() == .OK, let sourceURL = panel.url else { return }
 
         let hasScopedAccess = sourceURL.startAccessingSecurityScopedResource()
@@ -858,7 +1245,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func processSession(_ originalSession: MeetingSession, sourceMode: TranscriptSourceMode) async {
+    private func processSession(
+        _ originalSession: MeetingSession,
+        sourceMode: TranscriptSourceMode,
+        pretranscribed: MeetingTranscript? = nil
+    ) async {
         var session = originalSession
         do {
             try await repository.save(session)
@@ -884,7 +1275,8 @@ final class AppModel: ObservableObject {
                 throw AudioValidationError.noUsableAudio
             }
             try await repository.save(session)
-            let result = try await processingPipeline.run(
+            let pipeline = MeetingProcessingPipeline(transcription: transcriptionService(options: session.recordingOptions), diarization: diarization)
+            let result = try await pipeline.run(
                 microphoneURL: microphoneURL,
                 systemAudioURL: systemURL,
                 duration: session.duration,
@@ -892,6 +1284,7 @@ final class AppModel: ObservableObject {
                 systemAudioStartOffset: session.systemAudioStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
                 sourceMode: sourceMode,
                 speakerActivity: session.speakerActivity ?? [],
+                pretranscribed: pretranscribed,
                 onStageChange: { [weak self] stage in self?.processingStage = stage }
             )
             session.transcript = result.transcript
@@ -901,7 +1294,7 @@ final class AppModel: ObservableObject {
             session.status = .completed
             try await repository.save(session)
 
-            if !keepAudioAfterProcessing {
+            if !(session.recordingOptions?.keepAudioAfterProcessing ?? keepAudioAfterProcessing) {
                 for url in [microphoneURL, systemURL].compactMap({ $0 }) {
                     try? FileManager.default.removeItem(at: url)
                 }
@@ -949,7 +1342,7 @@ final class AppModel: ObservableObject {
     func rename(_ session: MeetingSession, to title: String) async {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else {
-            alertMessage = "El título de la llamada no puede estar vacío."
+            alertMessage = String(localized: "El título de la llamada no puede estar vacío.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         guard title != session.title else { return }
@@ -994,7 +1387,7 @@ final class AppModel: ObservableObject {
     func editTranscriptSegment(in session: MeetingSession, id: UUID, text: String) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            alertMessage = "El texto del segmento no puede estar vacío."
+            alertMessage = String(localized: "El texto del segmento no puede estar vacío.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         await mutateTranscript(in: session) { transcript in
@@ -1123,8 +1516,8 @@ final class AppModel: ObservableObject {
     }
 
     func copyErrorMessage(for session: MeetingSession) {
-        let message = session.errorMessage ?? "No se pudo completar el procesamiento de esta reunión."
-        exportService.copyText("Quipu – detalle de error\nReunión: \(session.title)\nEstado: \(session.status.label)\n\n\(message)")
+        let message = session.errorMessage ?? String(localized: "No se pudo completar el procesamiento de esta reunión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        exportService.copyText(String(localized: "Quipu – detalle de error\nReunión: \(session.title)\nEstado: \(session.status.label)\n\n\(message)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
     }
 
     func saveReportTemplate(_ template: ReportTemplate) {
@@ -1157,7 +1550,7 @@ final class AppModel: ObservableObject {
         case noUsableAudio
 
         var errorDescription: String? {
-            "No se encontró ninguna pista de audio válida. Revisa los archivos de la sesión antes de reintentar."
+            String(localized: "No se encontró ninguna pista de audio válida. Revisa los archivos de la sesión antes de reintentar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 
@@ -1198,6 +1591,24 @@ final class AppModel: ObservableObject {
         return results
     }
 
+    func transcriptionIsReady(for provider: TranscriptionProvider) -> Bool {
+        switch provider {
+        case .whisperLocal: runtimeStatus.whisperReady
+        case .elevenLabs: ElevenLabsAPI.isConfigured
+        }
+    }
+
+    private func transcriptionService(options: RecordingOptions?) -> any TranscriptionService {
+        if let transcriptionOverride { return transcriptionOverride }
+        let options = options ?? defaultRecordingOptions
+        switch options.transcriptionProvider {
+        case .whisperLocal:
+            return LocalWhisperTranscriptionService()
+        case .elevenLabs:
+            return ElevenLabsTranscriptionService(apiKey: ElevenLabsAPI.apiKey(), language: options.transcriptionLanguage)
+        }
+    }
+
     private func analysisService(for provider: MeetingAnalysisProvider) -> any MeetingAnalysisService {
         if let analysisOverride { return analysisOverride }
         switch provider {
@@ -1207,6 +1618,8 @@ final class AppModel: ObservableObject {
             return ClaudeCLIMeetingAnalysisService()
         case .bob:
             return BobShellMeetingAnalysisService()
+        case .custom:
+            return CustomCLIMeetingAnalysisService(configuration: customCLIConfiguration)
         }
     }
 
@@ -1251,10 +1664,10 @@ final class AppModel: ObservableObject {
             case .recording:
                 if hasAudio {
                     session.status = .readyToProcess
-                    session.errorMessage = "La grabación se interrumpió antes de cerrarse. Revisa el audio y vuelve a procesarla."
+                    session.errorMessage = String(localized: "La grabación se interrumpió antes de cerrarse. Revisa el audio y vuelve a procesarla.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 } else {
                     session.status = .failed
-                    session.errorMessage = "La grabación se interrumpió y no se encontró un archivo de audio recuperable."
+                    session.errorMessage = String(localized: "La grabación se interrumpió y no se encontró un archivo de audio recuperable.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 }
             case .processing:
                 if session.transcript != nil {
@@ -1265,10 +1678,10 @@ final class AppModel: ObservableObject {
                     session.errorMessage = nil
                 } else if hasAudio {
                     session.status = .readyToProcess
-                    session.errorMessage = "El procesamiento se interrumpió. El audio quedó guardado y puedes reintentarlo."
+                    session.errorMessage = String(localized: "El procesamiento se interrumpió. El audio quedó guardado y puedes reintentarlo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 } else {
                     session.status = .failed
-                    session.errorMessage = "El procesamiento se interrumpió y no se encontró audio ni transcripción para recuperar."
+                    session.errorMessage = String(localized: "El procesamiento se interrumpió y no se encontró audio ni transcripción para recuperar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 }
             case .completed where session.errorMessage == legacyRecoveredTranscriptMessage:
                 // Clean up the informational recovery message saved by older builds.
@@ -1349,16 +1762,16 @@ final class AppModel: ObservableObject {
         if captureStatus.microphone == .recording,
            let lastAudible = microphoneLastAudibleAt,
            now.timeIntervalSince(lastAudible) >= Self.silenceAlertThreshold {
-            silentSources.append("micrófono")
+            silentSources.append(String(localized: "micrófono", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         if captureStatus.systemAudio == .recording,
            let lastAudible = systemAudioLastAudibleAt,
            now.timeIntervalSince(lastAudible) >= Self.silenceAlertThreshold {
-            silentSources.append("audio del sistema")
+            silentSources.append(String(localized: "audio del sistema", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         let warning = silentSources.isEmpty
             ? nil
-            : "No se detecta señal audible en \(silentSources.joined(separator: " y ")) desde hace más de un minuto."
+            : String(localized: "No se detecta señal audible en \(silentSources.joined(separator: String(localized: " y ", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))) desde hace más de un minuto.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         if captureSilenceWarning != warning { captureSilenceWarning = warning }
     }
 

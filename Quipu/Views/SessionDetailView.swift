@@ -17,6 +17,14 @@ struct SessionDetailView: View {
         case transcript = "Transcripción"
         case audio = "Audio"
 
+        var title: String {
+            switch self {
+            case .report: String(localized: "Reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .transcript: String(localized: "Transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .audio: String(localized: "Audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            }
+        }
+
         var systemImage: String {
             switch self {
             case .report: "doc.text"
@@ -32,41 +40,50 @@ struct SessionDetailView: View {
             Divider()
 
             Group {
-                switch tab {
-                case .report:
-                    ReportContent(
-                        session: session,
-                        processingStage: model.processingStage,
-                        retranscribe: { showingSourcePicker = true },
-                        generateReport: { showingReportPicker = true },
-                        showTranscript: { tab = .transcript },
-                        cancelProcessing: { model.cancelProcessing() },
-                        openFolder: { model.openFolder(session) },
-                        copyError: { model.copyErrorMessage(for: session) }
+                if model.recordingSessionID == session.id, model.liveTranscript.isActive {
+                    LiveTranscriptPanel(
+                        feed: model.liveTranscript,
+                        providerName: model.analysisProvider.name,
+                        ask: { model.askLiveQuestion($0) },
+                        copy: { model.copyText($0) }
                     )
-                case .transcript:
-                    TranscriptContent(
-                        transcript: session.transcript,
-                        diarizationStatus: session.diarizationStatus,
-                        diarizationDetail: session.diarizationDetail,
-                        detectedSpeakerCount: session.detectedSpeakerCount,
-                        searchText: $transcriptSearch,
-                        speakerChoices: speakerChoices,
-                        canUndo: model.canUndoTranscript(in: session),
-                        canRedo: model.canRedoTranscript(in: session),
-                        editSegment: { segment, text in
-                            Task { await model.editTranscriptSegment(in: session, id: segment.id, text: text) }
-                        },
-                        undo: { Task { await model.undoTranscriptEdit(in: session) } },
-                        redo: { Task { await model.redoTranscriptEdit(in: session) } },
-                        copyTranscript: { model.copyTranscript(session) },
-                        copySegment: { segment in model.copyTranscriptSegment(segment) },
-                        processRecording: { showingSourcePicker = true }
-                    ) { from, to in
-                        Task { await model.renameSpeaker(in: session, from: from, to: to) }
+                } else {
+                    switch tab {
+                    case .report:
+                        ReportContent(
+                            session: session,
+                            processingStage: model.processingStage,
+                            retranscribe: { showingSourcePicker = true },
+                            generateReport: { showingReportPicker = true },
+                            showTranscript: { tab = .transcript },
+                            cancelProcessing: { model.cancelProcessing() },
+                            openFolder: { model.openFolder(session) },
+                            copyError: { model.copyErrorMessage(for: session) }
+                        )
+                    case .transcript:
+                        TranscriptContent(
+                            transcript: session.transcript,
+                            diarizationStatus: session.diarizationStatus,
+                            diarizationDetail: session.diarizationDetail,
+                            detectedSpeakerCount: session.detectedSpeakerCount,
+                            searchText: $transcriptSearch,
+                            speakerChoices: speakerChoices,
+                            canUndo: model.canUndoTranscript(in: session),
+                            canRedo: model.canRedoTranscript(in: session),
+                            editSegment: { segment, text in
+                                Task { await model.editTranscriptSegment(in: session, id: segment.id, text: text) }
+                            },
+                            undo: { Task { await model.undoTranscriptEdit(in: session) } },
+                            redo: { Task { await model.redoTranscriptEdit(in: session) } },
+                            copyTranscript: { model.copyTranscript(session) },
+                            copySegment: { segment in model.copyTranscriptSegment(segment) },
+                            processRecording: { showingSourcePicker = true }
+                        ) { from, to in
+                            Task { await model.renameSpeaker(in: session, from: from, to: to) }
+                        }
+                    case .audio:
+                        AudioContent(session: session) { model.openFolder(session) }
                     }
-                case .audio:
-                    AudioContent(session: session) { model.openFolder(session) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -88,24 +105,24 @@ struct SessionDetailView: View {
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Contenido", selection: $tab) {
+                Picker(String(localized: "Contenido", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $tab) {
                     ForEach(DetailTab.allCases, id: \.self) {
-                        Label($0.rawValue, systemImage: $0.systemImage).tag($0)
+                        Label($0.title, systemImage: $0.systemImage).tag($0)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .labelStyle(.iconOnly)
                 .frame(width: 120)
-                .help("Cambiar entre reportes, transcripción y audio")
+                .help(String(localized: "Cambiar entre reportes, transcripción y audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
             ToolbarItemGroup {
                 Button {
                     showingSourcePicker = true
                 } label: {
                     Label(
-                        session.status == .readyToProcess ? "Procesar grabación" :
-                            (session.transcript == nil ? "Transcribir y generar" : "Reprocesar audio"),
+                        session.status == .readyToProcess ? String(localized: "Procesar grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) :
+                            (session.transcript == nil ? String(localized: "Transcribir y generar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Reprocesar audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)),
                         systemImage: "waveform.and.mic"
                     )
                 }
@@ -114,44 +131,44 @@ struct SessionDetailView: View {
                     (session.microphoneFileName == nil && session.systemAudioFileName == nil)
                 )
                 .help(session.status == .readyToProcess
-                    ? "Procesar esta grabación ahora"
-                    : (session.transcript == nil ? "Elegir las pistas para transcribir" : "Elegir las pistas y limpiar duplicados"))
+                    ? String(localized: "Procesar esta grabación ahora", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                    : (session.transcript == nil ? String(localized: "Elegir las pistas para transcribir", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Elegir las pistas y limpiar duplicados", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)))
 
                 Button {
                     showingReportPicker = true
                 } label: {
-                    Label("Generar reportes", systemImage: "doc.badge.plus")
+                    Label(String(localized: "Generar reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.badge.plus")
                 }
                 .disabled(model.isBusy || session.transcript == nil)
-                .help("Elegir plantillas para generar nuevos reportes")
+                .help(String(localized: "Elegir plantillas para generar nuevos reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
 
                 Menu {
-                    Button("Reporte Markdown…") { model.exportReport(session) }
+                    Button(String(localized: "Reporte Markdown…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.exportReport(session) }
                         .disabled(session.reportRecords.isEmpty)
-                    Button("Transcripción de texto…") { model.exportTranscript(session) }
+                    Button(String(localized: "Transcripción de texto…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.exportTranscript(session) }
                         .disabled(session.transcript == nil)
-                    Button("Subtítulos SRT…") { model.exportSubtitles(session) }
+                    Button(String(localized: "Subtítulos SRT…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.exportSubtitles(session) }
                         .disabled(session.transcript == nil)
-                    Button("Imprimir / Guardar como PDF…") { model.printReport(session) }
+                    Button(String(localized: "Imprimir / Guardar como PDF…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.printReport(session) }
                         .disabled(session.reportRecords.isEmpty)
                     Divider()
-                    Button("Copiar reporte") { model.copyReport(session) }
+                    Button(String(localized: "Copiar reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.copyReport(session) }
                         .disabled(session.reportRecords.isEmpty)
                 } label: {
-                    Label("Exportar", systemImage: "square.and.arrow.up")
+                    Label(String(localized: "Exportar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "square.and.arrow.up")
                 }
-                .help("Exportar reporte, transcripción o subtítulos")
+                .help(String(localized: "Exportar reporte, transcripción o subtítulos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
 
                 Menu {
-                    Button("Abrir carpeta") { model.openFolder(session) }
+                    Button(String(localized: "Abrir carpeta", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.openFolder(session) }
 
-                    Button("Editar título…") { showingRenameSheet = true }
+                    Button(String(localized: "Editar título…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { showingRenameSheet = true }
                         .disabled(model.isBusy)
-                    Button("Unir con otra grabación…", systemImage: "rectangle.2.swap") {
+                    Button(String(localized: "Unir con otra grabación…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "rectangle.2.swap") {
                         showingMergePicker = true
                     }
                     .disabled(model.isBusy || model.mergeCandidates(for: session).isEmpty)
-                    Menu("Mover a proyecto") {
+                    Menu(String(localized: "Mover a proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                         ForEach(model.projects) { project in
                             Button {
                                 Task { await model.move(session, to: project) }
@@ -165,28 +182,28 @@ struct SessionDetailView: View {
                         }
                     }
                     .disabled(model.isBusy)
-                    Button("Gestionar hablantes…") { showingSpeakerManager = true }
+                    Button(String(localized: "Gestionar hablantes…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { showingSpeakerManager = true }
                         .disabled(session.transcript == nil)
                     Divider()
-                    Button("Eliminar permanentemente", role: .destructive) {
+                    Button(String(localized: "Eliminar permanentemente", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
                         confirmDelete = true
                     }
                 } label: {
-                    Label("Más", systemImage: "ellipsis.circle")
+                    Label(String(localized: "Más", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "ellipsis.circle")
                 }
-                .help("Más acciones")
+                .help(String(localized: "Más acciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
         }
         .confirmationDialog(
-            "¿Eliminar esta reunión permanentemente?",
+            String(localized: "¿Eliminar esta reunión permanentemente?", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
-            Button("Eliminar reunión", role: .destructive) {
+            Button(String(localized: "Eliminar reunión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
                 Task { await model.delete(session) }
             }
         } message: {
-            Text("Se eliminarán los reportes, la transcripción y los archivos de audio. Esta acción no se puede deshacer.")
+            Text(String(localized: "Se eliminarán los reportes, la transcripción y los archivos de audio. Esta acción no se puede deshacer.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         .sheet(isPresented: $showingSpeakerManager) {
             SpeakerManagerSheet(speakers: speakerChoices) { mapping in
@@ -221,15 +238,15 @@ private struct MergeRecordingPickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Unir grabaciones").font(.title2.bold())
-            Text("Se creará una nueva reunión con las pistas en orden cronológico. Las dos grabaciones originales se conservan.")
+            Text(String(localized: "Unir grabaciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "Se creará una nueva reunión con las pistas en orden cronológico. Las dos grabaciones originales se conservan.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
-            Text("Primera parte: \(source.title)")
+            Text(String(localized: "Primera parte: \(source.title)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .font(.callout.weight(.medium))
             List(candidates, selection: $selectedID) { candidate in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(candidate.title)
-                    Text("\(candidate.startedAt.formatted(date: .abbreviated, time: .shortened)) · \(candidate.duration.clock)")
+                    Text(String(localized: "\(candidate.startedAt.appFormatted(date: .abbreviated, time: .shortened)) · \(candidate.duration.clock)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -238,8 +255,8 @@ private struct MergeRecordingPickerSheet: View {
             .frame(height: 180)
             HStack {
                 Spacer()
-                Button("Cancelar") { dismiss() }
-                Button("Unir grabaciones") {
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Unir grabaciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                     guard let selected = candidates.first(where: { $0.id == selectedID }) else { return }
                     dismiss()
                     merge(selected)
@@ -261,10 +278,10 @@ private struct TranscriptSourcePickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Reprocesar audio").font(.title2.bold())
-            Text("Elige qué pistas usar. Tus archivos originales no se modifican.")
+            Text(String(localized: "Reprocesar audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "Elige qué pistas usar. Tus archivos originales no se modifican.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
-            Picker("Fuentes", selection: $selection) {
+            Picker(String(localized: "Fuentes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $selection) {
                 ForEach(availableModes) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -273,8 +290,8 @@ private struct TranscriptSourcePickerSheet: View {
             Text(selection.detail).font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancelar") { dismiss() }
-                Button("Reprocesar") {
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Reprocesar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                     dismiss()
                     process(selection)
                 }
@@ -303,7 +320,7 @@ private struct SessionHeader: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(session.startedAt.formatted(date: .long, time: .shortened))
+                Text(session.startedAt.appFormatted(date: .long, time: .shortened))
                     .foregroundStyle(.secondary)
                 HStack(spacing: 14) {
                     Label(session.duration.clock, systemImage: "clock")
@@ -330,7 +347,218 @@ private struct SessionHeader: View {
     }
 
     private var participantsText: String {
-        session.participants.isEmpty ? "Sin participantes" : session.participants.formatted()
+        session.participants.isEmpty ? String(localized: "Sin participantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : session.participants.formatted()
+    }
+}
+
+/// The transcript streamed while this meeting is being recorded. Committed phrases are final
+/// for the session; the italic lines are what each source is saying right now. Questions
+/// about the meeting so far are answered by the report provider and discarded on stop.
+private struct LiveTranscriptPanel: View {
+    @ObservedObject var feed: LiveTranscriptFeed
+    let providerName: String
+    let ask: (String) -> Void
+    let copy: (String) -> Void
+    @State private var search = ""
+    @State private var question = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            transcript
+            Divider()
+            questions
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "dot.radiowaves.left.and.right")
+                .foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "Transcripción en vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+                if let engine = feed.engine {
+                    Text(feed.capturedSeconds > 0
+                        ? String(localized: "\(engine) · audio enviado \(feed.sentSeconds.clock) de \(feed.capturedSeconds.clock) grabados", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                        : engine)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help(String(localized: "Solo se envían los tramos con voz de cada fuente; el proveedor cobra por el audio enviado.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                }
+            }
+            Spacer()
+            TextField(String(localized: "Buscar en lo dicho", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $search)
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 200)
+            sourceState(String(localized: "Micrófono", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "mic", state: feed.microphoneState)
+            sourceState(String(localized: "Sistema", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "speaker.wave.2", state: feed.systemAudioState)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+    }
+
+    private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private var visibleSegments: [TranscriptSegment] {
+        guard isSearching else { return feed.segments }
+        let term = search.trimmingCharacters(in: .whitespaces)
+        return feed.segments.filter {
+            $0.text.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil ||
+                $0.speaker.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+    }
+
+    private var transcript: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if isSearching {
+                        Text(visibleSegments.isEmpty ? String(localized: "Sin coincidencias", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "\(visibleSegments.count) coincidencias", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if feed.segments.isEmpty && feed.microphonePartial.isEmpty && feed.systemAudioPartial.isEmpty {
+                        Text(String(localized: "Esperando que alguien hable…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.top, 40)
+                    }
+                    ForEach(visibleSegments) { segment in
+                        line(speaker: segment.speaker, time: segment.startTime.timestamp, text: segment.text)
+                    }
+                    if !isSearching {
+                        if !feed.microphonePartial.isEmpty {
+                            line(speaker: "Tú", time: nil, text: feed.microphonePartial, isPartial: true)
+                        }
+                        if !feed.systemAudioPartial.isEmpty {
+                            line(speaker: "Hablante 1", time: nil, text: feed.systemAudioPartial, isPartial: true)
+                        }
+                    }
+                    Color.clear.frame(height: 1).id(Self.bottomID)
+                }
+                .padding(20)
+                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: feed.segments.count) { followIfLive(proxy) }
+            .onChange(of: feed.microphonePartial) { followIfLive(proxy) }
+            .onChange(of: feed.systemAudioPartial) { followIfLive(proxy) }
+        }
+    }
+
+    private func followIfLive(_ proxy: ScrollViewProxy) {
+        guard !isSearching else { return }
+        proxy.scrollTo(Self.bottomID, anchor: .bottom)
+    }
+
+    private var questions: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !feed.questions.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(feed.questions) { item in
+                                questionCard(item).id(item.id)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 240)
+                    .onChange(of: feed.questions.count) {
+                        if let last = feed.questions.last { proxy.scrollTo(last.id, anchor: .bottom) }
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                TextField(String(localized: "Pregunta sobre la reunión: ¿qué se acordó?, ¿qué preguntó Ana?…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $question)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(submit)
+                Button(String(localized: "Preguntar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: submit)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            Text(String(localized: "Responde \(providerName) con lo transcrito hasta ahora y el contexto del proyecto. Las respuestas se descartan al detener la grabación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(maxWidth: 820)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func submit() {
+        let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        ask(text)
+        question = ""
+    }
+
+    private func questionCard(_ item: LiveQuestion) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.question).fontWeight(.semibold)
+                Spacer()
+                Text(item.askedAt.clock).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            switch item.state {
+            case .pending:
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(String(localized: "Consultando…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
+                }
+            case .answered(let answer):
+                Text(answer).textSelection(.enabled)
+                Button(String(localized: "Copiar respuesta", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { copy(answer) }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+            case .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .font(.callout)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private static let bottomID = "live-transcript-bottom"
+
+    private func line(speaker: String, time: String?, text: String, isPartial: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(speaker).font(.caption.weight(.semibold))
+                if let time {
+                    Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+            }
+            Text(text)
+                .italic(isPartial)
+                .foregroundStyle(isPartial ? .secondary : .primary)
+                .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func sourceState(_ title: String, systemImage: String, state: LiveTranscriptionState?) -> some View {
+        if let state {
+            Label(state.label, systemImage: systemImage)
+                .font(.caption)
+                .foregroundStyle(color(for: state))
+                .lineLimit(1)
+                .help(String(localized: "\(title): \(state.label)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+        }
+    }
+
+    private func color(for state: LiveTranscriptionState) -> Color {
+        switch state {
+        case .live: .green
+        case .connecting, .reconnecting: .orange
+        case .failed: .red
+        case .finished: .secondary
+        }
     }
 }
 
@@ -355,9 +583,9 @@ private struct ReportContent: View {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 8) {
                             HStack(spacing: 12) {
-                                Text("Reporte")
+                                Text(String(localized: "Reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                                     .foregroundStyle(.secondary)
-                                Picker("Reporte", selection: templateSelection) {
+                                Picker(String(localized: "Reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: templateSelection) {
                                     ForEach(reportGroups) { group in
                                         Text(group.templateName).tag(group.id)
                                     }
@@ -365,9 +593,9 @@ private struct ReportContent: View {
                                 .labelsHidden()
                                 .fixedSize()
 
-                                Text("Versión")
+                                Text(String(localized: "Versión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                                     .foregroundStyle(.secondary)
-                                Picker("Versión", selection: reportSelection) {
+                                Picker(String(localized: "Versión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: reportSelection) {
                                     ForEach(selectedGroup?.records ?? []) { item in
                                         Text(versionLabel(for: item)).tag(item.id)
                                     }
@@ -380,33 +608,33 @@ private struct ReportContent: View {
                             }
                             Spacer()
                             Menu {
-                                Menu("Regenerar") {
+                                Menu(String(localized: "Regenerar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                                     ForEach(MeetingAnalysisProvider.allCases) { provider in
                                         Button(providerMenuLabel(provider)) {
                                             Task { await model.regenerateReport(session, record: record, provider: provider) }
                                         }
                                     }
                                 }
-                                Button("Copiar") { model.copyReport(record, from: session) }
-                                Button("Exportar Markdown…") { model.exportReport(record, from: session) }
-                                Button("Imprimir / Guardar como PDF…") { model.printReport(record, from: session) }
+                                Button(String(localized: "Copiar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.copyReport(record, from: session) }
+                                Button(String(localized: "Exportar Markdown…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.exportReport(record, from: session) }
+                                Button(String(localized: "Imprimir / Guardar como PDF…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.printReport(record, from: session) }
                                 Divider()
-                                Button("Eliminar reporte", role: .destructive) {
+                                Button(String(localized: "Eliminar reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
                                     Task { await model.deleteReport(record, from: session) }
                                 }
                             } label: {
-                                Label("Acciones", systemImage: "ellipsis.circle")
+                                Label(String(localized: "Acciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "ellipsis.circle")
                             }
                             .menuStyle(.borderlessButton)
                             .fixedSize()
-                            .help("Regenerar, copiar o exportar este reporte")
+                            .help(String(localized: "Regenerar, copiar o exportar este reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         }
                         Divider()
                         HStack(spacing: 12) {
                             Label(record.templateName, systemImage: "doc.text")
-                            Text(record.generatedAt.formatted(date: .abbreviated, time: .shortened))
+                            Text(record.generatedAt.appFormatted(date: .abbreviated, time: .shortened))
                             if let engine = report.engine {
-                                Label("Generado con \(engine)", systemImage: "sparkles")
+                                Label(String(localized: "Generado con \(engine)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "sparkles")
                             }
                         }
                         .font(.caption)
@@ -432,45 +660,45 @@ private struct ReportContent: View {
         } else if session.status == .readyToProcess {
             VStack(spacing: 12) {
                 EmptyStateView(
-                    title: "Grabación lista",
+                    title: String(localized: "Grabación lista", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                     systemImage: "pause.circle",
-                    message: "El audio está guardado. Puedes iniciar otra reunión o procesar esta cuando te convenga."
+                    message: String(localized: "El audio está guardado. Puedes iniciar otra reunión o procesar esta cuando te convenga.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 )
-                Button("Procesar grabación", action: retranscribe)
+                Button(String(localized: "Procesar grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: retranscribe)
                     .buttonStyle(.borderedProminent)
             }
         } else if session.status == .failed {
             VStack(spacing: 12) {
                 EmptyStateView(
-                    title: "No se pudo procesar la reunión",
+                    title: String(localized: "No se pudo procesar la reunión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                     systemImage: "exclamationmark.triangle",
                     message: failureMessage
                 )
                 HStack {
                     if hasRecoverableAudio {
-                        Button("Volver a transcribir", action: retranscribe)
+                        Button(String(localized: "Volver a transcribir", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: retranscribe)
                             .buttonStyle(.borderedProminent)
                     }
-                    Button("Abrir carpeta", action: openFolder)
+                    Button(String(localized: "Abrir carpeta", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: openFolder)
                     if session.errorMessage != nil {
-                        Button("Copiar detalle", action: copyError)
+                        Button(String(localized: "Copiar detalle", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: copyError)
                     }
                 }
             }
         } else {
             VStack(spacing: 12) {
                 EmptyStateView(
-                    title: "Aún no hay reportes",
+                    title: String(localized: "Aún no hay reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                     systemImage: "doc.badge.plus",
                     message: session.transcript == nil
-                        ? "Primero debe completarse la transcripción."
-                        : "Elige una o varias plantillas para analizar esta reunión."
+                        ? String(localized: "Primero debe completarse la transcripción.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                        : String(localized: "Elige una o varias plantillas para analizar esta reunión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 )
                 if session.transcript == nil {
-                    Button("Ver transcripción", action: showTranscript)
+                    Button(String(localized: "Ver transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: showTranscript)
                         .buttonStyle(.borderedProminent)
                 } else {
-                    Button("Generar reportes", action: generateReport)
+                    Button(String(localized: "Generar reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: generateReport)
                         .buttonStyle(.borderedProminent)
                 }
             }
@@ -486,9 +714,9 @@ private struct ReportContent: View {
     }
 
     private var failureMessage: String {
-        let message = session.errorMessage ?? "No se pudo completar el procesamiento de esta reunión."
+        let message = session.errorMessage ?? String(localized: "No se pudo completar el procesamiento de esta reunión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         guard !hasRecoverableAudio else { return message }
-        return "\(message)\n\nNo hay archivos de audio disponibles para volver a transcribir esta reunión."
+        return String(localized: "\(message)\n\nNo hay archivos de audio disponibles para volver a transcribir esta reunión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 
     private var selectedGroup: ReportGroup? {
@@ -504,7 +732,7 @@ private struct ReportContent: View {
     }
 
     private func providerMenuLabel(_ provider: MeetingAnalysisProvider) -> String {
-        model.runtimeStatus.state(for: provider) == .ready ? provider.name : "\(provider.name) (no disponible)"
+        model.runtimeStatus.state(for: provider) == .ready ? provider.name : String(localized: "\(provider.name) (no disponible)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 
     private var reportSelection: Binding<UUID> {
@@ -555,7 +783,7 @@ private struct ReportContent: View {
 
     private func versionLabel(for record: MeetingReportRecord) -> String {
         let version = (selectedGroup?.records.firstIndex(where: { $0.id == record.id }) ?? 0) + 1
-        return "Versión \(version)"
+        return String(localized: "Versión \(version)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 }
 
@@ -582,10 +810,10 @@ private struct ReportTemplatePickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Generar reportes").font(.title2.bold())
-            Text("Puedes ejecutar varias plantillas sobre la misma transcripción.")
+            Text(String(localized: "Generar reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "Puedes ejecutar varias plantillas sobre la misma transcripción.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
-            Picker("Motor", selection: $selectedProvider) {
+            Picker(String(localized: "Motor", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $selectedProvider) {
                 ForEach(MeetingAnalysisProvider.allCases) { provider in
                     Text(providerLabel(provider)).tag(provider)
                 }
@@ -597,7 +825,7 @@ private struct ReportTemplatePickerSheet: View {
                         HStack {
                             Text(template.name).fontWeight(.medium)
                             if template.isBuiltIn {
-                                Text("Incluida").font(.caption2).foregroundStyle(.secondary)
+                                Text(String(localized: "Incluida", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption2).foregroundStyle(.secondary)
                             }
                         }
                         Text(template.instructions)
@@ -612,8 +840,8 @@ private struct ReportTemplatePickerSheet: View {
             .frame(minHeight: 220)
             HStack {
                 Spacer()
-                Button("Cancelar") { dismiss() }
-                Button("Generar \(selectedIDs.count == 1 ? "reporte" : "reportes")") {
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Generar \(selectedIDs.count) reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                     generate(templates.filter { selectedIDs.contains($0.id) }, selectedProvider)
                 }
                 .buttonStyle(.borderedProminent)
@@ -634,7 +862,7 @@ private struct ReportTemplatePickerSheet: View {
     }
 
     private func providerLabel(_ provider: MeetingAnalysisProvider) -> String {
-        model.runtimeStatus.state(for: provider) == .ready ? provider.name : "\(provider.name) (no disponible)"
+        model.runtimeStatus.state(for: provider) == .ready ? provider.name : String(localized: "\(provider.name) (no disponible)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 }
 
@@ -679,7 +907,7 @@ private struct TranscriptContent: View {
                     },
                     copy: {
                         copySegment(segment)
-                        copiedMessage = "Segmento copiado"
+                        copiedMessage = String(localized: "Segmento copiado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                     }
                 )
                 .tag(segment.id)
@@ -690,33 +918,33 @@ private struct TranscriptContent: View {
                         HStack(spacing: 8) {
                             Image(systemName: diarizationStatus.isSuccessful ? "person.2.badge.gearshape" : "exclamationmark.triangle")
                             Text(diarizationStatus.label).font(.caption.bold())
-                            if let detectedSpeakerCount { Text("· \(detectedSpeakerCount) detectado\(detectedSpeakerCount == 1 ? "" : "s")").font(.caption) }
-                            if let diarizationDetail { Text("— \(diarizationDetail)").font(.caption).lineLimit(2) }
+                            if let detectedSpeakerCount { Text(String(localized: "· \(detectedSpeakerCount) hablantes detectados", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption) }
+                            if let diarizationDetail { Text(String(localized: "— \(diarizationDetail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption).lineLimit(2) }
                             Spacer(minLength: 0)
                         }
                         .foregroundStyle(diarizationStatus.isSuccessful ? Color.secondary : Color.orange)
                     }
                     HStack {
-                        Button("Deshacer", systemImage: "arrow.uturn.backward", action: undo)
+                        Button(String(localized: "Deshacer", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.uturn.backward", action: undo)
                             .disabled(!canUndo)
                             .keyboardShortcut("z", modifiers: .command)
-                        Button("Rehacer", systemImage: "arrow.uturn.forward", action: redo)
+                        Button(String(localized: "Rehacer", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.uturn.forward", action: redo)
                             .disabled(!canRedo)
                             .keyboardShortcut("z", modifiers: [.command, .shift])
-                        Button("Copiar segmento", systemImage: "doc.on.doc") {
+                        Button(String(localized: "Copiar segmento", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.on.doc") {
                             guard let selectedSegmentID,
                                   let segment = transcript.segments.first(where: { $0.id == selectedSegmentID }) else { return }
                             copySegment(segment)
-                            copiedMessage = "Segmento copiado"
+                            copiedMessage = String(localized: "Segmento copiado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                         }
                         .disabled(selectedSegmentID == nil)
                         .keyboardShortcut("c", modifiers: .command)
-                        Button("Copiar transcripción", systemImage: "doc.on.doc") {
+                        Button(String(localized: "Copiar transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.on.doc") {
                             copyTranscript()
-                            copiedMessage = "Transcripción copiada"
+                            copiedMessage = String(localized: "Transcripción copiada", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                         }
                         Menu {
-                            Button("Todos los hablantes") {
+                            Button(String(localized: "Todos los hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                                 selectedSpeaker = nil
                             }
                             Divider()
@@ -732,9 +960,9 @@ private struct TranscriptContent: View {
                                 }
                             }
                         } label: {
-                            Label(selectedSpeaker ?? "Todos los hablantes", systemImage: "person.2")
+                            Label(selectedSpeaker ?? String(localized: "Todos los hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.2")
                         }
-                        .help("Filtrar segmentos por hablante")
+                        .help(String(localized: "Filtrar segmentos por hablante", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         Spacer()
                         if let copiedMessage { Text(copiedMessage).foregroundStyle(.secondary) }
                     }
@@ -746,14 +974,14 @@ private struct TranscriptContent: View {
                 .background(.bar)
             }
             .safeAreaInset(edge: .bottom) {
-                Text("Motor: \(transcript.engine)")
+                Text(String(localized: "Motor: \(transcript.engine)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(8)
                     .frame(maxWidth: .infinity)
                     .background(.bar)
             }
-            .searchable(text: $searchText, prompt: "Buscar en la transcripción")
+            .searchable(text: $searchText, prompt: String(localized: "Buscar en la transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             .onChange(of: searchText) { _, value in
                 // Filtering the complete transcript on every keystroke competes with scrolling.
                 // A short debounce makes normal typing and clearing the query substantially
@@ -776,11 +1004,11 @@ private struct TranscriptContent: View {
         } else {
             VStack(spacing: 12) {
                 EmptyStateView(
-                    title: "Sin transcripción",
+                    title: String(localized: "Sin transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                     systemImage: "text.quote",
-                    message: "Procesa la grabación para revisar, buscar y corregir la conversación."
+                    message: String(localized: "Procesa la grabación para revisar, buscar y corregir la conversación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 )
-                Button("Procesar grabación", action: processRecording)
+                Button(String(localized: "Procesar grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: processRecording)
                     .buttonStyle(.borderedProminent)
             }
         }
@@ -866,12 +1094,12 @@ private struct TranscriptSegmentRow: View {
                 Image(systemName: "pencil")
             }
             .buttonStyle(.borderless)
-            .help("Editar este segmento")
+            .help(String(localized: "Editar este segmento", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             Button(action: copy) {
                 Image(systemName: "doc.on.doc")
             }
             .buttonStyle(.borderless)
-            .help("Copiar este segmento")
+            .help(String(localized: "Copiar este segmento", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
     }
 }
@@ -884,12 +1112,12 @@ private struct TranscriptSegmentEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Editar segmento \(segment.startTime.timestamp)").font(.headline)
+            Text(String(localized: "Editar segmento \(segment.startTime.timestamp)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
             TextEditor(text: $text).font(.body).frame(minHeight: 140)
             HStack {
                 Spacer()
-                Button("Cancelar") { dismiss() }
-                Button("Guardar") { save(); dismiss() }
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { save(); dismiss() }
                     .buttonStyle(.borderedProminent)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -906,21 +1134,21 @@ private struct AudioContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             AudioFileRow(
-                title: "Micrófono",
+                title: String(localized: "Micrófono", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 fileName: session.microphoneFileName,
                 validation: validation(for: session.microphoneFileName),
                 icon: "mic"
             )
             AudioFileRow(
-                title: "Audio del sistema",
+                title: String(localized: "Audio del sistema", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 fileName: session.systemAudioFileName,
                 validation: validation(for: session.systemAudioFileName),
                 icon: "speaker.wave.2"
             )
-            Text("Las fuentes se guardan por separado dentro de la carpeta local de esta sesión.")
+            Text(String(localized: "Las fuentes se guardan por separado dentro de la carpeta local de esta sesión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Button("Mostrar archivos en Finder", action: openFolder)
+            Button(String(localized: "Mostrar archivos en Finder", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: openFolder)
             Spacer()
         }
         .padding(24)
@@ -941,11 +1169,11 @@ private struct ProcessingStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(stage?.label ?? "Procesando reunión…").font(.headline)
-            Text("Puedes seguir usando Quipu; la reunión se actualizará al terminar.")
+            Text(stage?.label ?? String(localized: "Procesando reunión…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+            Text(String(localized: "Puedes seguir usando Quipu; la reunión se actualizará al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            Button("Cancelar", action: cancel)
+            Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: cancel)
         }
     }
 }
@@ -981,7 +1209,7 @@ private struct ReportSection: View {
         VStack(alignment: .leading, spacing: 9) {
             Text(title).font(.title3.bold())
             if items.isEmpty {
-                Text("No se identificaron elementos.").foregroundStyle(.secondary)
+                Text(String(localized: "No se identificaron elementos.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
             } else {
                 ForEach(items.indices, id: \.self) { index in
                     HStack(alignment: .top) {
@@ -1005,7 +1233,7 @@ private struct AudioFileRow: View {
             Image(systemName: icon).frame(width: 24).foregroundStyle(.tint)
             VStack(alignment: .leading) {
                 Text(title).fontWeight(.medium)
-                Text(fileName ?? "No conservado").font(.caption).foregroundStyle(.secondary)
+                Text(fileName ?? String(localized: "No conservado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption).foregroundStyle(.secondary)
                 if let validation {
                     Text(validationDetail(validation))
                         .font(.caption)
@@ -1031,8 +1259,8 @@ private struct AudioFileRow: View {
 
     private func validationDetail(_ validation: AudioFileValidation) -> String {
         var detail = validation.status.label
-        if let duration = validation.duration { detail += " · \(duration.clock)" }
-        if let byteCount = validation.byteCount { detail += " · \(ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file))" }
+        if let duration = validation.duration { detail += String(localized: " · \(duration.clock)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
+        if let byteCount = validation.byteCount { detail += String(localized: " · \(ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
         return detail
     }
 }
@@ -1051,8 +1279,8 @@ private struct SpeakerManagerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Gestionar hablantes").font(.title2.bold())
-            Text("Los cambios se aplicarán a todos los segmentos de cada hablante.")
+            Text(String(localized: "Gestionar hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "Los cambios se aplicarán a todos los segmentos de cada hablante.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
             Form {
                 ForEach(speakers, id: \.self) { speaker in
@@ -1064,8 +1292,8 @@ private struct SpeakerManagerSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancelar") { dismiss() }
-                Button("Guardar") {
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                     Task {
                         let mapping = Dictionary(uniqueKeysWithValues: speakers.compactMap { speaker -> (String, String)? in
                             let replacement = (replacements[speaker] ?? speaker)

@@ -6,7 +6,7 @@ enum ProcessTimeoutError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .timedOut(let seconds):
-            "El proceso externo no respondió en \(Int(seconds))s y fue cancelado."
+            String(localized: "El proceso externo no respondió en \(Int(seconds))s y fue cancelado.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 }

@@ -17,13 +17,21 @@ struct MeetingProcessingPipeline {
         systemAudioStartOffset: TimeInterval,
         sourceMode: TranscriptSourceMode = .bothDeduplicated,
         speakerActivity: [SpeakerActivityEvent],
+        pretranscribed: MeetingTranscript? = nil,
         onStageChange: (ProcessingStage) -> Void
     ) async throws -> MeetingProcessingResult {
-        var transcript = try await transcription.transcribe(
-            microphoneURL: microphoneURL,
-            systemAudioURL: systemAudioURL,
-            duration: duration
-        )
+        // A transcript streamed while recording (same per-source labels and clocks as a batch
+        // one) skips transcription but still gets the same alignment and cleanup.
+        var transcript: MeetingTranscript
+        if let pretranscribed {
+            transcript = pretranscribed
+        } else {
+            transcript = try await transcription.transcribe(
+                microphoneURL: microphoneURL,
+                systemAudioURL: systemAudioURL,
+                duration: duration
+            )
+        }
         transcript = applyingCaptureOffsets(
             to: transcript,
             microphoneStartOffset: microphoneStartOffset,
