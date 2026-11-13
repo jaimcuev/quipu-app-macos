@@ -14,7 +14,7 @@ For real transcription, install Whisper and a model as described in the [README]
 ## Propose a change
 
 - Search existing issues first. Discuss substantial architecture changes or new providers in an issue before implementing them.
-- Use a descriptive branch name and keep each PR focused on one problem.
+- Use a descriptive branch name and keep each PR focused on one problem. `main` only changes through pull requests; run `git config core.hooksPath .githooks` once per clone to enable the `pre-push` hook that blocks direct pushes to it.
 - Explain the previous behavior, the new behavior, and how you verified it. Include screenshots for UI changes, without real meeting data.
 - Add regression coverage for logic, persistence, cancellation, and processing fixes. Documentation and small visual changes need verification appropriate to their scope.
 - Update affected documentation and translations when public behavior changes.
