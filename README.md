@@ -168,3 +168,44 @@ The code is organized into `Quipu/` (Mac app and services), `QuipuMobile/` (mobi
 Issues and pull requests are welcome in English or Spanish; repository documentation is maintained in English. Read [CONTRIBUTING.md](CONTRIBUTING.md) and use synthetic examples rather than private meeting data.
 
 Quipu is licensed under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md) for attribution and external components. Provider accounts, credits, models, and third-party content have their own terms.
+
+---
+
+<!-- EGM Repository Blueprint (Hay). Developer-facing contract index; the sections above are the user guide. -->
+
+## System Overview
+
+Quipu is an Xcode project (`Quipu.xcodeproj`) with two app targets. The macOS `Quipu` target records microphone and system audio, transcribes and diarizes it, and generates reports through external CLIs. The iOS `QuipuMobile` target records microphone audio only and hands finished sessions to the Mac through an iCloud Drive inbox. Both targets compile `Shared/`, which owns the domain model, the service protocols, on-disk session storage, microphone capture, and the iCloud inbox. Mac-only service implementations live in `Quipu/Services` and are orchestrated by a single `AppModel` (`Quipu/ViewModels/AppModel.swift`).
+
+## Subdirectories & System Boundaries
+
+- Quipu: [./Quipu/README.md](./Quipu/README.md) - macOS app target: `QuipuApp` (@main), `ContentView`, and child packages [Services](./Quipu/Services/README.md) (capture, transcription, diarization, analysis CLIs, pipeline, export, Keychain, diagnostics), [ViewModels](./Quipu/ViewModels/README.md) (`AppModel` orchestrator), and [Views](./Quipu/Views/README.md) (SwiftUI screens).
+- QuipuMobile: [./QuipuMobile/README.md](./QuipuMobile/README.md) - iOS recorder: `MobileModel` records with `MicrophoneCaptureService` and syncs `readyToProcess` sessions to the iCloud inbox.
+- Shared: [./Shared/README.md](./Shared/README.md) - code compiled into both targets: [Models](./Shared/Models/README.md) (`MeetingSession`, `ReportTemplate`, `MeetingProject`, `RecordingOptions`, `AppLanguage`, project stores) and [Services](./Shared/Services/README.md) (`ServiceProtocols.swift`, `LocalMeetingRepository`, `MicrophoneCaptureService`, `FragmentedAudioWriter`, `ICloudInbox`). `Shared/Resources` holds only `Localizable.xcstrings`.
+- scripts: [./scripts/README.md](./scripts/README.md) - `check.sh [test|release|mobile]` wraps `xcodebuild` with a temporary DerivedData directory.
+- QuipuTests / QuipuUITests: test targets (no contract).
+- docs: [DEVELOPMENT.md](docs/DEVELOPMENT.md) and [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) (no contract).
+
+## Global Invariants
+
+- Services are consumed through the protocols in `Shared/Services/ServiceProtocols.swift` (`AudioCaptureService`, `TranscriptionService`, `SpeakerDiarizationService`, `MeetingAnalysisService`, `MeetingRepository`); `AppModel.init` accepts injected implementations for tests.
+- Session folders are owned by `LocalMeetingRepository`: `loadSession(in:expectedID:)` requires the ID to match the folder name, and `adopt(folder:)` never overwrites an existing session.
+- An iCloud inbox recording is removed only after `LocalMeetingRepository.adopt` succeeds or returns `nil` because the session already exists on the Mac (`Quipu/Services/ICloudInboxImporter.swift:importReady`). `QuipuMobile` uploads only `readyToProcess` sessions and never the one being recorded (`MobileModel.sync()`).
+- Every external CLI runs through `runCancellable` with a timeout (`Quipu/Services/ProcessExecution.swift`). Transcripts are untrusted prompt input, and `ReportPromptKit.safetyPreamble` is sent with every analysis prompt.
+- `Shared/` must compile for both macOS and iOS; platform-specific code is guarded with `#if os(...)`.
+- `Quipu/`, `Shared/`, and `QuipuMobile/` are Xcode folder-synchronized groups, so every file in them becomes a target member. Contract `README.md` files are excluded through `PBXFileSystemSynchronizedBuildFileExceptionSet` entries in `Quipu.xcodeproj/project.pbxproj`; add any new one there, or duplicate `README.md` resources break the build.
+- Persisted data from older versions stays readable: `ReportTemplate.init(from:)` and `MeetingReport.init(from:)` decode the legacy formats, and `MeetingSession.reportRecords` falls back to the legacy `report` field.
+
+## Global Side Effects
+
+- Local disk: `~/Library/Application Support/Quipu/` (`Sessions/<uuid>/`, `projects.json`, `project-contexts.json`, `pyannote-venv/diarize.py`).
+- iCloud Drive ubiquity container `iCloud.com.morph.Quipu/Inbox` (`Shared/Services/ICloudInbox.swift`).
+- Network: ElevenLabs HTTPS `api.elevenlabs.io/v1/speech-to-text` and WebSocket `wss://api.elevenlabs.io/v1/speech-to-text/realtime`.
+- Child processes: `whisper-cli`, `codex`, `claude`, `bob`, the custom CLI, and pyannote `python3`.
+- Keychain (`KeychainService`: ElevenLabs, Bob, Hugging Face keys), UserDefaults (preferences, `reportTemplates`, `interfaceLanguage`), ScreenCaptureKit and microphone permissions, and `os.Logger` subsystem `com.morph.Quipu`.
+
+## System Verification
+
+- Run: `scripts/check.sh test` (macOS unit tests, `QuipuTests`)
+- Run: `scripts/check.sh release` (unsigned macOS Release build)
+- Run: `scripts/check.sh mobile` (unsigned `QuipuMobile` iOS Simulator build)

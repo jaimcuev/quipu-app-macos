@@ -162,7 +162,13 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
             try AVAudioSession.sharedInstance().setActive(true)
             try engine.start()
         } catch {
-            failureHandler?(error.localizedDescription)
+            // Interruption and route-change notifications can fire repeatedly; honor the
+            // protocol's at-most-once contract by sharing the write-failure flag.
+            audioFileLock.lock()
+            let shouldReport = !hasReportedWriteFailure
+            hasReportedWriteFailure = true
+            audioFileLock.unlock()
+            if shouldReport { failureHandler?(error.localizedDescription) }
         }
     }
     #endif
