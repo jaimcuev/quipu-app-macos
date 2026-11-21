@@ -68,6 +68,8 @@ The secret-scan job runs a pinned Gitleaks version with a verified archive check
 gitleaks git --redact --log-opts=--all .
 ```
 
+Signed, notarized DMGs are published by a separate workflow when a version tag is pushed. See [RELEASING.md](RELEASING.md).
+
 This command does not cover uncommitted changes; review them too before publishing. Removing a file from the current tree does not remove it from history.
 
 Evidence, limitations, and remaining manual checks are recorded in [RELEASE_READINESS.md](RELEASE_READINESS.md).
