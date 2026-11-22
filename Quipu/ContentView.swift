@@ -1,10 +1,30 @@
 import SwiftUI
+import AppKit
+
+/// A restrained palette shared by the library, reading surfaces, and settings.
+enum QuipuStyle {
+    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(calibratedRed: 0.68, green: 0.73, blue: 0.91, alpha: 1)
+            : NSColor(calibratedRed: 0.30, green: 0.35, blue: 0.61, alpha: 1)
+    })
+    static let surface = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(calibratedWhite: 0.115, alpha: 1)
+            : NSColor(calibratedWhite: 0.985, alpha: 1)
+    })
+    static let panel = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(calibratedWhite: 0.16, alpha: 1)
+            : NSColor(calibratedWhite: 0.95, alpha: 1)
+    })
+}
 
 extension View {
     /// Shared "card" container used for grouped, secondary content across the app.
     func quipuCard() -> some View {
         padding(12)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
@@ -30,26 +50,29 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 280)
         } content: {
             VStack(spacing: 0) {
-                RecordingPrivacyBanner()
                 RecordingActivityBanner(
                     phase: model.phase,
                     elapsedTimer: model.elapsedTimer,
                     processingStage: model.processingStage,
                     captureSilenceWarning: model.captureSilenceWarning,
                     liveTranscriptFeed: model.liveTranscript,
+                    captureStatus: model.captureStatus,
                     stopRecording: { Task { await model.stopRecording() } },
                     cancelProcessing: { model.cancelProcessing() }
                 )
 
-                HStack {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(model.selectedProject?.name ?? String(localized: "Todas las reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .lineLimit(2)
+                    HStack {
                     Picker(String(localized: "Mostrar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $filter) {
                         ForEach(SessionFilter.allCases) { filter in
                             Text(String(localized: "\(filter.title) (\(filter.count(in: projectSessions)))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(filter)
                         }
                     }
                     .pickerStyle(.menu)
-
-                    Spacer()
+                    .labelsHidden()
 
                     if let project = model.selectedProject, !project.isDefault {
                         Button {
@@ -60,12 +83,14 @@ struct ContentView: View {
                         }
                         .help(String(localized: "Ver el contexto de \(project.name)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     }
+                    Spacer(minLength: 0)
+                    }
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 16)
 
                 List(filteredSessions, selection: sessionSelection) { session in
-                    SessionRow(session: session, project: model.project(for: session))
+                    SessionRow(session: session, project: model.project(for: session), showProject: model.selectedProjectID == nil)
                         .tag(session.id)
                         .contextMenu { sessionContextMenu(for: session) }
                 }
@@ -86,6 +111,12 @@ struct ContentView: View {
             } else if let session = model.selectedSession {
                 SessionDetailView(session: session)
                     .id(session.id)
+            } else if !projectSessions.isEmpty {
+                ContentUnavailableView(
+                    String(localized: "Select a meeting", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                    systemImage: "sidebar.left",
+                    description: Text(String(localized: "Choose a meeting from the list to see its details.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                )
             } else {
                 WelcomeView(
                     start: { model.isPresentingRecordingSetup = true },
@@ -93,7 +124,7 @@ struct ContentView: View {
                 )
             }
         }
-        .animation(.default, value: model.selection)
+        .tint(QuipuStyle.accent)
         .searchable(text: $searchText, placement: .sidebar, prompt: String(localized: "Buscar reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -346,12 +377,14 @@ private struct ProjectSidebar: View {
                         }
                     } icon: {
                         Image(systemName: project.isDefault ? "folder.fill" : "folder")
+                            .foregroundStyle(.secondary)
                     }
                     .tag(ProjectSidebarSelection.project(project.id))
                 }
             }
         }
         .listStyle(.sidebar)
+        .tint(QuipuStyle.accent)
         .navigationTitle("Quipu")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -378,88 +411,136 @@ private struct ProjectWorkspaceView: View {
     @State private var selectedDocumentID: UUID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(project.name).font(.title.bold())
-                    if let clientName = project.clientName {
-                        Text(clientName).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                Menu {
-                    Button(String(localized: "Editar proyecto…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: editProject)
-                        .disabled(project.isDefault)
-                    Button(String(localized: "Editar secciones…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditingSections = true }
-                } label: {
-                    Label(String(localized: "Opciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "ellipsis.circle")
-                }
-            }
-
-            Picker(String(localized: "Página", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $page) {
-                ForEach(ProjectWorkspacePage.allCases) { page in
-                    Label(page.title, systemImage: page.symbol).tag(page)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            switch page {
-            case .current:
-                if let document = model.projectContext(for: project) {
-                    if !model.isProjectContextCurrent(for: project) {
-                        Label(String(localized: "Hay llamadas nuevas: actualiza el contexto para incorporarlas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.triangle.2.circlepath.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
-                    ProjectContextDocumentView(document: document, isCurrent: true)
-                        .environmentObject(model)
-                } else {
-                    ContentUnavailableView(
-                        String(localized: "Aún no hay contexto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-                        systemImage: "doc.text.magnifyingglass",
-                        description: Text(String(localized: "Crea el documento para sintetizar las llamadas transcritas de este proyecto.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                    )
-                }
-            case .history:
-                HStack(spacing: 0) {
-                    List(model.projectContexts(for: project), selection: $selectedDocumentID) { document in
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(document.updatedAt.appFormatted(date: .abbreviated, time: .shortened))
-                            Text(String(localized: "\(document.sourceSessionIDs.count) llamadas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+        GeometryReader { geometry in
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(String(localized: "Proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale).uppercased())
+                            .font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(.secondary)
+                        Text(project.name).font(.title2.bold()).textSelection(.enabled)
+                        if let clientName = project.clientName {
+                            Text(clientName).font(.callout).foregroundStyle(.secondary)
                         }
-                        .tag(document.id)
                     }
-                    .frame(minWidth: 210, idealWidth: 250, maxWidth: 280)
-                    Divider()
-                    if let document = selectedHistoryDocument {
-                        ProjectContextDocumentView(document: document, isCurrent: document.id == model.projectContext(for: project)?.id)
-                            .environmentObject(model)
-                            .padding(.leading, 16)
-                    } else {
-                        ContentUnavailableView(String(localized: "Sin versiones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "clock.arrow.circlepath")
+                    Spacer(minLength: 0)
+                    Menu {
+                        Button(String(localized: "Editar proyecto…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: editProject)
+                            .disabled(project.isDefault)
+                        Button(String(localized: "Editar secciones…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditingSections = true }
+                    } label: {
+                        Label(String(localized: "Opciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "ellipsis.circle")
                     }
+                    .menuStyle(.borderlessButton)
                 }
-            }
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+                .padding(.bottom, 18)
 
-            Divider()
-            HStack {
-                Spacer()
-                Button {
-                    isChoosingProvider = true
-                } label: {
-                    Label(
-                        model.projectContext(for: project) == nil ? String(localized: "Crear contexto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Actualizar contexto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-                        systemImage: "arrow.clockwise"
-                    )
+                HStack(spacing: 22) {
+                    ForEach(ProjectWorkspacePage.allCases) { item in
+                        Button { page = item } label: {
+                            VStack(spacing: 10) {
+                                Label(item.title, systemImage: item.symbol)
+                                    .font(.callout.weight(page == item ? .semibold : .regular))
+                                    .foregroundStyle(page == item ? Color.primary : Color.secondary)
+                                Rectangle().fill(page == item ? QuipuStyle.accent : .clear).frame(height: 2)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(page == item ? .isSelected : [])
+                    }
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(model.isBusy)
+                .padding(.horizontal, 24)
+                Divider()
+
+                switch page {
+                case .current:
+                    if let document = model.projectContext(for: project) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if !model.isProjectContextCurrent(for: project) {
+                                ViewThatFits(in: .horizontal) {
+                                    HStack(spacing: 12) {
+                                        contextUpdateMessage
+                                        Spacer(minLength: 0)
+                                        contextUpdateButton
+                                    }
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        contextUpdateMessage
+                                        contextUpdateButton
+                                    }
+                                }
+                                .padding(12)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                            } else {
+                                HStack {
+                                    Spacer()
+                                    contextUpdateButton
+                                }
+                            }
+                            ProjectContextDocumentView(document: document, isCurrent: true).environmentObject(model)
+                        }
+                        .padding(24)
+                    } else {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.system(size: 25)).foregroundStyle(QuipuStyle.accent)
+                                .frame(width: 48, height: 48)
+                                .background(QuipuStyle.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                            Text(String(localized: "Aún no hay contexto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title3.bold())
+                            Text(String(localized: "Crea el documento para sintetizar las llamadas transcritas de este proyecto.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Button(String(localized: "Crear contexto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "plus") { isChoosingProvider = true }
+                                .buttonStyle(.borderedProminent).disabled(model.isBusy)
+                        }
+                        .frame(maxWidth: 520, alignment: .leading)
+                        .padding(24)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    }
+                case .history:
+                    if model.projectContexts(for: project).isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .font(.system(size: 25)).foregroundStyle(.secondary)
+                            Text(String(localized: "Sin versiones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title3.bold())
+                            Text(String(localized: "Versions will appear here after you create a project context.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                .font(.callout).foregroundStyle(.secondary)
+                            Button(String(localized: "Contexto actual", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { page = .current }
+                        }
+                        .padding(24)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    } else {
+                    HStack(spacing: 0) {
+                        List(model.projectContexts(for: project), selection: $selectedDocumentID) { document in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(document.updatedAt.appFormatted(date: .abbreviated, time: .shortened))
+                                Text(String(localized: "\(document.sourceSessionIDs.count) llamadas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 5)
+                            .tag(document.id)
+                        }
+                        .frame(minWidth: 180, idealWidth: 220, maxWidth: 250)
+                        Divider()
+                        if let document = selectedHistoryDocument {
+                            ProjectContextDocumentView(document: document, isCurrent: document.id == model.projectContext(for: project)?.id)
+                                .environmentObject(model).padding(20)
+                        } else {
+                            ContentUnavailableView(String(localized: "Sin versiones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "clock.arrow.circlepath")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                    }
+                }
             }
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
-        .padding(20)
-        .frame(minWidth: 620, minHeight: 520)
+        .background(QuipuStyle.surface, ignoresSafeAreaEdges: [])
+        .tint(QuipuStyle.accent)
+        .navigationTitle(project.name)
         .sheet(isPresented: $isEditingSections) {
             ProjectContextSectionsSheet(project: project).environmentObject(model)
         }
@@ -469,6 +550,18 @@ private struct ProjectWorkspaceView: View {
                 Task { await model.refreshProjectContext(for: project, provider: provider) }
             }
         }
+    }
+
+    private var contextUpdateMessage: some View {
+        Label(String(localized: "Hay llamadas nuevas: actualiza el contexto para incorporarlas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.triangle.2.circlepath.circle.fill")
+            .font(.callout)
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var contextUpdateButton: some View {
+        Button(String(localized: "Actualizar contexto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.clockwise") { isChoosingProvider = true }
+            .disabled(model.isBusy)
     }
 
     private var selectedHistoryDocument: ProjectContextDocument? {
@@ -499,7 +592,7 @@ private struct ProjectContextDocumentView: View {
                         isCurrent ? String(localized: "Versión actual", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Versión anterior", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                         systemImage: isCurrent ? "checkmark.circle.fill" : "clock.arrow.circlepath"
                     )
-                    .foregroundStyle(isCurrent ? .green : .secondary)
+                    .foregroundStyle(.secondary)
                     Text(String(localized: "· \(document.sourceSessionIDs.count) llamadas · \(document.updatedAt.appFormatted(date: .abbreviated, time: .shortened))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .foregroundStyle(.secondary)
                 }
@@ -521,20 +614,24 @@ private struct ProjectContextDocumentView: View {
                         Text(section.title).font(.headline)
                         if section.kind == .text {
                             Text(section.text.isEmpty ? String(localized: "Sin información confirmada todavía.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : section.text)
+                                .lineSpacing(3).textSelection(.enabled)
                         } else if section.items.isEmpty {
                             Text(String(localized: "Sin información confirmada todavía.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
                         } else {
                             ForEach(section.items, id: \.self) { item in
-                                Label(item, systemImage: "circle.fill")
-                                    .labelStyle(.titleAndIcon)
-                                    .symbolRenderingMode(.hierarchical)
+                                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                    Text("•").foregroundStyle(.secondary)
+                                    Text(item).lineSpacing(3).textSelection(.enabled)
+                                }
                             }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .quipuCard()
+                    .padding(.vertical, 8)
+                    Divider().opacity(0.45)
                 }
             }
+            .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -784,27 +881,13 @@ private enum SessionFilter: String, CaseIterable, Identifiable {
     }
 }
 
-private struct RecordingPrivacyBanner: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.shield")
-                .foregroundStyle(.secondary)
-            Text(String(localized: "El audio se transcribe localmente; el reporte puede usar IA", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                .font(.caption)
-            Spacer()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.quaternary.opacity(0.45))
-    }
-}
-
 private struct RecordingActivityBanner: View {
     let phase: AppModel.RecordingPhase
     @ObservedObject var elapsedTimer: RecordingElapsedTimer
     let processingStage: ProcessingStage?
     let captureSilenceWarning: String?
     @ObservedObject var liveTranscriptFeed: LiveTranscriptFeed
+    let captureStatus: AudioCaptureStatus
     let stopRecording: () -> Void
     let cancelProcessing: () -> Void
 
@@ -813,6 +896,11 @@ private struct RecordingActivityBanner: View {
             return String(localized: "El audio se guarda en esta Mac y se transcribe en vivo con \(engine).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
         return String(localized: "Micrófono y audio del sistema se guardan en esta Mac.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+    }
+
+    private func sourceStatus(_ state: AudioCaptureStatus.SourceState, icon: String) -> some View {
+        Label(state.label, systemImage: icon)
+            .foregroundStyle(state == .failed || state == .unavailable ? Color.orange : Color.secondary)
     }
 
     var body: some View {
@@ -824,18 +912,29 @@ private struct RecordingActivityBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Grabando · \(elapsedTimer.value.clock)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout.weight(.semibold))
-                    Text(captureSilenceWarning ?? captureDetail)
-                        .font(.caption)
-                        .foregroundStyle(captureSilenceWarning == nil ? Color.secondary : Color.orange)
-                        .lineLimit(2)
+                    HStack(spacing: 10) {
+                        sourceStatus(captureStatus.microphone, icon: "mic")
+                        sourceStatus(captureStatus.systemAudio, icon: "speaker.wave.2")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    if let warning = captureSilenceWarning {
+                        Label(warning, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if liveTranscriptFeed.engine != nil {
+                        Text(captureDetail).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 Button(String(localized: "Detener", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: stopRecording)
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
             }
-            .padding(10)
-            .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(12)
+            .background(.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding([.horizontal, .top], 10)
 
         case .preparing, .processing:
             HStack(spacing: 10) {
@@ -930,41 +1029,50 @@ private struct RecordingControl: View {
 private struct SessionRow: View {
     let session: MeetingSession
     let project: MeetingProject
+    let showProject: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 6) {
-            Circle()
-                .fill(statusColor)
-                .frame(width: 6, height: 6)
-                .padding(.top, 6)
-
-            // The dot sits optically beside the title while the details keep the title's edge.
-            VStack(alignment: .leading, spacing: 5) {
-                Text(session.title).font(.headline).lineLimit(1)
-                HStack {
-                    Text(session.startedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
-                    Spacer()
-                    Text(session.duration.clock)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 1) {
+                Text(session.startedAt, format: .dateTime.month(.abbreviated))
+                    .font(.system(size: 9, weight: .semibold))
+                    .textCase(.uppercase)
+                Text(session.startedAt, format: .dateTime.day())
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+            }
+            .foregroundStyle(.secondary)
+            .frame(width: 36, height: 38)
+            .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(session.title)
+                    .font(.system(.body, design: .default, weight: .semibold))
+                    .lineLimit(2)
+                HStack(spacing: 6) {
+                    Text(session.startedAt, format: .dateTime.hour().minute())
+                    Text("·")
+                    Text(session.duration.clock).monospacedDigit()
+                    if showProject && !project.isDefault {
+                        Text("·")
+                        Text(project.name).lineLimit(1)
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                if !project.isDefault {
-                    HStack(spacing: 2) {
-                        Image(systemName: "folder")
-                            .frame(width: 16, alignment: .leading)
-                        Text(project.name)
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                if !session.participants.isEmpty {
+                    Text(session.participants.formatted())
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
                 if session.status != .completed {
                     Label(session.status.label, systemImage: statusIcon)
-                        .font(.caption2)
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(statusColor)
                 }
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 9)
         .help(session.status.label)
     }
 
@@ -997,8 +1105,8 @@ private struct WelcomeView: View {
             Image(systemName: "lock.shield")
                 .font(.system(size: 42))
                 .foregroundStyle(.secondary)
-            Text(String(localized: "Tus reuniones, solo en tu Mac", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
-            Text(String(localized: "Quipu mantiene el audio en tu Mac y lo transcribe localmente. Si eliges un proveedor de IA, el texto se envía para crear el reporte.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            Text(String(localized: "Your meetings, in one place", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "Record or import audio to get started.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 440)
@@ -1016,15 +1124,20 @@ struct EmptyStateView: View {
     var message: String? = nil
 
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: systemImage).font(.system(size: 34)).foregroundStyle(.secondary)
-            Text(title).font(.headline)
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 23, weight: .medium))
+                .foregroundStyle(QuipuStyle.accent)
+                .frame(width: 54, height: 54)
+                .background(QuipuStyle.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityHidden(true)
+            Text(title).font(.title3.weight(.semibold))
             if let message {
                 Text(message).font(.callout).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center).frame(maxWidth: 320)
+                    .multilineTextAlignment(.center).lineSpacing(3).frame(maxWidth: 340)
             }
         }
-        .padding()
+        .padding(.horizontal, 20)
     }
 }
 

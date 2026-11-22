@@ -37,6 +37,28 @@ struct SessionDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(session: session, project: model.project(for: session))
+            HStack(spacing: 22) {
+                ForEach(DetailTab.allCases, id: \.self) { item in
+                    Button { tab = item } label: {
+                        VStack(spacing: 10) {
+                            Label(item.title, systemImage: item.systemImage)
+                                .font(.callout.weight(tab == item ? .semibold : .regular))
+                                .foregroundStyle(tab == item ? Color.primary : Color.secondary)
+                            Rectangle()
+                                .fill(tab == item ? QuipuStyle.accent : .clear)
+                                .frame(height: 2)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(tab == item ? .isSelected : [])
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 4)
+            .background(QuipuStyle.surface)
             Divider()
 
             Group {
@@ -89,6 +111,8 @@ struct SessionDetailView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.default, value: tab)
         }
+        .background(QuipuStyle.surface)
+        .tint(QuipuStyle.accent)
         .navigationTitle(session.title)
         .sheet(isPresented: $showingSourcePicker) {
             TranscriptSourcePickerSheet(session: session) { mode in
@@ -104,18 +128,6 @@ struct SessionDetailView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Picker(String(localized: "Contenido", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $tab) {
-                    ForEach(DetailTab.allCases, id: \.self) {
-                        Label($0.title, systemImage: $0.systemImage).tag($0)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .labelStyle(.iconOnly)
-                .frame(width: 120)
-                .help(String(localized: "Cambiar entre reportes, transcripción y audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-            }
             ToolbarItemGroup {
                 Button {
                     showingSourcePicker = true
@@ -272,6 +284,7 @@ private struct MergeRecordingPickerSheet: View {
 
 private struct TranscriptSourcePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var model: AppModel
     let session: MeetingSession
     let process: (TranscriptSourceMode) -> Void
     @State private var selection: TranscriptSourceMode = .bothDeduplicated
@@ -288,6 +301,11 @@ private struct TranscriptSourcePickerSheet: View {
             }
             .pickerStyle(.radioGroup)
             Text(selection.detail).font(.callout).foregroundStyle(.secondary)
+            let provider = session.recordingOptions?.transcriptionProvider ?? model.transcriptionProvider
+            if provider.isCloud {
+                Label(String(localized: "Audio will be sent to \(provider.vendorName) for transcription.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.up.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Spacer()
                 Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
@@ -324,11 +342,19 @@ private struct SessionHeader: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(session.startedAt.appFormatted(date: .long, time: .shortened))
+                Text(session.startedAt.appFormatted(date: .abbreviated, time: .shortened).uppercased())
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.7)
                     .foregroundStyle(.secondary)
+                Text(session.title)
+                    .font(.system(.title2, design: .default, weight: .bold))
+                    .textSelection(.enabled)
+                    .padding(.vertical, 3)
                 HStack(spacing: 14) {
                     Label(session.duration.clock, systemImage: "clock")
-                    Label(participantsText, systemImage: "person.2")
+                    if !session.participants.isEmpty {
+                        Label(participantsText, systemImage: "person.2")
+                    }
                     if !project.isDefault {
                         Label(project.name, systemImage: "folder")
                     }
@@ -346,8 +372,10 @@ private struct SessionHeader: View {
             Spacer()
             StatusBadge(status: session.status)
         }
-        .padding([.horizontal, .top])
-        .padding(.bottom, 14)
+        .padding(.horizontal, 24)
+        .padding(.top, 24)
+        .padding(.bottom, 18)
+        .background(QuipuStyle.surface)
     }
 
     private var participantsText: String {
@@ -578,39 +606,120 @@ private struct ReportContent: View {
     let copyError: () -> Void
     @State private var selectedReportID: UUID?
     @State private var selectedTemplateKey: String?
+    @State private var collapsedSections: Set<UUID> = []
+    @State private var activeSection: UUID?
 
     var body: some View {
         if let record = selectedRecord {
+            GeometryReader { geometry in
+            ScrollViewReader { proxy in
+            HStack(alignment: .top, spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 20) {
                     let report = record.report
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ViewThatFits(in: .horizontal) {
+                            reportMetadata(record: record, showsEngine: true)
+                            reportMetadata(record: record, showsEngine: false)
+                        }
+                    }
+
+                    let isGeneralTemplate = record.templateID == ReportTemplate.general.id || record.templateID == ReportTemplate.generalSpanish.id
+                    let highlights = isGeneralTemplate ? report.sections.filter { ["decisions", "tasks"].contains($0.key) && (!$0.items.isEmpty || !$0.text.isEmpty) } : []
+                    if !highlights.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(String(localized: "Decisions and tasks", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+                            ForEach(highlights) { section in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Button(section.title) {
+                                        collapsedSections.remove(section.id)
+                                        proxy.scrollTo(section.id, anchor: .top)
+                                    }.buttonStyle(.link)
+                                    ForEach(Array(section.items.prefix(3).enumerated()), id: \.offset) { _, item in
+                                        Text("• " + item).lineLimit(2)
+                                    }
+                                    if section.kind == .text && !section.text.isEmpty {
+                                        Text(section.text).lineLimit(3)
+                                    }
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .quipuCard()
+                    }
+                    ForEach(report.sections) { section in
+                        DisclosureGroup(isExpanded: Binding(
+                            get: { !collapsedSections.contains(section.id) },
+                            set: { expanded in
+                                if expanded { collapsedSections.remove(section.id) }
+                                else { collapsedSections.insert(section.id) }
+                            }
+                        )) {
+                        Group {
+                            switch section.kind {
+                            case .text:
+                                ReportSection(title: "", items: [section.text], bullets: false)
+                            case .list:
+                                ReportSection(title: "", items: section.items)
+                            }
+                        }
+                        .padding(.leading, 12)
+                        } label: {
+                            Text(section.title).font(.system(.headline, design: .default, weight: .semibold))
+                        }
+                        .padding(.top, 8)
+                        .background(GeometryReader { sectionGeometry in
+                            Color.clear.preference(key: ReportSectionPositionKey.self, value: [section.id: sectionGeometry.frame(in: .named("reportScroll")).minY])
+                        })
+                        .id(section.id)
+                        Divider().opacity(0.45)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 800, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
                         HStack(spacing: 8) {
-                            HStack(spacing: 12) {
-                                Text(String(localized: "Reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                                    .foregroundStyle(.secondary)
+                            if reportGroups.count > 1 {
                                 Picker(String(localized: "Reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: templateSelection) {
                                     ForEach(reportGroups) { group in
                                         Text(group.templateName).tag(group.id)
                                     }
                                 }
                                 .labelsHidden()
-                                .fixedSize()
-
-                                Text(String(localized: "Versión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                                    .foregroundStyle(.secondary)
-                                Picker(String(localized: "Versión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: reportSelection) {
-                                    ForEach(selectedGroup?.records ?? []) { item in
-                                        Text(versionLabel(for: item)).tag(item.id)
-                                    }
-                                }
-                                .labelsHidden()
-                                .fixedSize()
+                                .frame(maxWidth: 230, alignment: .leading)
+                            } else if let group = selectedGroup {
+                                Label(group.templateName, systemImage: "doc.text")
+                                    .font(.callout.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
                             }
                             if session.status == .processing {
                                 ProgressView().controlSize(.small)
                             }
-                            Spacer()
+                            Spacer(minLength: 8)
+                            if geometry.size.width < 850, record.report.sections.count > 1 {
+                                Menu {
+                                    ForEach(record.report.sections) { section in
+                                        Button(section.title) {
+                                            collapsedSections.remove(section.id)
+                                            activeSection = section.id
+                                            withAnimation { proxy.scrollTo(section.id, anchor: .top) }
+                                        }
+                                    }
+                                } label: {
+                                    if geometry.size.width < 650 {
+                                        Image(systemName: "list.bullet.indent")
+                                    } else {
+                                        Label(String(localized: "Sections", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "list.bullet.indent")
+                                    }
+                                }
+                                .accessibilityLabel(String(localized: "Sections", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                .accessibilityIdentifier("reportSectionsMenu")
+                                .fixedSize()
+                            }
                             Menu {
                                 Menu(String(localized: "Regenerar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                                     ForEach(MeetingAnalysisProvider.allCases) { provider in
@@ -627,37 +736,69 @@ private struct ReportContent: View {
                                     Task { await model.deleteReport(record, from: session) }
                                 }
                             } label: {
-                                Label(String(localized: "Acciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "ellipsis.circle")
+                                if geometry.size.width < 650 {
+                                    Image(systemName: "ellipsis.circle")
+                                } else {
+                                    Label(String(localized: "Acciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "ellipsis.circle")
+                                }
                             }
+                            .accessibilityLabel(String(localized: "Acciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                             .menuStyle(.borderlessButton)
                             .fixedSize()
                             .help(String(localized: "Regenerar, copiar o exportar este reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         }
-                        Divider()
-                        HStack(spacing: 12) {
-                            Label(record.templateName, systemImage: "doc.text")
-                            Text(record.generatedAt.appFormatted(date: .abbreviated, time: .shortened))
-                            if let engine = report.engine {
-                                Label(String(localized: "Generado con \(engine)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "sparkles")
+                .controlSize(.small)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 10)
+                .background(QuipuStyle.surface)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.10)).frame(height: 1) }
+            }
+            .coordinateSpace(name: "reportScroll")
+            .onPreferenceChange(ReportSectionPositionKey.self) { positions in
+                let visible = positions.filter { $0.value <= 100 }.max { $0.value < $1.value }
+                activeSection = visible?.key ?? positions.min { $0.value < $1.value }?.key
+            }
+            if geometry.size.width >= 850, record.report.sections.count > 1 {
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(String(localized: "On this page", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale).uppercased())
+                            .font(.caption2.weight(.semibold))
+                            .tracking(1)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 8)
+                        ForEach(record.report.sections) { section in
+                            Button {
+                                collapsedSections.remove(section.id)
+                                activeSection = section.id
+                                withAnimation { proxy.scrollTo(section.id, anchor: .top) }
+                            } label: {
+                                HStack(alignment: .top, spacing: 8) {
+                                    RoundedRectangle(cornerRadius: 1.5)
+                                        .fill(activeSection == section.id ? QuipuStyle.accent : .clear)
+                                        .frame(width: 3, height: 16)
+                                        .accessibilityHidden(true)
+                                    Text(section.title)
+                                        .font(.caption.weight(activeSection == section.id ? .semibold : .regular))
+                                        .foregroundStyle(activeSection == section.id ? Color.primary : Color.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(.vertical, 6)
+                                .padding(.horizontal, 7)
+                                .background(activeSection == section.id ? QuipuStyle.accent.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 6))
                             }
-                        }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    }
-                    .quipuCard()
-
-                    ForEach(report.sections) { section in
-                        switch section.kind {
-                        case .text:
-                            ReportSection(title: section.title, items: [section.text], bullets: false)
-                        case .list:
-                            ReportSection(title: section.title, items: section.items)
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(24)
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .frame(width: 200)
+                .background(QuipuStyle.surface.opacity(0.65))
+                .accessibilityIdentifier("reportSectionSidebar")
+            }
+            }
+            }
             }
         } else if session.status == .processing {
             ProcessingStateView(stage: processingStage, cancel: cancelProcessing)
@@ -708,6 +849,28 @@ private struct ReportContent: View {
                 }
             }
         }
+    }
+
+    private func reportMetadata(record: MeetingReportRecord, showsEngine: Bool) -> some View {
+        HStack(spacing: 10) {
+            if (selectedGroup?.records.count ?? 0) > 1 {
+                Picker(String(localized: "Versión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: reportSelection) {
+                    ForEach(selectedGroup?.records ?? []) { item in
+                        Text(versionLabel(for: item)).tag(item.id)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            Text(record.generatedAt.appFormatted(date: .abbreviated, time: .shortened))
+            if showsEngine, let engine = record.report.engine {
+                Text("·")
+                Text(engine).lineLimit(1)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     private var selectedRecord: MeetingReportRecord? {
@@ -792,6 +955,13 @@ private struct ReportContent: View {
     }
 }
 
+private struct ReportSectionPositionKey: PreferenceKey {
+    static var defaultValue: [UUID: CGFloat] = [:]
+    static func reduce(value: inout [UUID: CGFloat], nextValue: () -> [UUID: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+    }
+}
+
 private struct ReportGroup: Identifiable {
     let id: String
     let templateName: String
@@ -824,6 +994,9 @@ private struct ReportTemplatePickerSheet: View {
                 }
             }
             .onAppear { selectedProvider = model.analysisProvider }
+            Label(String(localized: "The transcript is sent to the selected tool; that tool may send it to its provider.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.up.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             List(templates) { template in
                 Toggle(isOn: selectionBinding(for: template.id)) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -897,10 +1070,11 @@ private struct TranscriptContent: View {
 
     var body: some View {
         if let transcript {
+            let visibleSegments = filteredSegments(from: transcript)
             // Keep the scrolling path deliberately lightweight. A transcript can have thousands
             // of segments, and applying text selection plus AppKit menus/buttons to every row
             // makes `List` spend substantial time creating and updating controls while scrolling.
-            List(filteredSegments(from: transcript), selection: $selectedSegmentID) { segment in
+            List(visibleSegments, selection: $selectedSegmentID) { segment in
                 TranscriptSegmentRow(
                     segment: segment,
                     isSelected: selectedSegmentID == segment.id,
@@ -917,66 +1091,89 @@ private struct TranscriptContent: View {
                 )
                 .tag(segment.id)
             }
+            .overlay {
+                if visibleSegments.isEmpty {
+                    ContentUnavailableView(
+                        String(localized: "No matching segments", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                        systemImage: "text.magnifyingglass",
+                        description: Text(String(localized: "Try a different search or speaker.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    )
+                }
+            }
             .safeAreaInset(edge: .top) {
                 VStack(spacing: 0) {
-                    if let diarizationStatus {
-                        HStack(spacing: 8) {
-                            Image(systemName: diarizationStatus.isSuccessful ? "person.2.badge.gearshape" : "exclamationmark.triangle")
-                            Text(diarizationStatus.label).font(.caption.bold())
-                            if let detectedSpeakerCount { Text(String(localized: "· \(detectedSpeakerCount) hablantes detectados", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption) }
-                            if let diarizationDetail { Text(String(localized: "— \(diarizationDetail)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption).lineLimit(2) }
+                    if let diarizationStatus, !diarizationStatus.isSuccessful {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle")
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(diarizationStatus.label).font(.caption.weight(.semibold))
+                                if let detectedSpeakerCount {
+                                    Text(String(localized: "· \(detectedSpeakerCount) hablantes detectados", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption)
+                                }
+                                if let diarizationDetail { Text(diarizationDetail).font(.caption).lineLimit(2) }
+                            }
                             Spacer(minLength: 0)
                         }
-                        .foregroundStyle(diarizationStatus.isSuccessful ? Color.secondary : Color.orange)
+                        .foregroundStyle(.orange)
+                        .padding(.bottom, 10)
                     }
-                    HStack {
-                        Button(String(localized: "Deshacer", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.uturn.backward", action: undo)
-                            .disabled(!canUndo)
-                            .keyboardShortcut("z", modifiers: .command)
-                        Button(String(localized: "Rehacer", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.uturn.forward", action: redo)
-                            .disabled(!canRedo)
-                            .keyboardShortcut("z", modifiers: [.command, .shift])
-                        Button(String(localized: "Copiar segmento", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.on.doc") {
-                            guard let selectedSegmentID,
-                                  let segment = transcript.segments.first(where: { $0.id == selectedSegmentID }) else { return }
-                            copySegment(segment)
-                            copiedMessage = String(localized: "Segmento copiado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-                        }
-                        .disabled(selectedSegmentID == nil)
-                        .keyboardShortcut("c", modifiers: .command)
-                        Button(String(localized: "Copiar transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.on.doc") {
-                            copyTranscript()
-                            copiedMessage = String(localized: "Transcripción copiada", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-                        }
+                    HStack(spacing: 12) {
                         Menu {
                             Button(String(localized: "Todos los hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                                 selectedSpeaker = nil
                             }
                             Divider()
-                            ForEach(speakerChoices, id: \.self) { speaker in
+                            ForEach(Array(Set(transcript.segments.map { TranscriptSpeaker.canonical($0.speaker) })).sorted(), id: \.self) { speaker in
                                 Button {
                                     selectedSpeaker = speaker
                                 } label: {
                                     if selectedSpeaker == speaker {
-                                        Label(speaker, systemImage: "checkmark")
+                                        Label(TranscriptSpeaker.display(speaker), systemImage: "checkmark")
                                     } else {
-                                        Text(speaker)
+                                        Text(TranscriptSpeaker.display(speaker))
                                     }
                                 }
                             }
                         } label: {
-                            Label(selectedSpeaker ?? String(localized: "Todos los hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.2")
+                            Label(selectedSpeaker.map { TranscriptSpeaker.display($0) } ?? String(localized: "Todos los hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.2")
                         }
                         .help(String(localized: "Filtrar segmentos por hablante", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                        Spacer()
-                        if let copiedMessage { Text(copiedMessage).foregroundStyle(.secondary) }
+
+                        Spacer(minLength: 8)
+                        if let copiedMessage { Text(copiedMessage).font(.caption).foregroundStyle(.secondary) }
+                        Button(String(localized: "Copiar transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.on.doc") {
+                            copyTranscript()
+                            copiedMessage = String(localized: "Transcripción copiada", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                        }
+                        Menu {
+                            Button(String(localized: "Deshacer", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.uturn.backward", action: undo)
+                                .disabled(!canUndo)
+                                .keyboardShortcut("z", modifiers: .command)
+                            Button(String(localized: "Rehacer", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "arrow.uturn.forward", action: redo)
+                                .disabled(!canRedo)
+                                .keyboardShortcut("z", modifiers: [.command, .shift])
+                            Divider()
+                            Button(String(localized: "Copiar segmento", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "doc.on.doc") {
+                                guard let selectedSegmentID,
+                                      let segment = transcript.segments.first(where: { $0.id == selectedSegmentID }) else { return }
+                                copySegment(segment)
+                                copiedMessage = String(localized: "Segmento copiado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                            }
+                            .disabled(selectedSegmentID == nil)
+                            .keyboardShortcut("c", modifiers: .command)
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .accessibilityLabel(String(localized: "Opciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     }
-                    .font(.caption)
+                    .font(.callout)
+                    .controlSize(.small)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
-                .background(.bar)
+                .background(QuipuStyle.surface)
+                .overlay(alignment: .bottom) { Divider() }
             }
             .safeAreaInset(edge: .bottom) {
                 Text(String(localized: "Motor: \(transcript.engine)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
@@ -1021,7 +1218,7 @@ private struct TranscriptContent: View {
 
     private func filteredSegments(from transcript: MeetingTranscript) -> [TranscriptSegment] {
         transcript.segments.filter { segment in
-            let matchesSpeaker = selectedSpeaker.map { segment.speaker == $0 } ?? true
+            let matchesSpeaker = selectedSpeaker.map { TranscriptSpeaker.canonical(segment.speaker) == $0 } ?? true
             let matchesSearch = appliedSearchText.isEmpty ||
                 segment.speaker.localizedCaseInsensitiveContains(appliedSearchText) ||
                 segment.text.localizedCaseInsensitiveContains(appliedSearchText)
@@ -1044,14 +1241,21 @@ private struct TranscriptSegmentRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Text(segment.startTime.timestamp)
-                .font(.caption.monospacedDigit())
+                .font(.caption.monospacedDigit().weight(.medium))
                 .foregroundStyle(.secondary)
-                .frame(width: 42, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
-                speakerLabel
-                    .font(.caption.bold())
-                    .fixedSize()
-                    .foregroundStyle(speakerColor)
+                .frame(width: 54, height: 26)
+                .background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 7))
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(speakerColor)
+                        .frame(width: 7, height: 7)
+                        .accessibilityHidden(true)
+                    speakerLabel
+                        .font(.caption.bold())
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(speakerColor)
+                }
                 HStack(alignment: .top, spacing: 6) {
                     transcriptText
                     Spacer(minLength: 0)
@@ -1061,20 +1265,22 @@ private struct TranscriptSegmentRow: View {
                 }
             }
         }
-        .padding(.vertical, 5)
+        .frame(maxWidth: 800, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
     }
 
     @ViewBuilder
     private var speakerLabel: some View {
         if isSelected {
-            Menu(segment.speaker) {
+            Menu(TranscriptSpeaker.display(segment.speaker)) {
                 ForEach(speakerChoices, id: \.self) { name in
                     Button(name) { renameSpeaker(segment.speaker, name) }
                 }
             }
             .menuStyle(.borderlessButton)
         } else {
-            Text(segment.speaker)
+            Text(TranscriptSpeaker.display(segment.speaker))
         }
     }
 
@@ -1089,7 +1295,7 @@ private struct TranscriptSegmentRow: View {
 
     private var speakerColor: Color {
         let hash = segment.speaker.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
-        let palette: [Color] = [.blue, .green, .orange, .purple, .pink, .teal]
+        let palette: [Color] = [QuipuStyle.accent, .teal, .indigo, .brown]
         return palette[abs(hash) % palette.count]
     }
 
@@ -1138,6 +1344,8 @@ private struct AudioContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Text(String(localized: "Fuentes de audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.headline)
             AudioFileRow(
                 title: String(localized: "Micrófono", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                 fileName: session.microphoneFileName,
@@ -1157,8 +1365,8 @@ private struct AudioContent: View {
             Spacer()
         }
         .padding(24)
-        .frame(maxWidth: 560, alignment: .leading)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func validation(for fileName: String?) -> AudioFileValidation? {
@@ -1211,19 +1419,64 @@ private struct ReportSection: View {
     var bullets = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(title).font(.title3.bold())
-            if items.isEmpty {
-                Text(String(localized: "No se identificaron elementos.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            if !title.isEmpty { Text(title).font(.title3.bold()) }
+            if items.isEmpty || items.allSatisfy({ $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                Text(String(localized: "No se identificaron elementos.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if !bullets, items.count == 1, let entries = numberedEntries(in: items[0]) {
+                ForEach(entries.indices, id: \.self) { index in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(entries[index].marker)
+                            .monospacedDigit()
+                            .foregroundStyle(QuipuStyle.accent)
+                            .frame(minWidth: 24, alignment: .trailing)
+                        Text(entries[index].text).lineSpacing(5).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             } else {
                 ForEach(items.indices, id: \.self) { index in
-                    HStack(alignment: .top) {
-                        if bullets { Text("•").foregroundStyle(.secondary) }
-                        Text(items[index]).textSelection(.enabled)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        if bullets {
+                            Text("•")
+                                .foregroundStyle(QuipuStyle.accent)
+                                .accessibilityHidden(true)
+                        }
+                        Text(items[index]).lineSpacing(5).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Some providers return ordered lists in a text section. Only interpret a complete,
+    /// consecutive sequence starting at 1; otherwise leave the original text untouched.
+    private func numberedEntries(in text: String) -> [(marker: String, text: String)]? {
+        guard let pattern = try? NSRegularExpression(pattern: #"(?<!\S)([0-9]{1,3})([.)])\s+"#) else { return nil }
+        let fullRange = NSRange(text.startIndex..., in: text)
+        let matches = pattern.matches(in: text, range: fullRange)
+        guard matches.count >= 2,
+              let firstRange = Range(matches[0].range, in: text),
+              text[..<firstRange.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+
+        var entries: [(marker: String, text: String)] = []
+        for (index, match) in matches.enumerated() {
+            guard let numberRange = Range(match.range(at: 1), in: text),
+                  Int(text[numberRange]) == index + 1,
+                  let matchRange = Range(match.range, in: text),
+                  let markerRange = Range(NSRange(location: match.range.location, length: match.range(at: 2).location + match.range(at: 2).length - match.range.location), in: text) else { return nil }
+            let end = index + 1 < matches.count ? Range(matches[index + 1].range, in: text)!.lowerBound : text.endIndex
+            let body = text[matchRange.upperBound..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !body.isEmpty else { return nil }
+            entries.append((String(text[markerRange]), body))
+        }
+        return entries
     }
 }
 
@@ -1234,10 +1487,15 @@ private struct AudioFileRow: View {
     let icon: String
 
     var body: some View {
-        HStack {
-            Image(systemName: icon).frame(width: 24).foregroundStyle(.tint)
-            VStack(alignment: .leading) {
-                Text(title).fontWeight(.medium)
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(QuipuStyle.accent)
+                .frame(width: 42, height: 42)
+                .background(QuipuStyle.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).fontWeight(.semibold)
                 Text(fileName ?? String(localized: "No conservado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption).foregroundStyle(.secondary)
                 if let validation {
                     Text(validationDetail(validation))

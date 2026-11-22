@@ -10,6 +10,7 @@ struct StartRecordingSheet: View {
     @State private var consentConfirmed = false
     @State private var showsSetupDetails = false
     @State private var options = RecordingOptions()
+    @AppStorage("settingsSection") private var settingsSection = "transcription"
     @AppStorage("hasSeenRecordingSetupGuide") private var hasSeenRecordingSetupGuide = false
     @State private var microphoneGranted = false
     @State private var systemAudioGranted = false
@@ -29,11 +30,17 @@ struct StartRecordingSheet: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 14) {
-                        TextField(String(localized: "Título (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $title)
-                            .accessibilityIdentifier("recordingTitle")
-                            .accessibilityLabel(String(localized: "Título (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                        TextField(String(localized: "Participantes, separados por comas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $participants)
-                            .accessibilityLabel(String(localized: "Participantes, separados por comas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(String(localized: "Título (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption.weight(.medium))
+                            TextField(String(localized: "Ej. Reunión de equipo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $title)
+                                .accessibilityIdentifier("recordingTitle")
+                                .accessibilityLabel(String(localized: "Título (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(String(localized: "Participantes, separados por comas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption.weight(.medium))
+                            TextField(String(localized: "Ej. Ana, Luis", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $participants)
+                                .accessibilityLabel(String(localized: "Participantes, separados por comas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        }
                         Picker(String(localized: "Proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $projectID) {
                             ForEach(model.projects) { project in
                                 Text(project.name).tag(project.id)
@@ -77,7 +84,7 @@ struct StartRecordingSheet: View {
                     .textFieldStyle(.roundedBorder)
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+                    .background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 12))
                     .disabled(model.phase == .preparing)
 
                     RecordingReadinessBanner(
@@ -94,8 +101,15 @@ struct StartRecordingSheet: View {
                         VStack(spacing: 12) {
                             PermissionsSummary(microphoneGranted: microphoneGranted, systemAudioGranted: systemAudioGranted)
                             RuntimeSummary(options: options).environmentObject(model)
+                            if !transcriptionReady {
+                                SettingsLink { Text(String(localized: "Configure transcription", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
+                                    .simultaneousGesture(TapGesture().onEnded { settingsSection = "transcription" })
+                            }
+                            if !analysisReady {
+                                SettingsLink { Text(String(localized: "Configure reports", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
+                                    .simultaneousGesture(TapGesture().onEnded { settingsSection = "generativeAI" })
+                            }
                         }
-                        .padding(.top, 8)
                     }
 
                 }
@@ -153,6 +167,8 @@ struct StartRecordingSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(24)
         }
+        .background(QuipuStyle.surface)
+        .tint(QuipuStyle.accent)
         .frame(width: 620)
         .frame(height: 760)
         .onAppear {
@@ -294,7 +310,7 @@ private struct RecordingSheetHeader: View {
         HStack {
             Image(systemName: "waveform.circle.fill")
                 .font(.system(size: 34))
-                .foregroundStyle(.tint)
+                .foregroundStyle(QuipuStyle.accent)
             VStack(alignment: .leading) {
                 Text(String(localized: "Nueva grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
                 Text(String(localized: "Elige cómo transcribir esta reunión antes de comenzar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))

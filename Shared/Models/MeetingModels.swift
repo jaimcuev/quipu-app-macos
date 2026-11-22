@@ -169,6 +169,16 @@ struct ReportTemplate: Identifiable, Codable, Hashable, Sendable {
             ?? ReportSectionSpec.defaultSections
     }
 
+    static let generalSpanish = ReportTemplate(
+        id: UUID(uuidString: "B8743F4B-015E-4E58-9474-E6816F108880")!,
+        name: "Reporte general (español)",
+        instructions: "Redacta el reporte en español. Resume los temas principales y destaca decisiones, tareas, responsables, fechas, riesgos y próximos pasos.",
+        isBuiltIn: true,
+        sections: zip(ReportSectionSpec.defaultSections, ["Resumen ejecutivo", "Temas tratados", "Decisiones", "Tareas y responsables", "Fechas y compromisos", "Riesgos y asuntos pendientes", "Próximos pasos"]).map {
+            ReportSectionSpec(key: $0.0.key, title: $0.1, kind: $0.0.kind)
+        }
+    )
+
     static let general = ReportTemplate(
         id: UUID(uuidString: "73A1C33D-99C6-4F65-8D29-DB4BA57194FC")!,
         name: "General report",
@@ -613,6 +623,28 @@ extension TimeInterval {
 enum TranscriptSpeaker {
     static let microphone = "You"
     static func generic(_ number: Int) -> String { "Speaker \(number)" }
+
+    /// Normalize only built-in labels; user-assigned names remain unchanged.
+    static func canonical(_ name: String) -> String {
+        if isMicrophone(name) { return microphone }
+        for prefix in ["Speaker ", "Hablante "] where name.hasPrefix(prefix) {
+            let suffix = name.dropFirst(prefix.count)
+            if let number = Int(suffix), number > 0, String(number) == suffix {
+                return generic(number)
+            }
+        }
+        return name
+    }
+
+    static func display(_ name: String, language: AppLanguage = .current) -> String {
+        let normalized = canonical(name)
+        let spanish = language.languageCode() == "es"
+        if normalized == microphone { return spanish ? "Tú" : "You" }
+        if normalized.hasPrefix("Speaker "), let number = Int(normalized.dropFirst(8)) {
+            return spanish ? "Hablante \(number)" : generic(number)
+        }
+        return name
+    }
 
     static func isMicrophone(_ name: String) -> Bool {
         name == microphone || name == "Tú"

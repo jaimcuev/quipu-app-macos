@@ -44,6 +44,8 @@ struct PreferencesView: View {
                 .clipped()
             }
         }
+        .background(QuipuStyle.surface)
+        .tint(QuipuStyle.accent)
         .frame(minWidth: 900, idealWidth: 960, minHeight: 640, idealHeight: 720)
     }
 }
@@ -68,7 +70,7 @@ private struct SettingsSidebar: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                     .background(
-                        selection == section ? Color.accentColor.opacity(0.18) : .clear,
+                        selection == section ? QuipuStyle.accent.opacity(0.14) : .clear,
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                     )
                 }
@@ -80,7 +82,7 @@ private struct SettingsSidebar: View {
         .padding(.horizontal, 10)
         .padding(.top, 18)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(.thinMaterial)
+        .background(QuipuStyle.panel)
     }
 }
 
@@ -114,13 +116,7 @@ private enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     var tint: Color {
-        switch self {
-        case .language: .teal
-        case .generativeAI: .purple
-        case .transcription: .red
-        case .permissions: .green
-        case .templates: .blue
-        }
+        QuipuStyle.accent
     }
 }
 
@@ -131,12 +127,12 @@ private struct SettingsIconBadge: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(tint.gradient)
+            .fill(tint.opacity(0.13))
             .frame(width: 22, height: 22)
             .overlay {
                 Image(systemName: systemImage)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(tint)
             }
     }
 }
@@ -176,7 +172,7 @@ private struct SettingsGroup<Content: View, Trailing: View>: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(.separator.opacity(0.5), lineWidth: 1)

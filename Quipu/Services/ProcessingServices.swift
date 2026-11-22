@@ -537,7 +537,7 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
         \(ReportPromptKit.safetyPreamble)
 
         Reply ONLY with a valid JSON object (no additional text or code fences) containing exactly these keys:
-        \(template.sections.map { "\($0.key) (\($0.kind == .text ? "string" : "string[]"))" }.joined(separator: ", ")).
+        \(ReportPromptKit.sectionsDescription(template.sections)).
 
         Template: \(template.name)
         <template_instructions>
