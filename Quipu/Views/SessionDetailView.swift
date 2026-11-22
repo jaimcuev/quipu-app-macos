@@ -296,10 +296,14 @@ private struct TranscriptSourcePickerSheet: View {
                     process(selection)
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("confirmProcessAudio")
             }
         }
         .padding(24)
         .frame(width: 470)
+        .onAppear {
+            if !availableModes.contains(selection), let first = availableModes.first { selection = first }
+        }
     }
 
     private var availableModes: [TranscriptSourceMode] {
@@ -666,6 +670,7 @@ private struct ReportContent: View {
                 )
                 Button(String(localized: "Procesar grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: retranscribe)
                     .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("processRecording")
             }
         } else if session.status == .failed {
             VStack(spacing: 12) {
@@ -732,7 +737,7 @@ private struct ReportContent: View {
     }
 
     private func providerMenuLabel(_ provider: MeetingAnalysisProvider) -> String {
-        model.runtimeStatus.state(for: provider) == .ready ? provider.name : String(localized: "\(provider.name) (no disponible)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        model.runtimeStatus.state(for: provider, configuration: model.customCLIConfiguration) == .ready ? provider.name : String(localized: "\(provider.name) (no disponible)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 
     private var reportSelection: Binding<UUID> {
@@ -862,7 +867,7 @@ private struct ReportTemplatePickerSheet: View {
     }
 
     private func providerLabel(_ provider: MeetingAnalysisProvider) -> String {
-        model.runtimeStatus.state(for: provider) == .ready ? provider.name : String(localized: "\(provider.name) (no disponible)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        model.runtimeStatus.state(for: provider, configuration: model.customCLIConfiguration) == .ready ? provider.name : String(localized: "\(provider.name) (no disponible)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 }
 

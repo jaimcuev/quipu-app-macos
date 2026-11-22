@@ -50,8 +50,9 @@ readable.
 - `ProjectModels.swift:ProjectContextStore`: `load()` returns
   `[UUID: [ProjectContextDocument]]` and `persist(_:)` writes it.
 - `ProjectModels.swift:ProjectStore`: `load()` returns `[MeetingProject]` and `persist(_:)` writes it.
-- `RecordingOptions.swift:TranscriptionProvider`: speech-to-text vendor (`whisperLocal`,
-  `elevenLabs`). Exposes `vendorName`, `batchModelName`, `liveModelName`, `supportsBatch`,
+- `RecordingOptions.swift:TranscriptionProvider`: stable speech-to-text identifier with built-in
+  descriptions for `whisperLocal` and `elevenLabs`, retaining unknown raw IDs. Exposes
+  `vendorName`, `batchModelName`, `liveModelName`, `supportsBatch`,
   `supportsLive`, `isCloud`, `batchProviders`, and `liveProviders`.
 - `RecordingOptions.swift:LiveTranscriptFinalization`: what happens to a live transcript
   when recording stops (`useLive`, `reprocess`).
@@ -98,7 +99,8 @@ readable.
 - `RecordingOptions.swift:RecordingOptions`: a snapshot taken when recording starts.
   Changing settings later does not change sessions that already exist.
 - `RecordingOptions.swift:TranscriptionProvider.supportsLive`: is true only when
-  `liveModelName` is non-nil. Only `elevenLabs` is `isCloud`.
+  `liveModelName` is non-nil. `elevenLabs` is cloud-based; unknown IDs are conservatively
+  treated as cloud-based and support neither batch nor live modes in this version.
 
 ## Side Effects
 

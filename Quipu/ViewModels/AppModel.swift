@@ -150,7 +150,7 @@ final class AppModel: ObservableObject {
     @Published var alertMessage: String?
     @Published var isPresentingRecordingSetup = false
     @Published var keepAudioAfterProcessing: Bool {
-        didSet { UserDefaults.standard.set(keepAudioAfterProcessing, forKey: "keepAudioAfterProcessing") }
+        didSet { preferences.set(keepAudioAfterProcessing, forKey: "keepAudioAfterProcessing") }
     }
 
     var defaultRecordingOptions: RecordingOptions {
@@ -163,28 +163,28 @@ final class AppModel: ObservableObject {
         )
     }
     @Published var analysisProvider: MeetingAnalysisProvider {
-        didSet { UserDefaults.standard.set(analysisProvider.rawValue, forKey: "analysisProvider") }
+        didSet { preferences.set(analysisProvider.rawValue, forKey: "analysisProvider") }
     }
     @Published var customCLIConfiguration: CustomCLIConfiguration {
         didSet {
             if let data = try? JSONEncoder().encode(customCLIConfiguration) {
-                UserDefaults.standard.set(data, forKey: CustomCLIConfiguration.defaultsKey)
+                preferences.set(data, forKey: CustomCLIConfiguration.defaultsKey)
             }
         }
     }
     /// Transcribes recorded files after the meeting (and live transcripts that came out incomplete).
     @Published var transcriptionProvider: TranscriptionProvider {
-        didSet { UserDefaults.standard.set(transcriptionProvider.rawValue, forKey: "transcriptionProvider") }
+        didSet { preferences.set(transcriptionProvider.rawValue, forKey: "transcriptionProvider") }
     }
     /// `nil` turns live transcription off.
     @Published var liveTranscriptionProvider: TranscriptionProvider? {
-        didSet { UserDefaults.standard.set(liveTranscriptionProvider?.rawValue ?? "", forKey: "liveTranscriptionProvider") }
+        didSet { preferences.set(liveTranscriptionProvider?.rawValue ?? "", forKey: "liveTranscriptionProvider") }
     }
     @Published var liveTranscriptFinalization: LiveTranscriptFinalization {
-        didSet { UserDefaults.standard.set(liveTranscriptFinalization.rawValue, forKey: "liveTranscriptFinalization") }
+        didSet { preferences.set(liveTranscriptFinalization.rawValue, forKey: "liveTranscriptFinalization") }
     }
     @Published var transcriptionLanguage: TranscriptionLanguage {
-        didSet { UserDefaults.standard.set(transcriptionLanguage.rawValue, forKey: "transcriptionLanguage") }
+        didSet { preferences.set(transcriptionLanguage.rawValue, forKey: "transcriptionLanguage") }
     }
     @Published private(set) var reportTemplates: [ReportTemplate]
     @Published private(set) var projectContextHistory: [UUID: [ProjectContextDocument]]
@@ -208,9 +208,11 @@ final class AppModel: ObservableObject {
     private var liveSessions: [CaptureSource: any LiveTranscriptionSession] = [:]
     private var liveQuestionTasks: [UUID: Task<Void, Never>] = [:]
     private let audioMergeService = AudioMergeService()
+    private let audioInspector = SessionAudioInspector()
     private let analysisOverride: (any MeetingAnalysisService)?
     private let exportService = ReportExportService()
-    private let templateStore = ReportTemplateStore()
+    private let templateStore: ReportTemplateStore
+    private let preferences: UserDefaults
     private let projectStore: ProjectStore
     private let projectContextStore: ProjectContextStore
     private var currentSession: MeetingSession?
@@ -220,13 +222,13 @@ final class AppModel: ObservableObject {
     private var activeProcessingSessionID: UUID?
     private var timer: Timer?
     private var activeTask: Task<Void, Never>?
-    private var transcriptUndoHistory: [UUID: [[TranscriptSegment]]] = [:]
-    private var transcriptRedoHistory: [UUID: [[TranscriptSegment]]] = [:]
+    private var transcriptHistory = TranscriptEditHistory()
     /// Interrupted sessions can only come from a previous launch, so recovery (which checks the
     /// audio files of every session and may rewrite them) runs once instead of on every reload.
     private var hasRecoveredInterruptedSessions = false
     /// Off by default so tests and previews never pull the user's real iPhone recordings.
     private let importsFromICloud: Bool
+    private let checksRuntimeOnLaunch: Bool
     private let iCloudInboxWatcher = ICloudInboxWatcher()
     private var iCloudImportTask: Task<Void, Never>?
     private var iCloudImportIsStale = false
@@ -249,19 +251,26 @@ final class AppModel: ObservableObject {
         projectStore: ProjectStore = ProjectStore(),
         projectContextStore: ProjectContextStore = ProjectContextStore(),
         importsFromICloud: Bool = false,
-        allowsLiveTranscription: Bool = false
+        allowsLiveTranscription: Bool = false,
+        checksRuntimeOnLaunch: Bool = true,
+        preferences: UserDefaults = .standard
     ) {
-        self.customCLIConfiguration = CustomCLIConfiguration.load()
+        self.preferences = preferences
+        self.templateStore = ReportTemplateStore(defaults: preferences)
+        self.customCLIConfiguration = CustomCLIConfiguration.load(defaults: preferences)
         self.importsFromICloud = importsFromICloud
+        self.checksRuntimeOnLaunch = checksRuntimeOnLaunch
         self.allowsLiveTranscription = allowsLiveTranscription
-        let defaults = UserDefaults.standard
+        let defaults = preferences
         self.keepAudioAfterProcessing = defaults.object(forKey: "keepAudioAfterProcessing") as? Bool ?? true
-        self.analysisProvider = MeetingAnalysisProvider(
+        let savedAnalysisProvider = MeetingAnalysisProvider(
             rawValue: defaults.string(forKey: "analysisProvider") ?? "codex"
-        ) ?? .codex
-        self.transcriptionProvider = TranscriptionProvider(
+        )
+        self.analysisProvider = savedAnalysisProvider.flatMap { MeetingAnalysisProvider.allCases.contains($0) ? $0 : nil } ?? .codex
+        let savedTranscriptionProvider = TranscriptionProvider(
             rawValue: defaults.string(forKey: "transcriptionProvider") ?? ""
-        ) ?? .whisperLocal
+        )
+        self.transcriptionProvider = savedTranscriptionProvider.flatMap { $0.supportsBatch ? $0 : nil } ?? .whisperLocal
         self.liveTranscriptionProvider = TranscriptionProvider(
             rawValue: defaults.string(forKey: "liveTranscriptionProvider") ?? ""
         ).flatMap { $0.supportsLive ? $0 : nil }
@@ -271,7 +280,7 @@ final class AppModel: ObservableObject {
         self.transcriptionLanguage = TranscriptionLanguage(
             rawValue: defaults.string(forKey: "transcriptionLanguage") ?? "en"
         ) ?? .english
-        self.reportTemplates = ReportTemplateStore().load()
+        self.reportTemplates = ReportTemplateStore(defaults: preferences).load()
         self.projectStore = projectStore
         self.projectContextStore = projectContextStore
         self.projects = projectStore.load()
@@ -546,7 +555,7 @@ final class AppModel: ObservableObject {
 
     func launch() async {
         async let sessions: Void = reload()
-        async let runtime: Void = refreshRuntimeStatus()
+        async let runtime: Void = checksRuntimeOnLaunch ? refreshRuntimeStatus() : ()
         _ = await (sessions, runtime)
         if importsFromICloud {
             iCloudInboxWatcher.start { [weak self] in self?.importFromICloud() }
@@ -618,7 +627,10 @@ final class AppModel: ObservableObject {
         captureStatus.systemAudio = systemAllowed ? .inactive : .unavailable
 
         guard microphoneAllowed || systemAllowed else {
-            phase = .failed(String(localized: "Quipu necesita al menos una fuente de audio disponible.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            let message = String(localized: "Quipu necesita al menos una fuente de audio disponible.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            processingStage = nil
+            phase = .failed(message)
+            alertMessage = message
             return
         }
 
@@ -637,42 +649,34 @@ final class AppModel: ObservableObject {
         do {
             let folder = try await repository.create(session)
             var startedSources = 0
+            let captureCoordinator = RecordingCaptureCoordinator(repository: repository)
 
             if microphoneAllowed {
                 do {
-                    let name = "microphone.m4a"
                     attachLiveTranscription(liveService, to: .microphone, speaker: TranscriptSpeaker.microphone, echo: echo)
-                    try await microphone.startRecording(to: folder.appendingPathComponent(name))
-                    session.microphoneFileName = name
-                    session.microphoneStartedAt = .now
-                    // Persist each source as soon as it starts. If Quipu is interrupted while
-                    // the second source is being configured, the first recording remains
-                    // discoverable and can be recovered on the next launch.
-                    try await repository.save(session)
+                    try await captureCoordinator.start(microphone, source: .microphone, folder: folder, session: &session)
                     captureStatus.microphone = .recording
                     microphoneLastAudibleAt = .now
                     startedSources += 1
                 } catch {
                     detachLiveTranscription(from: .microphone)
                     captureStatus.microphone = .failed
+                    if error is RecordingCaptureCoordinator.PersistenceFailure { throw error }
                     alertMessage = error.localizedDescription
                 }
             }
 
             if systemAllowed {
                 do {
-                    let name = "system-audio.m4a"
                     attachLiveTranscription(liveService, to: .systemAudio, speaker: TranscriptSpeaker.generic(1), echo: echo)
-                    try await systemAudio.startRecording(to: folder.appendingPathComponent(name))
-                    session.systemAudioFileName = name
-                    session.systemAudioStartedAt = .now
-                    try await repository.save(session)
+                    try await captureCoordinator.start(systemAudio, source: .systemAudio, folder: folder, session: &session)
                     captureStatus.systemAudio = .recording
                     systemAudioLastAudibleAt = .now
                     startedSources += 1
                 } catch {
                     detachLiveTranscription(from: .systemAudio)
                     captureStatus.systemAudio = .failed
+                    if error is RecordingCaptureCoordinator.PersistenceFailure { throw error }
                     alertMessage = error.localizedDescription
                 }
             }
@@ -683,6 +687,8 @@ final class AppModel: ObservableObject {
                 session.errorMessage = String(localized: "No fue posible iniciar ninguna fuente de audio.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 try await repository.save(session)
                 phase = .failed(session.errorMessage!)
+                processingStage = nil
+                alertMessage = session.errorMessage
                 await reload()
                 return
             }
@@ -697,7 +703,21 @@ final class AppModel: ObservableObject {
             selection = session.id
         } catch {
             cancelLiveTranscription()
+            async let micStop: Void = microphone.stopRecording()
+            async let systemStop: Void = systemAudio.stopRecording()
+            _ = await (micStop, systemStop)
+            microphone.bufferHandler = nil
+            systemAudio.bufferHandler = nil
+            if captureStatus.microphone == .recording { captureStatus.microphone = .failed }
+            if captureStatus.systemAudio == .recording { captureStatus.systemAudio = .failed }
+            session.status = .failed
+            session.errorMessage = error.localizedDescription
+            await saveIgnoringErrors(session)
+            currentSession = nil
+            processingStage = nil
             phase = .failed(error.localizedDescription)
+            alertMessage = error.localizedDescription
+            await reload()
         }
     }
 
@@ -734,7 +754,7 @@ final class AppModel: ObservableObject {
         microphoneLastAudibleAt = nil
         systemAudioLastAudibleAt = nil
         session.status = .readyToProcess
-        session.audioValidations = await Self.validateAudioFiles(
+        session.audioValidations = await audioInspector.validate(
             in: repository.directory(for: session.id),
             fileNames: [session.microphoneFileName, session.systemAudioFileName]
         )
@@ -783,15 +803,11 @@ final class AppModel: ObservableObject {
         guard let provider = options.liveTranscriptionProvider, provider.supportsLive else { return nil }
         if let liveTranscriptionOverride { return liveTranscriptionOverride }
         guard allowsLiveTranscription else { return nil }
-        switch provider {
-        case .elevenLabs:
-            guard let apiKey = ElevenLabsAPI.apiKey() else {
-                alertMessage = String(localized: "La transcripción en vivo está activada, pero falta la API key de ElevenLabs. ", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) +
-                    String(localized: "La reunión se graba igual y podrás transcribirla al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-                return nil
-            }
-            return ElevenLabsRealtimeTranscriptionService(apiKey: apiKey, language: options.transcriptionLanguage)
-        case .whisperLocal:
+        do {
+            return try ProviderCatalog.transcriptionAdapter(for: provider).liveService(language: options.transcriptionLanguage)
+        } catch {
+            alertMessage = error.localizedDescription + " " +
+                String(localized: "La reunión se graba igual y podrás transcribirla al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return nil
         }
     }
@@ -984,10 +1000,10 @@ final class AppModel: ObservableObject {
         let parts = [first, second].sorted { $0.startedAt < $1.startedAt }
         let sourceFolders = parts.map { repository.directory(for: $0.id) }
         let microphoneURLs = zip(parts, sourceFolders).compactMap { session, folder in
-            Self.existingAudioURL(named: session.microphoneFileName, in: folder)
+            audioInspector.existingAudioURL(named: session.microphoneFileName, in: folder)
         }
         let systemURLs = zip(parts, sourceFolders).compactMap { session, folder in
-            Self.existingAudioURL(named: session.systemAudioFileName, in: folder)
+            audioInspector.existingAudioURL(named: session.systemAudioFileName, in: folder)
         }
         guard !microphoneURLs.isEmpty || !systemURLs.isEmpty else {
             alertMessage = String(localized: "Las grabaciones seleccionadas ya no conservan audio utilizable.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
@@ -1025,7 +1041,7 @@ final class AppModel: ObservableObject {
                 }.value
                 merged.systemAudioFileName = name
             }
-            merged.audioValidations = await Self.validateAudioFiles(
+            merged.audioValidations = await audioInspector.validate(
                 in: folder,
                 fileNames: [merged.microphoneFileName, merged.systemAudioFileName]
             )
@@ -1058,55 +1074,20 @@ final class AppModel: ObservableObject {
         await reload()
         selection = session.id
 
-        var failures: [String] = []
-        var wasCancelled = false
+        var outcome = ReportGenerationCoordinator.Outcome()
         let requestSession = processingSession
         await withCancellableTask {
-            // Each template is an independent CLI call, so several run at once: waiting time is
-            // close to the slowest template instead of the sum of all of them. Finished reports
-            // are saved as they arrive but kept in template order.
-            var completed: [Int: MeetingReportRecord] = [:]
-            await withTaskGroup(of: (Int, Result<MeetingReport, Error>).self) { group in
-                var pending = templates.enumerated().makeIterator()
-                func enqueueNext() {
-                    guard let (index, template) = pending.next() else { return }
-                    group.addTask {
-                        do {
-                            return (index, .success(try await service.analyze(
-                                session: requestSession,
-                                transcript: transcript,
-                                template: template
-                            )))
-                        } catch {
-                            return (index, .failure(error))
-                        }
-                    }
-                }
-                for _ in 0 ..< Self.maxConcurrentReports { enqueueNext() }
-
-                for await (index, result) in group {
-                    let template = templates[index]
-                    switch result {
-                    case .success(let report):
-                        completed[index] = MeetingReportRecord(
-                            templateID: template.id,
-                            templateName: template.name,
-                            templateInstructions: template.instructions,
-                            report: report
-                        )
-                        var updated = requestSession
-                        for key in completed.keys.sorted() { updated.addReport(completed[key]!) }
-                        processingSession = updated
-                        await self.saveIgnoringErrors(processingSession)
-                    case .failure(let error) where error is CancellationError:
-                        wasCancelled = true
-                        group.cancelAll()
-                    case .failure(let error):
-                        failures.append(String(localized: "\(template.name): \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                    }
-                    if !wasCancelled { enqueueNext() }
-                }
+            let coordinator = ReportGenerationCoordinator(service: service, concurrencyLimit: Self.maxConcurrentReports)
+            outcome = await coordinator.run(session: requestSession, transcript: transcript, templates: templates) { reports in
+                var updated = requestSession
+                for report in reports { updated.addReport(report) }
+                processingSession = updated
+                await self.saveIgnoringErrors(processingSession)
             }
+        }
+        let wasCancelled = outcome.wasCancelled
+        let failures = outcome.failures.map { failure in
+            String(localized: "\(failure.templateName): \(failure.message)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
         processingSession.status = wasCancelled ? .failed : .completed
         if wasCancelled { processingSession.errorMessage = String(localized: "Generación de reportes cancelada.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
@@ -1212,7 +1193,7 @@ final class AppModel: ObservableObject {
         var session = MeetingSession(
             projectID: selectedProjectID ?? MeetingProject.defaultID,
             title: sourceURL.deletingPathExtension().lastPathComponent,
-            duration: await Self.audioDuration(at: sourceURL),
+            duration: await audioInspector.duration(at: sourceURL),
             status: .processing
         )
         let fileExtension = sourceURL.pathExtension.lowercased()
@@ -1252,55 +1233,21 @@ final class AppModel: ObservableObject {
     ) async {
         var session = originalSession
         do {
-            try await repository.save(session)
-            let folder = repository.directory(for: session.id)
-            let validations = await Self.validateAudioFiles(
-                in: folder,
-                fileNames: [session.microphoneFileName, session.systemAudioFileName]
+            let coordinator = SessionProcessingCoordinator(
+                repository: repository,
+                transcription: transcriptionService(options: session.recordingOptions),
+                diarization: diarization,
+                audioInspector: audioInspector
             )
-            session.audioValidations = validations
-            let availableMicrophoneURL = Self.usableURL(
-                named: session.microphoneFileName,
-                in: folder,
-                validations: validations
-            )
-            let availableSystemURL = Self.usableURL(
-                named: session.systemAudioFileName,
-                in: folder,
-                validations: validations
-            )
-            let microphoneURL = sourceMode == .systemOnly ? nil : availableMicrophoneURL
-            let systemURL = sourceMode == .microphoneOnly ? nil : availableSystemURL
-            guard microphoneURL != nil || systemURL != nil else {
-                throw AudioValidationError.noUsableAudio
-            }
-            try await repository.save(session)
-            let pipeline = MeetingProcessingPipeline(transcription: transcriptionService(options: session.recordingOptions), diarization: diarization)
-            let result = try await pipeline.run(
-                microphoneURL: microphoneURL,
-                systemAudioURL: systemURL,
-                duration: session.duration,
-                microphoneStartOffset: session.microphoneStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
-                systemAudioStartOffset: session.systemAudioStartedAt?.timeIntervalSince(session.startedAt) ?? 0,
+            let failures = try await coordinator.run(
+                session: &session,
                 sourceMode: sourceMode,
-                speakerActivity: session.speakerActivity ?? [],
                 pretranscribed: pretranscribed,
+                keepAudioByDefault: keepAudioAfterProcessing,
                 onStageChange: { [weak self] stage in self?.processingStage = stage }
             )
-            session.transcript = result.transcript
-            session.diarizationStatus = result.diarizationStatus
-            session.diarizationDetail = result.diarizationDetail
-            session.detectedSpeakerCount = result.detectedSpeakerCount
-            session.status = .completed
-            try await repository.save(session)
-
-            if !(session.recordingOptions?.keepAudioAfterProcessing ?? keepAudioAfterProcessing) {
-                for url in [microphoneURL, systemURL].compactMap({ $0 }) {
-                    try? FileManager.default.removeItem(at: url)
-                }
-                session.microphoneFileName = nil
-                session.systemAudioFileName = nil
-                try await repository.save(session)
+            if !failures.isEmpty {
+                alertMessage = String(localized: "No se pudo eliminar todo el audio original. Los archivos restantes siguen disponibles en la reunión: \(failures.joined(separator: ", ")).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
             currentSession = nil
             activeProcessingSessionID = nil
@@ -1332,6 +1279,7 @@ final class AppModel: ObservableObject {
     func delete(_ session: MeetingSession) async {
         do {
             try await repository.delete(id: session.id)
+            transcriptHistory.remove(session.id)
             if selection == session.id { selection = nil }
             await reload()
         } catch {
@@ -1399,26 +1347,22 @@ final class AppModel: ObservableObject {
     }
 
     func canUndoTranscript(in session: MeetingSession) -> Bool {
-        !(transcriptUndoHistory[session.id] ?? []).isEmpty
+        transcriptHistory.canUndo(session.id)
     }
 
     func canRedoTranscript(in session: MeetingSession) -> Bool {
-        !(transcriptRedoHistory[session.id] ?? []).isEmpty
+        transcriptHistory.canRedo(session.id)
     }
 
     func undoTranscriptEdit(in session: MeetingSession) async {
-        guard var undo = transcriptUndoHistory[session.id], let previous = undo.popLast(),
-              let current = sessions.first(where: { $0.id == session.id })?.transcript else { return }
-        transcriptUndoHistory[session.id] = undo
-        Self.push(current.segments, onto: &transcriptRedoHistory, for: session.id)
+        guard let current = sessions.first(where: { $0.id == session.id })?.transcript,
+              let previous = transcriptHistory.undo(current: current.segments, for: session.id) else { return }
         await replaceTranscript(in: session, segments: previous)
     }
 
     func redoTranscriptEdit(in session: MeetingSession) async {
-        guard var redo = transcriptRedoHistory[session.id], let next = redo.popLast(),
-              let current = sessions.first(where: { $0.id == session.id })?.transcript else { return }
-        transcriptRedoHistory[session.id] = redo
-        Self.push(current.segments, onto: &transcriptUndoHistory, for: session.id)
+        guard let current = sessions.first(where: { $0.id == session.id })?.transcript,
+              let next = transcriptHistory.redo(current: current.segments, for: session.id) else { return }
         await replaceTranscript(in: session, segments: next)
     }
 
@@ -1430,25 +1374,9 @@ final class AppModel: ObservableObject {
               var transcript = updated.transcript,
               mutation(&transcript)
         else { return }
-        Self.push(updated.transcript?.segments ?? [], onto: &transcriptUndoHistory, for: session.id)
-        transcriptRedoHistory[session.id] = []
+        transcriptHistory.recordEdit(previous: updated.transcript?.segments ?? [], for: session.id)
         updated.transcript = transcript
         await saveTranscript(updated)
-    }
-
-    /// Each history entry is a full copy of the transcript (thousands of segments in a long
-    /// call), so keep only the most recent steps instead of growing for the whole app session.
-    private static let transcriptHistoryLimit = 50
-
-    private static func push(
-        _ segments: [TranscriptSegment],
-        onto history: inout [UUID: [[TranscriptSegment]]],
-        for id: UUID
-    ) {
-        var steps = history[id] ?? []
-        steps.append(segments)
-        if steps.count > transcriptHistoryLimit { steps.removeFirst(steps.count - transcriptHistoryLimit) }
-        history[id] = steps
     }
 
     private func replaceTranscript(in session: MeetingSession, segments: [TranscriptSegment]) async {
@@ -1540,98 +1468,33 @@ final class AppModel: ObservableObject {
         templateStore.persist(reportTemplates)
     }
 
-    private static func audioDuration(at url: URL) async -> TimeInterval {
-        let asset = AVURLAsset(url: url)
-        guard let duration = try? await asset.load(.duration), duration.isNumeric else { return 0 }
-        return max(0, duration.seconds)
-    }
-
-    private enum AudioValidationError: LocalizedError {
-        case noUsableAudio
-
-        var errorDescription: String? {
-            String(localized: "No se encontró ninguna pista de audio válida. Revisa los archivos de la sesión antes de reintentar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        }
-    }
-
-    private static func usableURL(
-        named fileName: String?,
-        in folder: URL,
-        validations: [AudioFileValidation]
-    ) -> URL? {
-        guard let fileName,
-              validations.first(where: { $0.fileName == fileName })?.status.isUsable == true
-        else { return nil }
-        return folder.appendingPathComponent(fileName)
-    }
-
-    private static func existingAudioURL(named fileName: String?, in folder: URL) -> URL? {
-        guard let fileName else { return nil }
-        let url = folder.appendingPathComponent(fileName)
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
-
-    private static func validateAudioFiles(in folder: URL, fileNames: [String?]) async -> [AudioFileValidation] {
-        var results: [AudioFileValidation] = []
-        for fileName in fileNames.compactMap({ $0 }) {
-            let url = folder.appendingPathComponent(fileName)
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                results.append(AudioFileValidation(fileName: fileName, status: .missing, duration: nil, byteCount: nil))
-                continue
-            }
-            let byteCount = ((try? FileManager.default.attributesOfItem(atPath: url.path)[.size]) as? NSNumber)?.int64Value
-            guard (byteCount ?? 0) > 0 else {
-                results.append(AudioFileValidation(fileName: fileName, status: .empty, duration: nil, byteCount: byteCount))
-                continue
-            }
-            let duration = await audioDuration(at: url)
-            let status: AudioFileValidationStatus = duration > 0 ? .valid : .unreadable
-            results.append(AudioFileValidation(fileName: fileName, status: status, duration: duration > 0 ? duration : nil, byteCount: byteCount))
-        }
-        return results
-    }
-
     func transcriptionIsReady(for provider: TranscriptionProvider) -> Bool {
-        switch provider {
-        case .whisperLocal: runtimeStatus.whisperReady
-        case .elevenLabs: ElevenLabsAPI.isConfigured
-        }
+        ProviderCatalog.transcriptionAdapter(for: provider).isBatchReady(runtimeStatus)
+    }
+
+    func liveTranscriptionIsReady(for provider: TranscriptionProvider) -> Bool {
+        ProviderCatalog.transcriptionAdapter(for: provider).isLiveReady(runtimeStatus)
     }
 
     private func transcriptionService(options: RecordingOptions?) -> any TranscriptionService {
         if let transcriptionOverride { return transcriptionOverride }
         let options = options ?? defaultRecordingOptions
-        switch options.transcriptionProvider {
-        case .whisperLocal:
-            return LocalWhisperTranscriptionService(language: options.transcriptionLanguage)
-        case .elevenLabs:
-            return ElevenLabsTranscriptionService(apiKey: ElevenLabsAPI.apiKey(), language: options.transcriptionLanguage)
-        }
+        return ProviderCatalog.transcriptionAdapter(for: options.transcriptionProvider).batchService(language: options.transcriptionLanguage)
     }
 
     private func analysisService(for provider: MeetingAnalysisProvider) -> any MeetingAnalysisService {
         if let analysisOverride { return analysisOverride }
-        switch provider {
-        case .codex:
-            return CodexCLIMeetingAnalysisService()
-        case .claude:
-            return ClaudeCLIMeetingAnalysisService()
-        case .bob:
-            return BobShellMeetingAnalysisService()
-        case .custom:
-            return CustomCLIMeetingAnalysisService(configuration: customCLIConfiguration)
-        }
+        return ProviderCatalog.analysisAdapter(for: provider).service(configuration: customCLIConfiguration)
     }
 
-    /// Persists `session`, logging (instead of silently swallowing) any failure. Used at call
-    /// sites where a save failure shouldn't block the recording/processing flow but previously
-    /// went through `try?` with no trace at all — leaving the user with no way to know their
-    /// session's on-disk state had fallen out of sync with what the UI showed.
+    /// Used where recording or cleanup must continue after a save failure. Surface the error
+    /// as well as logging it so the user knows the on-disk state may not match the UI.
     private func saveIgnoringErrors(_ session: MeetingSession) async {
         do {
             try await repository.save(session)
         } catch {
             Self.logger.error("No se pudo guardar la sesión \(session.id.uuidString, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            alertMessage = error.localizedDescription
         }
     }
 

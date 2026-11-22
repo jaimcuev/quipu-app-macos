@@ -19,6 +19,10 @@ and runtime diagnostics. `AppModel` in `../ViewModels/` consumes these services.
 - `ProcessExecution.swift:ProcessCancellationToken` (`register`, `cancel`, `wasCancelled`) and `ProcessExecution.swift:Process.waitUntilExit(timeout:)`, which throws `ProcessTimeoutError.timedOut`.
 
 ### Transcription
+- `ProviderCatalog.swift:ProviderCatalog` registers the macOS batch and live transcription adapters and analysis adapters, including their construction and readiness checks. Provider IDs and presentation metadata remain in the shared models; adding a provider requires updating those models and registering an adapter. `ProviderCatalogTests` checks that registrations are complete and live capabilities agree.
+- An unknown saved transcription-provider ID is retained so the session can still be read and saved. Its adapter reports unavailable and throws when batch transcription is requested; it never silently selects a different engine. Batch and live readiness and factories are independent.
+- `ProviderCredentials` centralizes Keychain accounts and development environment fallbacks. `ProviderFailure` classifies errors while keeping the provider's detail and preserving cancellation; live connection events retain their existing provider-specific error handling.
+- `RecordingCaptureCoordinator` starts and persists each capture source. A persistence failure stops recording sources; `SessionProcessingCoordinator` validates, processes, persists and applies the chosen audio-retention policy.
 - `ProcessingServices.swift:LocalWhisperTranscriptionService` (`TranscriptionService`) shells out to whisper-cli. Errors: `LocalWhisperError`.
 - `ProcessingServices.swift:MockTranscriptionService` and `ProcessingServices.swift:PassthroughDiarizationService` are test and preview stand-ins.
 - `ElevenLabsTranscriptionService.swift:ElevenLabsTranscriptionService` (`TranscriptionService`) does batch upload to Scribe (`model = "scribe_v2"`).
@@ -33,12 +37,14 @@ and runtime diagnostics. `AppModel` in `../ViewModels/` consumes these services.
 - `ActivityBasedSpeakerAttributionService.swift:ActivityBasedSpeakerAttributionService.apply(...)`.
 
 ### Report generation
+- `ReportGenerationCoordinator.swift:ReportGenerationCoordinator` runs report requests with bounded concurrency, delivers completed records in template order, and reports individual failures or cancellation. The caller persists each progress update.
 - `ProcessingServices.swift:CodexCLIMeetingAnalysisService` (`model`, `reasoningEffort`, `analysisTimeout = 600`), `ProcessingServices.swift:ClaudeCLIMeetingAnalysisService`, and `ProcessingServices.swift:BobShellMeetingAnalysisService`. All three conform to `MeetingAnalysisService`.
 - `CustomCLIMeetingAnalysisService.swift:CustomCLIMeetingAnalysisService` and `CustomCLIConfiguration.load()` (`defaultsKey = "customCLIConfiguration"`).
 - `ReportPromptKit.swift:ReportPromptKit` provides `safetyPreamble`, `liveQuestionTemplate(question:projectContext:)`, `sectionsDescription(_:)`, and `jsonSchemaData(for:pretty:)`.
 - `ReportTemplateStore.swift:ReportTemplateStore` provides `load()` and `persist(_:)`.
 
 ### Audio, I/O, and system integration
+- `SessionAudioInspector` validates saved audio files and selects usable tracks for the requested source mode. It is shared by recording finalization, import, merging, and processing through `AppModel`.
 - `SystemAudioCaptureService.swift:SystemAudioCaptureService` (`AudioCaptureService`) provides `requestPermission`, `startRecording(to:)`, `stopRecording`, and `setMuted`.
 - `AudioMergeService.swift:AudioMergeService.merge(_:outputURL:)` and `AudioPreparationService.swift:AudioPreparationService.prepare(inputURL:outputURL:)`.
 - `ICloudInboxImporter.swift:ICloudInboxImporter.importReady()` and `ICloudInboxImporter.swift:ICloudInboxWatcher.start(onChange:)`.

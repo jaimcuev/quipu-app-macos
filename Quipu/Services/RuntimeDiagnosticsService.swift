@@ -40,20 +40,11 @@ struct LocalRuntimeStatus: Equatable, Sendable {
     }
 
     var diarizationReady: Bool {
-        pyannotePythonPath != nil && (
-            KeychainService().containsValue(forAccount: RuntimeDiagnosticsService.hfTokenAccount) ||
-                ProcessInfo.processInfo.environment[RuntimeDiagnosticsService.hfTokenAccount]?.isEmpty == false
-        )
+        pyannotePythonPath != nil && ProviderCredentials.huggingFace.isConfigured()
     }
 
-    func state(for provider: MeetingAnalysisProvider) -> AIProviderState {
-        switch provider {
-        case .codex: codex
-        case .claude: claude
-        case .bob: bob
-        case .custom:
-            if let message = CustomCLIConfiguration.load().validationMessage { .unavailable(message) } else { .ready }
-        }
+    func state(for provider: MeetingAnalysisProvider, configuration: CustomCLIConfiguration = .load()) -> AIProviderState {
+        ProviderCatalog.analysisAdapter(for: provider).state(self, configuration)
     }
 }
 
@@ -132,27 +123,16 @@ struct RuntimeDiagnosticsService: Sendable {
         }
     }
 
-    static let bobAPIKeyAccount = "BOB_API_KEY"
+    static let bobAPIKeyAccount = ProviderCredentials.bob.account
 
     static func bobAPIKey(keychain: KeychainService = KeychainService()) -> String? {
-        if let stored = keychain.string(forAccount: bobAPIKeyAccount), !stored.isEmpty {
-            return stored
-        }
-        // Cuando Quipu se lanza desde una Terminal que ya exportó BOB_API_KEY (p. ej. en debug),
-        // se respeta esa variable; una app GUI lanzada desde Finder no la tendrá y dependerá
-        // del valor guardado en el Keychain vía Preferencias.
-        let env = ProcessInfo.processInfo.environment[bobAPIKeyAccount]
-        return (env?.isEmpty == false) ? env : nil
+        ProviderCredentials.bob.value(keychain: keychain)
     }
 
-    static let hfTokenAccount = "HF_TOKEN"
+    static let hfTokenAccount = ProviderCredentials.huggingFace.account
 
     static func hfToken(keychain: KeychainService = KeychainService()) -> String? {
-        if let stored = keychain.string(forAccount: hfTokenAccount), !stored.isEmpty {
-            return stored
-        }
-        let env = ProcessInfo.processInfo.environment[hfTokenAccount]
-        return (env?.isEmpty == false) ? env : nil
+        ProviderCredentials.huggingFace.value(keychain: keychain)
     }
 
     /// python3 inside the venv Quipu creates at ~/Library/Application Support/Quipu/pyannote-venv

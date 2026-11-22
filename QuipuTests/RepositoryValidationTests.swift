@@ -3,6 +3,82 @@ import Testing
 @testable import Quipu
 
 struct RepositoryValidationTests {
+    @Test func failedCommitRollsBackAChangedSession() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuCommitFailure-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = MeetingSession(title: "Before")
+        let initial = LocalMeetingRepository(rootURL: root)
+        _ = try await initial.create(original)
+        let faulty = LocalMeetingRepository(rootURL: root, fileManager: CommitFailureFileManager())
+        _ = try await faulty.sessions()
+        var changed = original
+        changed.title = "After"
+        await #expect(throws: (any Error).self) { try await faulty.save(changed) }
+        #expect(try await LocalMeetingRepository(rootURL: root).sessions().first?.title == "Before")
+    }
+    @Test func interruptedRollbackCanBeRetriedWithoutLosingBackup() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuRollbackRetry-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = MeetingSession(title: "Original")
+        let folder = try await LocalMeetingRepository(rootURL: root).create(original)
+        let metadata = folder.appendingPathComponent("metadata.json")
+        let old = try Data(contentsOf: metadata)
+        let journal = folder.appendingPathComponent(".save-transaction")
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
+        try old.write(to: journal.appendingPathComponent("metadata.json"))
+        try JSONSerialization.data(withJSONObject: ["paths": ["metadata.json"], "existing": ["metadata.json"]])
+            .write(to: journal.appendingPathComponent("ready.json"))
+        try Data("partial".utf8).write(to: metadata)
+
+        let failing = LocalMeetingRepository(rootURL: root, fileManager: RestoreFailureFileManager())
+        await #expect(throws: (any Error).self) { try await failing.sessions() }
+        #expect(try Data(contentsOf: journal.appendingPathComponent("metadata.json")) == old)
+        let recovered = try await LocalMeetingRepository(rootURL: root).sessions()
+        #expect(recovered.first?.title == "Original")
+        #expect(try Data(contentsOf: metadata) == old)
+    }
+
+    @Test func missingJournalBackupDoesNotDeleteCurrentFile() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuMissingBackup-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = MeetingSession(title: "Preserve current")
+        let folder = try await LocalMeetingRepository(rootURL: root).create(session)
+        let metadata = folder.appendingPathComponent("metadata.json")
+        let before = try Data(contentsOf: metadata)
+        let journal = folder.appendingPathComponent(".save-transaction")
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: ["paths": ["metadata.json"], "existing": ["metadata.json"]])
+            .write(to: journal.appendingPathComponent("ready.json"))
+        await #expect(throws: (any Error).self) { try await LocalMeetingRepository(rootURL: root).sessions() }
+        #expect(try Data(contentsOf: metadata) == before)
+    }
+    @Test func interruptedSaveRestoresPreviousFilesAndCommittedSaveIsKept() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuJournal-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = MeetingSession(title: "Before")
+        let folder = try await LocalMeetingRepository(rootURL: root).create(session)
+        let metadata = folder.appendingPathComponent("metadata.json")
+        let old = try Data(contentsOf: metadata)
+        let journal = folder.appendingPathComponent(".save-transaction")
+        try FileManager.default.createDirectory(at: journal, withIntermediateDirectories: true)
+        try old.write(to: journal.appendingPathComponent("metadata.json"))
+        let manifest = ["paths": ["metadata.json", "transcript.txt"], "existing": ["metadata.json"]]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: journal.appendingPathComponent("ready.json"))
+        try Data("partial".utf8).write(to: metadata)
+        try Data("new".utf8).write(to: folder.appendingPathComponent("transcript.txt"))
+
+        let loaded = try await LocalMeetingRepository(rootURL: root).sessions()
+        #expect(loaded.first?.title == "Before")
+        #expect(try Data(contentsOf: metadata) == old)
+        #expect(!FileManager.default.fileExists(atPath: folder.appendingPathComponent("transcript.txt").path))
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+
+        let committed = folder.appendingPathComponent(".save-committed")
+        try FileManager.default.createDirectory(at: committed, withIntermediateDirectories: true)
+        try Data("obsolete backup".utf8).write(to: committed.appendingPathComponent("metadata.json"))
+        #expect(try await LocalMeetingRepository(rootURL: root).sessions().first?.title == "Before")
+        #expect(!FileManager.default.fileExists(atPath: committed.path))
+    }
     @Test func mismatchedSessionIDsAndEscapingAudioPathsAreIgnored() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuValidation-\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -55,5 +131,25 @@ struct RepositoryValidationTests {
         try FileManager.default.createDirectory(at: mac.directory(for: session.id), withIntermediateDirectories: true)
         #expect(await ICloudInboxImporter(inbox: inbox, repository: mac).importReady().isEmpty)
         #expect(inbox.contains(session.id))
+    }
+}
+
+private final class RestoreFailureFileManager: FileManager, @unchecked Sendable {
+    override func copyItem(at srcURL: URL, to dstURL: URL) throws {
+        if srcURL.deletingLastPathComponent().lastPathComponent == ".save-transaction" {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        try super.copyItem(at: srcURL, to: dstURL)
+    }
+}
+
+private final class CommitFailureFileManager: FileManager, @unchecked Sendable {
+    private var shouldFail = true
+    override func moveItem(at srcURL: URL, to dstURL: URL) throws {
+        if shouldFail && srcURL.lastPathComponent == ".save-transaction" {
+            shouldFail = false
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        try super.moveItem(at: srcURL, to: dstURL)
     }
 }

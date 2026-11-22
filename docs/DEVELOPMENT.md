@@ -23,13 +23,14 @@ Files are written atomically one at a time; the session as a whole is not a disk
 
 ```sh
 scripts/check.sh
+scripts/check.sh ui
 scripts/check.sh mobile
 scripts/check.sh release
 ```
 
 The default command runs `QuipuTests` on Mac; `mobile` builds Release for a generic iOS Simulator and `release` builds the Mac Release configuration. Signing is disabled and DerivedData is temporary, so these checks do not require certificates. An unsigned build does not verify iCloud or recording permissions.
 
-To run the app, use Xcode with your development signing and grant microphone/system audio access. Automated tests do not cover a real meeting or paid-provider requests. The shared scheme does not run the UI target, which still contains initial examples.
+To run the app, use Xcode with your development signing and grant microphone/system audio access. Automated tests do not cover a real meeting or paid-provider requests. The separate `QuipuUI` scheme tests recording setup, settings navigation, simulated capture, processing of synthetic audio with a stub transcription service, recovery of an interrupted recording, and a targeted accessibility-description audit. It uses isolated session, project and app preference stores and requires an interactive macOS desktop. The scope and unresolved full-audit findings are documented in [Accessibility review](ACCESSIBILITY_REVIEW.md).
 
 ## Signing and iCloud in a fork
 

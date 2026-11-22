@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-test}"
 case "$mode" in
-  test|release|mobile) ;;
-  *) echo "Usage: scripts/check.sh [test|release|mobile]" >&2; exit 2 ;;
+  test|ui|release|mobile) ;;
+  *) echo "Usage: scripts/check.sh [test|ui|release|mobile]" >&2; exit 2 ;;
 esac
 
 # A private temporary directory avoids user DerivedData and keeps builds out of Git.
@@ -17,6 +17,11 @@ case "$mode" in
     xcodebuild -project Quipu.xcodeproj -scheme Quipu \
       -destination 'platform=macOS' -derivedDataPath "$quipu_build_dir" \
       -only-testing:QuipuTests CODE_SIGNING_ALLOWED=NO test
+    ;;
+  ui)
+    xcodebuild -project Quipu.xcodeproj -scheme QuipuUI \
+      -destination 'platform=macOS' -derivedDataPath "$quipu_build_dir" \
+      CODE_SIGNING_ALLOWED=NO test
     ;;
   release)
     xcodebuild -project Quipu.xcodeproj -scheme Quipu -configuration Release \

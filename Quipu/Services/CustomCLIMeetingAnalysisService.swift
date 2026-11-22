@@ -7,8 +7,8 @@ struct CustomCLIConfiguration: Codable, Equatable, Sendable {
 
     static let defaultsKey = "customCLIConfiguration"
 
-    static func load() -> Self {
-        guard let data = UserDefaults.standard.data(forKey: defaultsKey),
+    static func load(defaults: UserDefaults = .standard) -> Self {
+        guard let data = defaults.data(forKey: defaultsKey),
               let configuration = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
         return configuration
     }

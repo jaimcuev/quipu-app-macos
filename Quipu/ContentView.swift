@@ -161,18 +161,20 @@ struct ContentView: View {
         .frame(minWidth: 900, minHeight: 570)
         .task(id: model.sessionsRevision) {
             let sessions = model.sessions
-            searchIndex = await Task.detached(priority: .utility) {
-                Self.buildSearchIndex(sessions)
+            let updated = await Task.detached(priority: .utility) {
+                SessionSearchIndex.build(sessions)
             }.value
+            guard !Task.isCancelled else { return }
+            searchIndex = updated
         }
     }
 
     private var filteredSessions: [MeetingSession] {
-        let query = Self.searchKey(searchText.trimmingCharacters(in: .whitespacesAndNewlines))
+        let query = SessionSearchIndex.normalize(searchText.trimmingCharacters(in: .whitespacesAndNewlines))
         return projectSessions.filter { session in
             filter.includes(session.status) && (
                 query.isEmpty ||
-                (searchIndex[session.id] ?? Self.searchKey(session.title)).contains(query)
+                (searchIndex[session.id] ?? SessionSearchIndex.normalize(session.title)).contains(query)
             )
         }
     }
@@ -180,22 +182,6 @@ struct ContentView: View {
     private var projectSessions: [MeetingSession] {
         guard let projectID = model.selectedProjectID else { return model.sessions }
         return model.sessions.filter { ($0.projectID ?? MeetingProject.defaultID) == projectID }
-    }
-
-    /// Precomputed per-session search haystack (title + participants + transcript text),
-    /// rebuilt off the main actor only when the session list changes. It is folded once so each
-    /// keystroke runs a plain substring search instead of a locale-aware comparison over every
-    /// transcript.
-    nonisolated private static func buildSearchIndex(_ sessions: [MeetingSession]) -> [UUID: String] {
-        Dictionary(uniqueKeysWithValues: sessions.map { session in
-            let haystack = ([session.title] + session.participants + [session.transcript?.plainText ?? ""])
-                .joined(separator: "\n")
-            return (session.id, searchKey(haystack))
-        })
-    }
-
-    nonisolated private static func searchKey(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     private var alertBinding: Binding<Bool> {
@@ -911,6 +897,7 @@ private struct RecordingControl: View {
                             .fixedSize()
                             .foregroundStyle(.red)
                     }
+                    .accessibilityIdentifier("stopRecording")
                     .labelStyle(.titleAndIcon)
                     .frame(minWidth: 155)
                     .help(String(localized: "Detener y guardar la grabación; podrás procesarla cuando quieras", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
@@ -931,6 +918,7 @@ private struct RecordingControl: View {
                 Button(action: startRecording) {
                     Label(String(localized: "Nueva grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "record.circle")
                 }
+                .accessibilityIdentifier("newRecording")
                 .buttonStyle(.glassProminent)
                 .help(String(localized: "Iniciar una nueva grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .keyboardShortcut("n", modifiers: .command)

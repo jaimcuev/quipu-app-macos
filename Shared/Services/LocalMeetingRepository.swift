@@ -10,6 +10,12 @@ actor LocalMeetingRepository: MeetingRepository {
 
     private static let logger = Logger(subsystem: "com.morph.Quipu", category: "LocalMeetingRepository")
     private static let legacyMigrationMarker = ".legacy-sandbox-migration-complete"
+    private static let transactionDirectory = ".save-transaction"
+
+    private struct SaveJournal: Codable {
+        let paths: [String]
+        let existing: [String]
+    }
 
     private let rootURL: URL
     private let fileManager: FileManager
@@ -45,6 +51,9 @@ actor LocalMeetingRepository: MeetingRepository {
                 includingPropertiesForKeys: nil,
                 options: [.skipsHiddenFiles]
             )
+            for folder in folders where UUID(uuidString: folder.lastPathComponent) != nil {
+                try recoverSave(in: folder)
+            }
             cache = Dictionary(uniqueKeysWithValues: folders.compactMap { folder -> (UUID, MeetingSession)? in
                 guard let session = loadSession(in: folder) else { return nil }
                 return (session.id, session)
@@ -73,20 +82,87 @@ actor LocalMeetingRepository: MeetingRepository {
     func save(_ session: MeetingSession) throws {
         let folder = directory(for: session.id)
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try recoverSave(in: folder)
 
         let previous = cache[session.id]
-        if session.transcript != previous?.transcript {
-            if let transcript = session.transcript {
-                try writeTranscript(transcript, in: folder)
-            } else if previous?.transcript != nil {
-                removeItemIfNeeded(at: folder.appendingPathComponent(Self.transcriptFileName))
-                removeItemIfNeeded(at: folder.appendingPathComponent("transcript.txt"))
+        var paths = [Self.metadataFileName]
+        if session.transcript != previous?.transcript { paths += [Self.transcriptFileName, "transcript.txt"] }
+        if session.reportRecords != previous?.reportRecords { paths += ["report.md", "reports"] }
+        try beginSave(in: folder, paths: paths)
+        do {
+            if session.transcript != previous?.transcript {
+                if let transcript = session.transcript {
+                    try writeTranscript(transcript, in: folder)
+                } else if previous?.transcript != nil {
+                    try removeIfPresent(folder.appendingPathComponent(Self.transcriptFileName))
+                    try removeIfPresent(folder.appendingPathComponent("transcript.txt"))
+                }
+            }
+            try saveReportsIfNeeded(session, previous: previous, folder: folder)
+            try writeMetadata(session, in: folder)
+            let transaction = folder.appendingPathComponent(Self.transactionDirectory, isDirectory: true)
+            let committed = folder.appendingPathComponent(".save-committed", isDirectory: true)
+            // Renaming is the commit point. Cleanup can be interrupted without making a
+            // partially removed backup look like a transaction that needs rollback.
+            try fileManager.moveItem(at: transaction, to: committed)
+            cache[session.id] = session
+            removeItemIfNeeded(at: committed)
+        } catch {
+            // Keep the journal on disk if rollback itself fails; the next load retries it.
+            try recoverSave(in: folder)
+            throw error
+        }
+    }
+
+    private func beginSave(in folder: URL, paths: [String]) throws {
+        let journal = folder.appendingPathComponent(Self.transactionDirectory, isDirectory: true)
+        try fileManager.createDirectory(at: journal, withIntermediateDirectories: false)
+        var existing: [String] = []
+        for path in paths {
+            let source = folder.appendingPathComponent(path)
+            if fileManager.fileExists(atPath: source.path) {
+                try fileManager.copyItem(at: source, to: journal.appendingPathComponent(path))
+                existing.append(path)
             }
         }
-        try writeMetadata(session, in: folder)
+        // This marker is written only after all backups exist; no session files have changed yet.
+        try encoder.encode(SaveJournal(paths: paths, existing: existing))
+            .write(to: journal.appendingPathComponent("ready.json"), options: .atomic)
+    }
 
-        try saveReportsIfNeeded(session, previous: previous, folder: folder)
-        cache[session.id] = session
+    private func recoverSave(in folder: URL) throws {
+        let journal = folder.appendingPathComponent(Self.transactionDirectory, isDirectory: true)
+        let committed = folder.appendingPathComponent(".save-committed", isDirectory: true)
+        if fileManager.fileExists(atPath: committed.path) { try fileManager.removeItem(at: committed) }
+        guard fileManager.fileExists(atPath: journal.path) else { return }
+        let ready = journal.appendingPathComponent("ready.json")
+        if !fileManager.fileExists(atPath: ready.path) {
+            try fileManager.removeItem(at: journal)
+            return
+        }
+        let saved = try decoder.decode(SaveJournal.self, from: Data(contentsOf: ready))
+        let allowed = Set([Self.metadataFileName, Self.transcriptFileName, "transcript.txt", "report.md", "reports"])
+        guard Set(saved.paths).isSubset(of: allowed), Set(saved.existing).isSubset(of: Set(saved.paths)) else {
+            throw RepositoryError.encodingFailed
+        }
+        // Never remove a current file when a required backup is missing.
+        guard saved.existing.allSatisfy({ fileManager.fileExists(atPath: journal.appendingPathComponent($0).path) }) else {
+            throw RepositoryError.encodingFailed
+        }
+        for path in saved.paths {
+            let destination = folder.appendingPathComponent(path)
+            try removeIfPresent(destination)
+            if saved.existing.contains(path) {
+                try fileManager.copyItem(at: journal.appendingPathComponent(path), to: destination)
+            }
+        }
+        try fileManager.moveItem(at: journal, to: committed)
+        try fileManager.removeItem(at: committed)
+    }
+
+    private func removeIfPresent(_ url: URL) throws {
+        do { try fileManager.removeItem(at: url) }
+        catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError { }
     }
 
     func delete(id: UUID) throws {
@@ -133,24 +209,24 @@ actor LocalMeetingRepository: MeetingRepository {
                 to: reportMDURL
             )
         } else {
-            removeItemIfNeeded(at: reportMDURL)
+            try removeIfPresent(reportMDURL)
         }
 
         let reportsFolder = folder.appendingPathComponent("reports", isDirectory: true)
         guard !records.isEmpty else {
-            removeItemIfNeeded(at: reportsFolder)
+            try removeIfPresent(reportsFolder)
             return
         }
 
         try fileManager.createDirectory(at: reportsFolder, withIntermediateDirectories: true)
         let expectedNames = Set(records.map { "\($0.id.uuidString).md" })
-        let existing = (try? fileManager.contentsOfDirectory(
+        let existing = try fileManager.contentsOfDirectory(
             at: reportsFolder,
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
-        )) ?? []
+        )
         for url in existing where url.pathExtension == "md" && !expectedNames.contains(url.lastPathComponent) {
-            removeItemIfNeeded(at: url)
+            try removeIfPresent(url)
         }
 
         let previousByID = Dictionary((previous?.reportRecords ?? []).map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
