@@ -252,7 +252,7 @@ private struct GenerativeAISettingsView: View {
                                 ProviderStatusRow(
                                     name: adapter.id.name,
                                     state: adapter.state(model.runtimeStatus, model.customCLIConfiguration),
-                                    path: diagnostics.executablePath(model.runtimeStatus),
+                                    path: model.runtimeStatus.analysisDiagnostics[adapter.id]?.executablePath,
                                     loginCommand: diagnostics.loginCommand
                                 )
                                 if adapter.id != ProviderCatalog.analysis.last(where: { $0.cliDiagnostics != nil })?.id {
@@ -265,8 +265,10 @@ private struct GenerativeAISettingsView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
-                SettingsGroup(title: "IBM Bob CLI", systemImage: "key.fill", tint: .indigo) {
-                    BobAPIKeyField()
+                ForEach(ProviderCatalog.analysis.filter { $0.credential != nil && $0.credentialPresentation != nil }, id: \.id) { adapter in
+                    if let credential = adapter.credential, let presentation = adapter.credentialPresentation?() {
+                        ProviderCredentialGroup(credential: credential, presentation: presentation)
+                    }
                 }
 
                 CustomCLISettingsFields()
@@ -816,7 +818,7 @@ private struct TranscriptionSettingsView: View {
                         Text(String(localized: "Muestra el texto mientras hablan. El audio se sigue guardando en esta Mac: si la conexión falla y la transcripción en vivo queda incompleta, Quipu transcribe la grabación con el motor final al detenerla.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                             .font(.callout)
                             .foregroundStyle(.secondary)
-                        Label(String(localized: "El micrófono y el audio del sistema se envían a \(model.liveTranscriptionProvider?.vendorName ?? "ElevenLabs") mientras grabas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "icloud.and.arrow.up")
+                        Label(String(localized: "El micrófono y el audio del sistema se envían a \(model.liveTranscriptionProvider?.vendorName ?? "") mientras grabas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "icloud.and.arrow.up")
                             .font(.callout)
                             .foregroundStyle(.orange)
                     } else {
@@ -826,8 +828,10 @@ private struct TranscriptionSettingsView: View {
                     }
                 }
 
-                SettingsGroup(title: "ElevenLabs", systemImage: "key.fill", tint: .indigo) {
-                    ElevenLabsAPIKeyField()
+                ForEach(ProviderCatalog.transcription.filter { $0.credential != nil && $0.credentialPresentation != nil }, id: \.id) { adapter in
+                    if let credential = adapter.credential, let presentation = adapter.credentialPresentation?() {
+                        ProviderCredentialGroup(credential: credential, presentation: presentation)
+                    }
                 }
 
                 SettingsGroup(
@@ -864,27 +868,16 @@ private struct TranscriptionSettingsView: View {
     }
 }
 
-private struct ElevenLabsAPIKeyField: View {
-    var body: some View {
-        CredentialField(
-            credential: ProviderCredentials.elevenLabs,
-            label: String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-            configuredDetail: String(localized: "Configurada · Necesaria para Scribe v2 y Scribe v2 Realtime", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-            placeholder: String(localized: "Pega tu API key de ElevenLabs", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-            help: String(localized: "Necesaria para transcribir con Scribe v2 (grabación) o Scribe v2 Realtime (en vivo). Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        )
-    }
-}
+private struct ProviderCredentialGroup: View {
+    let credential: ProviderCredential
+    let presentation: ProviderCatalog.CredentialPresentation
 
-private struct BobAPIKeyField: View {
     var body: some View {
-        CredentialField(
-            credential: ProviderCredentials.bob,
-            label: String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-            configuredDetail: String(localized: "Configurada · Necesaria para generar reportes con IBM Bob CLI", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-            placeholder: String(localized: "Pega tu API key de IBM Bob CLI", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-            help: String(localized: "Necesaria para generar reportes con IBM Bob CLI. Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        )
+        SettingsGroup(title: presentation.title, systemImage: "key.fill", tint: .indigo) {
+            CredentialField(credential: credential, label: presentation.label,
+                            configuredDetail: presentation.configuredDetail,
+                            placeholder: presentation.placeholder, help: presentation.help)
+        }
     }
 }
 

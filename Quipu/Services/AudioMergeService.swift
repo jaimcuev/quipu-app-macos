@@ -33,8 +33,9 @@ struct AudioMergeService: Sendable {
         for temporaryURL in temporaryURLs {
             let input = try AVAudioFile(forReading: temporaryURL)
             guard let buffer = AVAudioPCMBuffer(pcmFormat: input.processingFormat, frameCapacity: 4_096) else { continue }
-            while true {
-                try input.read(into: buffer, frameCount: 4_096)
+            while input.framePosition < input.length {
+                let remaining = input.length - input.framePosition
+                try input.read(into: buffer, frameCount: AVAudioFrameCount(min(4_096, remaining)))
                 guard buffer.frameLength > 0 else { break }
                 try output.write(from: buffer)
             }

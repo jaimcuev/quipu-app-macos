@@ -6,6 +6,74 @@ import Testing
 
 struct QuipuTests {
     @MainActor
+    @Test func liveCoordinatorIgnoresEventsQueuedBeforeARecordingWasCancelled() async {
+        let feed = LiveTranscriptFeed()
+        let coordinator = LiveTranscriptionCoordinator(feed: feed, microphone: StubCaptureService(permission: true), systemAudio: StubCaptureService(permission: true))
+        let service = FakeLiveTranscriptionService(isComplete: true)
+        coordinator.begin(service)
+        coordinator.attach(service, to: .microphone, speaker: "Old", echo: EchoReference())
+        coordinator.cancel()
+        coordinator.begin(service)
+        coordinator.attach(service, to: .microphone, speaker: "New", echo: EchoReference())
+        for _ in 0..<20 {
+            if !feed.segments.isEmpty { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(feed.segments.map(\.speaker) == ["New"])
+        coordinator.cancel()
+    }
+    @Test func projectCoordinatorRejectsDuplicateNamesAndPersistsChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuProjectCoordinator-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ProjectStore(url: root.appendingPathComponent("projects.json"))
+        let coordinator = ProjectCoordinator(store: store)
+        let initial = [MeetingProject.default]
+        let created = try #require(try coordinator.create(name: "  Equipo  ", clientName: " Cliente ", projects: initial))
+        #expect(created.projects.first(where: { $0.id == created.selectedID })?.clientName == "Cliente")
+        #expect(throws: ProjectCoordinator.Failure.self) {
+            try coordinator.create(name: "equipo", clientName: nil, projects: created.projects)
+        }
+        #expect(store.load().contains { $0.id == created.selectedID && $0.name == "Equipo" })
+    }
+
+    @Test func projectContextUsesOrderedOriginalMeetingsAndPersistsVersions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuContextCoordinator-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ProjectContextStore(url: root.appendingPathComponent("contexts.json"))
+        let coordinator = ProjectContextCoordinator(store: store)
+        let project = MeetingProject(name: "Test")
+        let segment = TranscriptSegment(startTime: 0, endTime: 1, speaker: "A", text: "Original")
+        let transcript = MeetingTranscript(segments: [segment], engine: "test")
+        let later = MeetingSession(projectID: project.id, title: "Later", startedAt: Date(timeIntervalSince1970: 20), duration: 2, transcript: transcript)
+        let earlier = MeetingSession(projectID: project.id, title: "Earlier", startedAt: Date(timeIntervalSince1970: 10), duration: 2, transcript: transcript)
+        let request = try coordinator.prepare(project: project, sessions: [later, earlier])
+        #expect(request.sourceSessions.map(\.id) == [earlier.id, later.id])
+        #expect(request.transcript.segments.filter { $0.text == "Original" }.count == 2)
+        let history = try await coordinator.generate(request, history: [:], service: StubAnalysisService())
+        let updated = try await coordinator.generate(request, history: history, service: StubAnalysisService())
+        #expect(updated[project.id]?.count == 2)
+        #expect(store.load()[project.id]?.first?.sourceSessionIDs == [earlier.id, later.id])
+        await #expect(throws: CancellationError.self) {
+            try await coordinator.generate(request, history: updated, service: CancelledAnalysisService())
+        }
+        #expect(store.load()[project.id]?.count == 2)
+    }
+    @MainActor
+    @Test func failedTranscriptSaveDoesNotCreateAnUndoStep() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuEditFailure-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = FailingCaptureSaveRepository(root: root)
+        let segment = TranscriptSegment(startTime: 0, endTime: 1, speaker: "A", text: "Before")
+        let session = MeetingSession(title: "Test", status: .completed, transcript: MeetingTranscript(segments: [segment], engine: "test"))
+        _ = try await repository.create(session)
+        let model = AppModel(repository: repository, checksRuntimeOnLaunch: false)
+        await model.reload()
+        await model.editTranscriptSegment(in: session, id: segment.id, text: "After")
+        #expect(!model.canUndoTranscript(in: session))
+        #expect(model.sessions.first?.transcript?.segments.first?.text == "Before")
+        #expect(model.alertMessage != nil)
+    }
+    @MainActor
     @Test func modelPreferencesCanBeIsolatedFromStandardDefaults() throws {
         let suiteName = "QuipuTests.Preferences.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -826,7 +894,7 @@ struct QuipuTests {
             FileManager.default.createFile(atPath: folder.appendingPathComponent(name).path, contents: Data([0]))
         }
 
-        AppModel.removeProcessingLeftovers(in: [folder])
+        SessionRecoveryCoordinator.removeProcessingLeftovers(in: [folder])
 
         let remaining = try Set(FileManager.default.contentsOfDirectory(atPath: folder.path))
         #expect(remaining == Set(kept))
@@ -1399,6 +1467,12 @@ private struct PartiallyFailingAnalysisService: MeetingAnalysisService {
     func analyze(session: MeetingSession, transcript: MeetingTranscript, template: ReportTemplate) async throws -> MeetingReport {
         if template.name == "Fail" { throw CocoaError(.fileReadUnknown) }
         return try await StubAnalysisService().analyze(session: session, transcript: transcript, template: template)
+    }
+}
+
+private struct CancelledAnalysisService: MeetingAnalysisService {
+    func analyze(session: MeetingSession, transcript: MeetingTranscript, template: ReportTemplate) async throws -> MeetingReport {
+        throw CancellationError()
     }
 }
 

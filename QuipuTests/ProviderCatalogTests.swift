@@ -3,6 +3,20 @@ import Testing
 @testable import Quipu
 
 struct ProviderCatalogTests {
+    @Test func diagnosticsAcceptNewRegisteredProvidersWithoutSpecialCases() async throws {
+        let id = try #require(MeetingAnalysisProvider(rawValue: "synthetic-provider"))
+        let adapter = ProviderCatalog.AnalysisAdapter(
+            id: id, credential: nil, credentialPresentation: nil,
+            cliDiagnostics: .init(locate: { _ in URL(fileURLWithPath: "/usr/bin/true") }, arguments: [],
+                                  validate: { _, _, status in status == 0 }, loginCommand: "true", readyDescription: "test"),
+            stateOverride: nil,
+            makeService: { _ in CustomCLIMeetingAnalysisService(configuration: .init()) }
+        )
+        let result = await RuntimeDiagnosticsService().check(analysisAdapters: [adapter])
+        #expect(result.analysisDiagnostics[id]?.state == .ready)
+        #expect(result.analysisDiagnostics[id]?.executablePath == "/usr/bin/true")
+        #expect(adapter.state(result, .init()) == .ready)
+    }
     @Test func unavailableProviderRoundTripsAndFailsWithoutFallback() async throws {
         let id = "future-provider"
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUnknownProvider-\(UUID())")
@@ -34,10 +48,15 @@ struct ProviderCatalogTests {
         for adapter in ProviderCatalog.transcription {
             #expect((adapter.makeBatch != nil) == adapter.id.supportsBatch)
             #expect((adapter.makeLive != nil) == adapter.id.supportsLive)
+            #expect((adapter.credential != nil) == (adapter.credentialPresentation != nil))
         }
         let analysisIDs = ProviderCatalog.analysis.map(\.id)
         #expect(analysisIDs.count == Set(analysisIDs).count)
         #expect(Set(analysisIDs) == Set(MeetingAnalysisProvider.allCases))
+        for adapter in ProviderCatalog.analysis {
+            #expect((adapter.credential != nil) == (adapter.credentialPresentation != nil))
+            #expect(adapter.cliDiagnostics != nil || adapter.stateOverride != nil)
+        }
     }
 
     @Test func existingAdaptersConstructTheExpectedServices() {
