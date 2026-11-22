@@ -4,6 +4,29 @@ import Testing
 @testable import Quipu
 
 struct EnglishDefaultsTests {
+    @Test func renamedSectionsKeepTheirKeysAndDescribeTheirCurrentTitles() throws {
+        let sections = [
+            ReportSectionSpec(key: "decisions", title: "Estado actual de la solución", kind: .text),
+            ReportSectionSpec(key: "nextSteps", title: "Requisitos técnicos y accesos", kind: .list)
+        ]
+        let description = ReportPromptKit.sectionsDescription(sections)
+        #expect(description.contains("decisions (Estado actual de la solución, text)"))
+        #expect(description.contains("nextSteps (Requisitos técnicos y accesos, list of text)"))
+        let schema = try #require(JSONSerialization.jsonObject(with: ReportPromptKit.jsonSchemaData(for: sections)) as? [String: Any])
+        let properties = try #require(schema["properties"] as? [String: [String: Any]])
+        #expect(properties["decisions"]?["description"] as? String == "Content for the section titled: Estado actual de la solución")
+        #expect(properties["nextSteps"]?["description"] as? String == "Items for the section titled: Requisitos técnicos y accesos")
+        #expect(Set(try #require(schema["required"] as? [String])) == Set(["decisions", "nextSteps"]))
+    }
+
+    @Test func speakerLabelsNormalizeAcrossLanguages() {
+        #expect(TranscriptSpeaker.canonical("Tú") == TranscriptSpeaker.canonical("You"))
+        #expect(TranscriptSpeaker.canonical("Hablante 2") == TranscriptSpeaker.canonical("Speaker 2"))
+        #expect(TranscriptSpeaker.display("You", language: .spanish) == "Tú")
+        #expect(TranscriptSpeaker.display("Hablante 2", language: .english) == "Speaker 2")
+        #expect(TranscriptSpeaker.canonical("Hablante especial") == "Hablante especial")
+    }
+
     @Test(arguments: [TranscriptionLanguage.english, .spanish, .automatic])
     func whisperReceivesTheSelectedLanguage(language: TranscriptionLanguage) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuWhisperLanguage-\(UUID())")

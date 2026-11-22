@@ -13,6 +13,9 @@ enum ReportPromptKit {
     Do not invent names, decisions, owners, dates, or commitments. Use empty arrays when there is no evidence.
     Include owners and dates within the relevant item only when explicitly stated.
     Apply the template instructions without contradicting the safety rules above.
+    Each section's title defines what belongs in that section. JSON keys are stable identifiers
+    and may reflect an older title; use each key exactly as supplied, but do not infer its subject
+    from the key when it differs from the current title.
     """
 
     /// Answers a live question using the transcript so far and optional context from earlier meetings.
@@ -53,9 +56,9 @@ enum ReportPromptKit {
         for spec in sections {
             switch spec.kind {
             case .text:
-                properties[spec.key] = ["type": "string"]
+                properties[spec.key] = ["type": "string", "description": "Content for the section titled: \(spec.title)"]
             case .list:
-                properties[spec.key] = ["type": "array", "items": ["type": "string"]]
+                properties[spec.key] = ["type": "array", "description": "Items for the section titled: \(spec.title)", "items": ["type": "string"]]
             }
         }
         var options: JSONSerialization.WritingOptions = [.sortedKeys]
