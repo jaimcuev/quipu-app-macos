@@ -3,16 +3,17 @@
 ## Overview
 
 Developer build and verification helpers for the Quipu Xcode project. The
-directory contains one entry point, `check.sh`. It wraps `xcodebuild` in three
-modes: macOS unit tests, a macOS Release build, and an iOS Simulator Release build.
+directory contains one entry point, `check.sh`. It wraps `xcodebuild` for macOS
+unit and UI tests, a macOS Release build, and an iOS Simulator Release build.
 
 ## Interface
 
-- `check.sh [test|release|mobile]`: positional `mode` argument; defaults to
+- `check.sh [test|ui|release|mobile]`: positional `mode` argument; defaults to
   `test` when omitted (`check.sh:mode="${1:-test}"`).
   - `test`: runs `xcodebuild ... -scheme Quipu -destination 'platform=macOS'
     -only-testing:QuipuTests CODE_SIGNING_ALLOWED=NO test`
     (`check.sh:test)`).
+  - `ui`: runs the isolated macOS interface smoke test using the `QuipuUI` scheme.
   - `release`: runs `xcodebuild ... -scheme Quipu -configuration Release
     -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build`
     (`check.sh:release)`).
@@ -22,8 +23,8 @@ modes: macOS unit tests, a macOS Release build, and an iOS Simulator Release bui
 
 ## Invariants
 
-- Only `test`, `release`, and `mobile` are accepted. Any other value prints
-  `Usage: scripts/check.sh [test|release|mobile]` to stderr and exits with
+- Only `test`, `ui`, `release`, and `mobile` are accepted. Any other value prints
+  `Usage: scripts/check.sh [test|ui|release|mobile]` to stderr and exits with
   status `2` (`check.sh:exit 2`).
 - The script fails on the first error, on unset variables, and on pipeline
   failures (`check.sh:set -euo pipefail`).

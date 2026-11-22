@@ -79,6 +79,10 @@ recordings to the Mac. Platform-specific implementations of the other protocols
   the session with the in-memory cache and rewrites transcript or report files only when
   they changed; it deletes `transcript.json`/`transcript.txt` when the transcript becomes
   `nil`, and removes `report.md` and `reports/` when there are no report records.
+  Before changing those files it saves the affected previous files in a hidden journal;
+  a directory rename commits the save. Loading or saving a session restores any interrupted
+  uncommitted save, and cleans up a committed journal without rolling it back. Audio files
+  are not copied into the journal. A changed report collection backs up its report directory.
 - `LocalMeetingRepository.swift:LocalMeetingRepository.loadSession(in:expectedID:)`: a
   session is skipped unless its decoded `id` matches the folder name (or `expectedID`) and
   `hasSafeAudioPaths(_:in:)` passes. That check requires each present audio file name to be

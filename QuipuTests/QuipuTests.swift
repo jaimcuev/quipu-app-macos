@@ -5,6 +5,97 @@ import Testing
 @testable import Quipu
 
 struct QuipuTests {
+    @MainActor
+    @Test func modelPreferencesCanBeIsolatedFromStandardDefaults() throws {
+        let suiteName = "QuipuTests.Preferences.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let oldStandard = UserDefaults.standard.string(forKey: "analysisProvider")
+        let model = AppModel(checksRuntimeOnLaunch: false, preferences: defaults)
+        model.analysisProvider = .claude
+        #expect(defaults.string(forKey: "analysisProvider") == "claude")
+        #expect(UserDefaults.standard.string(forKey: "analysisProvider") == oldStandard)
+    }
+    @MainActor
+    @Test func recordingStopsIfSavingTheStartedSourceFails() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuCaptureSaveFailure-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = FailingCaptureSaveRepository(root: root)
+        let microphone = StubCaptureService(permission: true)
+        let system = StubCaptureService(permission: true)
+        let model = AppModel(repository: repository, microphone: microphone, systemAudio: system, checksRuntimeOnLaunch: false)
+        await model.startRecording(title: "Test", participants: [])
+        #expect(microphone.started)
+        #expect(microphone.stopped)
+        #expect(!system.started)
+        #expect(!model.isRecording)
+        if case .failed = model.phase { } else { Issue.record("A save failure must stop recording") }
+        let saved = try await repository.sessions()
+        #expect(saved.first?.status == .failed)
+        #expect(saved.first?.microphoneFileName == "microphone.m4a")
+    }
+    @MainActor
+    @Test func recordingStopsBothSourcesWhenFinalSetupSaveFails() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuCaptureFinalSaveFailure-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = FailingCaptureSaveRepository(root: root, failOnSave: 3)
+        let microphone = StubCaptureService(permission: true)
+        let system = StubCaptureService(permission: true)
+        let model = AppModel(repository: repository, microphone: microphone, systemAudio: system, checksRuntimeOnLaunch: false)
+        await model.startRecording(title: "Test", participants: [])
+        #expect(microphone.started && microphone.stopped)
+        #expect(system.started && system.stopped)
+        #expect(!model.isRecording)
+        let saved = try await repository.sessions()
+        #expect(saved.first?.status == .failed)
+        #expect(saved.first?.microphoneFileName == "microphone.m4a")
+        #expect(saved.first?.systemAudioFileName == "system-audio.m4a")
+    }
+    @Test func transcriptHistoryIsIsolatedPerMeetingAndClearedWhenRemoved() {
+        let first = UUID()
+        let second = UUID()
+        let original = [TranscriptSegment(startTime: 0, endTime: 1, speaker: "A", text: "original")]
+        let edited = [TranscriptSegment(startTime: 0, endTime: 1, speaker: "A", text: "edited")]
+        var history = TranscriptEditHistory(limit: 2)
+        history.recordEdit(previous: original, for: first)
+        history.recordEdit(previous: edited, for: second)
+        #expect(history.undo(current: edited, for: first) == original)
+        #expect(history.canRedo(first))
+        #expect(history.canUndo(second))
+        history.recordEdit(previous: original, for: first)
+        #expect(!history.canRedo(first))
+        history.remove(first)
+        #expect(!history.canUndo(first))
+        #expect(!history.canRedo(first))
+        #expect(history.canUndo(second))
+    }
+    @MainActor
+    @Test func removingOriginalAudioDeletesBothTracksAndPreservesFailedReferences() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuAudioRemoval-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let mic = folder.appendingPathComponent("mic.m4a")
+        let system = folder.appendingPathComponent("system.m4a")
+        try Data([1]).write(to: mic)
+        try Data([2]).write(to: system)
+        var session = MeetingSession(title: "Test")
+        session.microphoneFileName = mic.lastPathComponent
+        session.systemAudioFileName = system.lastPathComponent
+
+        let failures = SessionProcessingCoordinator.removeOriginalAudio(from: &session, in: folder) { url in
+            if url == system { throw CocoaError(.fileWriteNoPermission) }
+            try FileManager.default.removeItem(at: url)
+        }
+        #expect(failures == [system.lastPathComponent])
+        #expect(session.microphoneFileName == nil)
+        #expect(session.systemAudioFileName == system.lastPathComponent)
+        #expect(!FileManager.default.fileExists(atPath: mic.path))
+        #expect(FileManager.default.fileExists(atPath: system.path))
+
+        #expect(SessionProcessingCoordinator.removeOriginalAudio(from: &session, in: folder).isEmpty)
+        #expect(session.systemAudioFileName == nil)
+        #expect(!FileManager.default.fileExists(atPath: system.path))
+    }
     @Test func audioMonitorPreservesBriefAudibleSignalsBetweenRefreshes() {
         let monitor = AudioLevelMonitor()
         let audibleAt = Date(timeIntervalSince1970: 100)
@@ -464,6 +555,20 @@ struct QuipuTests {
         #expect(await probe.maxRunning == 3)
         #expect(model.sessions.first?.reportRecords.map(\.templateName) == names)
         #expect(try await LocalMeetingRepository(rootURL: root).sessions().first?.reportRecords.map(\.templateName) == names)
+    }
+
+    @MainActor
+    @Test func reportCoordinatorKeepsSuccessfulResultsWhenOneTemplateFails() async {
+        let transcript = MeetingTranscript(segments: [], engine: "Test")
+        let session = MeetingSession(title: "Test", status: .completed, transcript: transcript)
+        let templates = ["A", "Fail", "B"].map { ReportTemplate(name: $0, instructions: "Test") }
+        var latest: [MeetingReportRecord] = []
+        let outcome = await ReportGenerationCoordinator(service: PartiallyFailingAnalysisService()).run(
+            session: session, transcript: transcript, templates: templates
+        ) { reports in latest = reports }
+        #expect(latest.map(\.templateName) == ["A", "B"])
+        #expect(outcome.failures.map(\.templateName) == ["Fail"])
+        #expect(!outcome.wasCancelled)
     }
 
     @MainActor
@@ -1220,6 +1325,23 @@ struct QuipuTests {
     }
 }
 
+private actor FailingCaptureSaveRepository: MeetingRepository {
+    let base: LocalMeetingRepository
+    private var saves = 0
+    private let failOnSave: Int
+    init(root: URL, failOnSave: Int = 1) { base = LocalMeetingRepository(rootURL: root); self.failOnSave = failOnSave }
+    func sessions() async throws -> [MeetingSession] { try await base.sessions() }
+    func create(_ session: MeetingSession) async throws -> URL { try await base.create(session) }
+    func save(_ session: MeetingSession) async throws {
+        saves += 1
+        if saves == failOnSave { throw CocoaError(.fileWriteOutOfSpace) }
+        try await base.save(session)
+    }
+    func delete(id: UUID) async throws { try await base.delete(id: id) }
+    func adopt(folder: URL) async throws -> MeetingSession? { try await base.adopt(folder: folder) }
+    nonisolated func directory(for id: UUID) -> URL { base.directory(for: id) }
+}
+
 private struct StubAnalysisService: MeetingAnalysisService {
     func analyze(
         session: MeetingSession,
@@ -1269,6 +1391,13 @@ private struct SlowAnalysisService: MeetingAnalysisService {
         await probe.enter()
         try? await Task.sleep(for: .milliseconds(delays[template.name] ?? 50))
         await probe.leave()
+        return try await StubAnalysisService().analyze(session: session, transcript: transcript, template: template)
+    }
+}
+
+private struct PartiallyFailingAnalysisService: MeetingAnalysisService {
+    func analyze(session: MeetingSession, transcript: MeetingTranscript, template: ReportTemplate) async throws -> MeetingReport {
+        if template.name == "Fail" { throw CocoaError(.fileReadUnknown) }
         return try await StubAnalysisService().analyze(session: session, transcript: transcript, template: template)
     }
 }

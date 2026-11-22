@@ -1,51 +1,57 @@
 import Foundation
 
-/// A speech-to-text vendor. Each one declares which modes it supports: transcribing the
-/// recorded files after the meeting (batch), streaming while recording (live), or both.
-enum TranscriptionProvider: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
-    case whisperLocal
-    case elevenLabs
+/// Stable provider identifier. Unknown identifiers remain readable when a session is opened
+/// by an older version of Quipu; availability is resolved by the macOS adapter catalog.
+struct TranscriptionProvider: RawRepresentable, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init?(rawValue: String) { self.rawValue = rawValue }
 
+    static let whisperLocal = Self(rawValue: "whisperLocal")!
+    static let elevenLabs = Self(rawValue: "elevenLabs")!
+    static func unavailable(_ id: String) -> Self { Self(rawValue: id)! }
+
+    struct Description {
+        let id: TranscriptionProvider
+        let vendorName: String
+        let batchModelName: String?
+        let liveModelName: String?
+        let isCloud: Bool
+    }
+
+    /// A single shared declaration drives provider labels, privacy notices, and mode pickers.
+    /// Batch and live are independent capabilities: either model name may be absent.
+    static var descriptions: [Description] {
+        [
+            Description(id: .whisperLocal, vendorName: "whisper.cpp",
+                        batchModelName: String(localized: "Whisper local (whisper.cpp)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                        liveModelName: nil, isCloud: false),
+            Description(id: .elevenLabs, vendorName: "ElevenLabs", batchModelName: "ElevenLabs Scribe v2",
+                        liveModelName: "ElevenLabs Scribe v2 Realtime", isCloud: true)
+        ]
+    }
+
+    static var allCases: [Self] { descriptions.map(\.id) }
+    private var description: Description? { Self.descriptions.first { $0.id == self } }
     var id: Self { self }
-
-    /// Who receives the audio, for privacy notices.
-    var vendorName: String {
-        switch self {
-        case .whisperLocal: "whisper.cpp"
-        case .elevenLabs: "ElevenLabs"
-        }
-    }
-
-    /// The vendor's official name for the model that transcribes recorded files.
-    var batchModelName: String {
-        switch self {
-        case .whisperLocal: String(localized: "Whisper local (whisper.cpp)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        case .elevenLabs: "ElevenLabs Scribe v2"
-        }
-    }
-
-    /// The vendor's official name for its streaming model, if it has one.
-    var liveModelName: String? {
-        switch self {
-        case .whisperLocal: nil
-        case .elevenLabs: "ElevenLabs Scribe v2 Realtime"
-        }
-    }
-
-    var supportsBatch: Bool { true }
-
-    var supportsLive: Bool { liveModelName != nil }
-
-    /// Audio leaves this Mac. The UI states it wherever a recording is started or configured.
-    var isCloud: Bool {
-        switch self {
-        case .whisperLocal: false
-        case .elevenLabs: true
-        }
-    }
-
+    var vendorName: String { description?.vendorName ?? rawValue }
+    var batchModelName: String { description?.batchModelName ?? rawValue }
+    var liveModelName: String? { description?.liveModelName }
+    var supportsBatch: Bool { description?.batchModelName != nil }
+    var supportsLive: Bool { description?.liveModelName != nil }
+    /// Treat unknown providers conservatively when displaying privacy information.
+    var isCloud: Bool { description?.isCloud ?? true }
     static var batchProviders: [Self] { allCases.filter(\.supportsBatch) }
     static var liveProviders: [Self] { allCases.filter(\.supportsLive) }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self = Self(rawValue: try container.decode(String.self))!
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 }
 
 /// What happens to the live transcript when a recording stops.

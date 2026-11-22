@@ -38,22 +38,29 @@ struct RecordingPart: Codable, Hashable, Sendable, Identifiable {
     var duration: TimeInterval
 }
 
-enum MeetingAnalysisProvider: String, CaseIterable, Identifiable, Sendable {
-    case codex
-    case claude
-    case bob
-    case custom
+/// Stable analysis-provider identifier; presentation metadata is declared in one list.
+struct MeetingAnalysisProvider: RawRepresentable, CaseIterable, Identifiable, Hashable, Sendable {
+    let rawValue: String
+    init?(rawValue: String) { self.rawValue = rawValue }
 
-    var id: Self { self }
+    static let codex = Self(rawValue: "codex")!
+    static let claude = Self(rawValue: "claude")!
+    static let bob = Self(rawValue: "bob")!
+    static let custom = Self(rawValue: "custom")!
 
-    var name: String {
-        switch self {
-        case .codex: "Codex CLI"
-        case .claude: "Claude CLI"
-        case .bob: "IBM Bob CLI"
-        case .custom: String(localized: "CLI personalizado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        }
+    struct Description {
+        let id: MeetingAnalysisProvider
+        let name: String
     }
+    static var descriptions: [Description] {
+        [Description(id: .codex, name: "Codex CLI"),
+         Description(id: .claude, name: "Claude CLI"),
+         Description(id: .bob, name: "IBM Bob CLI"),
+         Description(id: .custom, name: String(localized: "CLI personalizado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))]
+    }
+    static var allCases: [Self] { descriptions.map(\.id) }
+    var id: Self { self }
+    var name: String { Self.descriptions.first { $0.id == self }?.name ?? rawValue }
 }
 
 enum SpeakerActivitySource: String, Codable, Hashable, Sendable {

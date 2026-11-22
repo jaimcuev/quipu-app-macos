@@ -9,6 +9,8 @@ through `@EnvironmentObject` and send user actions to its methods. The only
 system state they change directly is listed under Side Effects.
 
 ## Interface
+
+- `StartRecordingSheet` shows a dismissible first-recording guide until the user dismisses it or successfully starts a recording. Permission indicators refresh when the scene becomes active again. The sheet states the destination of both live and cloud batch audio when applicable.
 - `SessionDetailView.swift:SessionDetailView(session:)` has tabs `DetailTab.report`, `.transcript`, and `.audio`. `LiveTranscriptPanel` is shown above the tab switch, outside the tabs. Private subviews include `ReportContent`, `TranscriptContent`, `TranscriptSegmentEditor`, `SpeakerManagerSheet`, `MergeRecordingPickerSheet`, `TranscriptSourcePickerSheet`, and `ReportTemplatePickerSheet`.
 - `StartRecordingSheet.swift:StartRecordingSheet` collects the title, participants, project, and `RecordingOptions`, then calls `AppModel.startRecording(...)`. It also shows readiness and permission summaries.
 - `PreferencesView.swift:PreferencesView` is the Settings window. Its sections include `TranscriptionSettingsView`, `GenerativeAISettingsView`, `CustomCLISettingsFields`, `LocalSetupGuide`, `PermissionsSettingsView`, `ReportTemplatesSettingsView`, `ReportTemplateEditor`, and `LanguageSettingsView`. It also contains the secret fields `ElevenLabsAPIKeyField`, `BobAPIKeyField`, and `HFTokenField`.

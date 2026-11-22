@@ -58,7 +58,7 @@ These checks need an interactive session and, in some cases, real devices or pro
 
 ## Follow-up improvements
 
-1. Replace initial UI examples with real launch/navigation/settings smoke tests using isolated storage. The current shared scheme does not run the UI target.
+1. Expand the `QuipuUI` smoke tests beyond stubbed transcription and the interrupted-recording case; the separate scheme uses isolated session and project storage.
 2. Gradually separate recording, library, and report coordination from `AppModel` while retaining behavioral tests.
 3. Surface Keychain write failures in the UI; the current adapter does not return `SecItemAdd`/`SecItemUpdate` failure codes to callers.
 4. Strengthen recovery across multiple session-file writes: each write is atomic, but the whole session is not a transaction.

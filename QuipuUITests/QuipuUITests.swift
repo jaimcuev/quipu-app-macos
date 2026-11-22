@@ -1,43 +1,193 @@
-//
-//  QuipuUITests.swift
-//  QuipuUITests
-//
-//  Created by Jaime Cueva on 25/09/26.
-//
-
+import AVFoundation
 import XCTest
 
 final class QuipuUITests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
-        continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
+    @MainActor
+    func testRecordingSetupAccessibility() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIAccessibility-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchArguments += ["-interfaceLanguage", "en"]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let newRecording = app.buttons["newRecording"]
+        XCTAssertTrue(newRecording.waitForExistence(timeout: 15))
+        newRecording.click()
+        XCTAssertTrue(app.buttons["startRecording"].waitForExistence(timeout: 5))
+        // The modal disables the window behind it; containers in that background are not
+        // interactive controls. Audit descriptions on the active controls only.
+        try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
+            guard let element = issue.element else { return false }
+            return !element.isEnabled || element.elementType == .group || element.elementType == .outline
+        }
     }
 
     @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
+    func testStartsAndStopsWithSyntheticCapture() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIRecord-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
         let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchArguments += ["-interfaceLanguage", "en", "-liveTranscriptionProvider", ""]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let newRecording = app.buttons["newRecording"]
+        XCTAssertTrue(newRecording.waitForExistence(timeout: 15))
+        newRecording.click()
+        let title = app.textFields["recordingTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.click()
+        title.typeText("SyntheticRecording")
+        app.checkBoxes["recordingConsent"].click()
+        app.buttons["startRecording"].click()
+        let stop = app.buttons["stopRecording"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 15))
+        stop.click()
+        XCTAssertTrue(app.buttons["processRecording"].waitForExistence(timeout: 15))
+        let sessions = root.appendingPathComponent("sessions")
+        let folders = try FileManager.default.contentsOfDirectory(at: sessions, includingPropertiesForKeys: nil)
+        let folder = try XCTUnwrap(folders.first { UUID(uuidString: $0.lastPathComponent) != nil })
+        let data = try Data(contentsOf: folder.appendingPathComponent("metadata.json"))
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(saved["title"] as? String, "SyntheticRecording")
+        XCTAssertEqual(saved["status"] as? String, "readyToProcess")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("microphone.m4a").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("system-audio.m4a").path))
+    }
+
+    @MainActor
+    func testProcessesSingleSyntheticTrackWithTestProvider() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIProcess-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        let id = UUID().uuidString
+        let folder = root.appendingPathComponent("sessions").appendingPathComponent(id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        do {
+            let file = try AVAudioFile(forWriting: folder.appendingPathComponent("sample.wav"), settings: format.settings)
+            let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1600))
+            buffer.frameLength = 1600
+            try file.write(from: buffer)
+        }
+        let metadata: [String: Any] = [
+            "id": id, "title": "Synthetic audio", "startedAt": "2026-01-01T12:00:00Z",
+            "duration": 0.1, "participants": [], "status": "readyToProcess", "systemAudioFileName": "sample.wav",
+            "recordingOptions": ["transcriptionProvider": "whisperLocal", "liveTranscriptFinalization": "useLive", "transcriptionLanguage": "en", "keepAudioAfterProcessing": true]
+        ]
+        try JSONSerialization.data(withJSONObject: metadata).write(to: folder.appendingPathComponent("metadata.json"))
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchArguments += ["-interfaceLanguage", "en"]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let process = app.buttons["processRecording"]
+        XCTAssertTrue(process.waitForExistence(timeout: 15))
+        process.click()
+        let source = app.radioButtons["System audio only"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertEqual(source.value as? Int, 1)
+        app.buttons["confirmProcessAudio"].click()
+        XCTAssertTrue(app.staticTexts["No reports yet"].waitForExistence(timeout: 15))
+        let transcript = try Data(contentsOf: folder.appendingPathComponent("transcript.json"))
+        XCTAssertTrue(String(decoding: transcript, as: UTF8.self).contains("Transcripción simulada"))
+    }
+
+    @MainActor
+    func testInterruptedRecordingShowsRecoveryFailure() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIRecovery-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        let id = UUID().uuidString
+        let folder = root.appendingPathComponent("sessions").appendingPathComponent(id)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let metadata: [String: Any] = [
+            "id": id, "title": "Interrupted test meeting", "startedAt": "2026-01-01T12:00:00Z",
+            "duration": 10, "participants": [], "status": "recording"
+        ]
+        try JSONSerialization.data(withJSONObject: metadata).write(to: folder.appendingPathComponent("metadata.json"))
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchArguments += ["-interfaceLanguage", "en"]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let meeting = app.staticTexts["Interrupted test meeting"].firstMatch
+        XCTAssertTrue(meeting.waitForExistence(timeout: 15))
+        meeting.click()
+        let recoveryMessage = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Recording was interrupted and no recoverable audio file was found."))
+        XCTAssertTrue(recoveryMessage.firstMatch.waitForExistence(timeout: 10))
+        let data = try Data(contentsOf: folder.appendingPathComponent("metadata.json"))
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(saved["status"] as? String, "failed")
+    }
+
+    @MainActor
+    func testRecordingSetupRequiresConsentAndRemembersGuideDismissal() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUITests-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchArguments += ["-interfaceLanguage", "en"]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
         app.launch()
 
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-    }
+        let newRecording = app.buttons["newRecording"]
+        XCTAssertTrue(newRecording.waitForExistence(timeout: 15))
+        newRecording.click()
+        let guide = app.staticTexts["firstRecordingGuide"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 5))
+        let start = app.buttons["startRecording"]
+        XCTAssertTrue(start.exists)
+        XCTAssertFalse(start.isEnabled)
+        let consent = app.checkBoxes["recordingConsent"]
+        XCTAssertTrue(consent.exists)
+        consent.click()
+        XCTAssertTrue(start.isEnabled)
+        app.buttons["openRecordingSettings"].click()
+        let analysisSettings = app.buttons["settingsSection.generativeAI"]
+        XCTAssertTrue(analysisSettings.waitForExistence(timeout: 5))
+        analysisSettings.click()
+        XCTAssertTrue(app.staticTexts["Report engine"].waitForExistence(timeout: 5))
+        app.buttons["settingsSection.permissions"].click()
+        XCTAssertTrue(app.staticTexts["Capture permissions"].waitForExistence(timeout: 5))
+        app.typeKey("w", modifierFlags: .command)
+        app.buttons["dismissRecordingGuide"].click()
+        XCTAssertFalse(guide.exists)
+        app.buttons["cancelRecording"].click()
 
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+        newRecording.click()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertFalse(start.isEnabled)
+        XCTAssertFalse(guide.exists)
+        app.buttons["cancelRecording"].click()
     }
 }

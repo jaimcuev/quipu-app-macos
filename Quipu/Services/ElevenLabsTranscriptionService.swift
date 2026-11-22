@@ -1,21 +1,16 @@
 import Foundation
 
 enum ElevenLabsAPI {
-    static let apiKeyAccount = "ELEVENLABS_API_KEY"
+    static let apiKeyAccount = ProviderCredentials.elevenLabs.account
 
     static var isConfigured: Bool {
-        ProcessInfo.processInfo.environment[apiKeyAccount]?.isEmpty == false ||
-            KeychainService().containsValue(forAccount: apiKeyAccount)
+        ProviderCredentials.elevenLabs.isConfigured()
     }
 
     /// The key saved in Settings, or the environment variable when Quipu is launched from a
     /// terminal that exports it (for development).
     static func apiKey(keychain: KeychainService = KeychainService()) -> String? {
-        if let stored = keychain.string(forAccount: apiKeyAccount), !stored.isEmpty {
-            return stored
-        }
-        let env = ProcessInfo.processInfo.environment[apiKeyAccount]
-        return (env?.isEmpty == false) ? env : nil
+        ProviderCredentials.elevenLabs.value(keychain: keychain)
     }
 
     enum Failure: LocalizedError {

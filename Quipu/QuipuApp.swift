@@ -2,7 +2,35 @@ import SwiftUI
 
 @main
 struct QuipuApp: App {
-    @StateObject private var model = AppModel(importsFromICloud: true, allowsLiveTranscription: true)
+    @StateObject private var model: AppModel
+    private let appStorage: UserDefaults
+
+    init() {
+        #if DEBUG
+        if let rootPath = ProcessInfo.processInfo.environment["QUIPU_UI_TEST_ROOT"],
+           let suite = ProcessInfo.processInfo.environment["QUIPU_UI_TEST_DEFAULTS"] {
+            let root = URL(fileURLWithPath: rootPath, isDirectory: true)
+            guard let isolatedDefaults = UserDefaults(suiteName: suite) else {
+                preconditionFailure("Could not create UI test defaults")
+            }
+            appStorage = isolatedDefaults
+            _model = StateObject(wrappedValue: AppModel(
+                repository: LocalMeetingRepository(rootURL: root.appendingPathComponent("sessions")),
+                microphone: UITestAudioCaptureService(),
+                systemAudio: UITestAudioCaptureService(),
+                transcription: MockTranscriptionService(),
+                diarization: PassthroughDiarizationService(),
+                projectStore: ProjectStore(url: root.appendingPathComponent("projects.json")),
+                projectContextStore: ProjectContextStore(url: root.appendingPathComponent("contexts.json")),
+                checksRuntimeOnLaunch: false,
+                preferences: isolatedDefaults
+            ))
+            return
+        }
+        #endif
+        appStorage = .standard
+        _model = StateObject(wrappedValue: AppModel(importsFromICloud: true, allowsLiveTranscription: true))
+    }
 
     @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.defaultLanguage.rawValue
 
@@ -11,6 +39,7 @@ struct QuipuApp: App {
             LocalizedContent {
                 ContentView().environmentObject(model)
             }
+            .defaultAppStorage(appStorage)
             .task { await model.launch() }
         }
         .defaultSize(width: 1_050, height: 680)
@@ -56,6 +85,7 @@ struct QuipuApp: App {
             LocalizedContent {
                 PreferencesView().environmentObject(model)
             }
+            .defaultAppStorage(appStorage)
         }
 
         MenuBarExtra {

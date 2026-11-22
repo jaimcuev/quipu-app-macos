@@ -16,6 +16,7 @@ struct PreferencesView: View {
                 HStack {
                     Text(selection.title)
                         .font(.title2.bold())
+                        .accessibilityIdentifier("settingsHeading")
                     Spacer()
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -72,6 +73,7 @@ private struct SettingsSidebar: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("settingsSection.\(section.rawValue)")
             }
             Spacer()
         }
@@ -245,26 +247,19 @@ private struct GenerativeAISettingsView: View {
                     }
                 ) {
                     VStack(spacing: 4) {
-                        ProviderStatusRow(
-                            name: "Codex CLI",
-                            state: model.runtimeStatus.codex,
-                            path: model.runtimeStatus.codexExecutablePath,
-                            loginCommand: "codex login"
-                        )
-                        Divider().padding(.leading, 26)
-                        ProviderStatusRow(
-                            name: "Claude CLI",
-                            state: model.runtimeStatus.claude,
-                            path: model.runtimeStatus.claudeExecutablePath,
-                            loginCommand: "claude auth login"
-                        )
-                        Divider().padding(.leading, 26)
-                        ProviderStatusRow(
-                            name: "IBM Bob CLI",
-                            state: model.runtimeStatus.bob,
-                            path: model.runtimeStatus.bobExecutablePath,
-                            loginCommand: "bob --accept-license"
-                        )
+                        ForEach(ProviderCatalog.analysis.filter { $0.cliDiagnostics != nil }, id: \.id) { adapter in
+                            if let diagnostics = adapter.cliDiagnostics {
+                                ProviderStatusRow(
+                                    name: adapter.id.name,
+                                    state: adapter.state(model.runtimeStatus, model.customCLIConfiguration),
+                                    path: diagnostics.executablePath(model.runtimeStatus),
+                                    loginCommand: diagnostics.loginCommand
+                                )
+                                if adapter.id != ProviderCatalog.analysis.last(where: { $0.cliDiagnostics != nil })?.id {
+                                    Divider().padding(.leading, 26)
+                                }
+                            }
+                        }
                     }
                     Text(String(localized: "Codex y Claude usan la sesión de sus CLI. IBM Bob requiere una API key, que puedes guardar abajo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout)
@@ -870,162 +865,110 @@ private struct TranscriptionSettingsView: View {
 }
 
 private struct ElevenLabsAPIKeyField: View {
-    @State private var input: String = ""
-    @State private var isConfigured = ElevenLabsAPI.isConfigured
-    @State private var isEditing = false
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if isConfigured && !isEditing {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.system(size: 14))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                        Text(String(localized: "Configurada · Necesaria para Scribe v2 y Scribe v2 Realtime", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button(String(localized: "Reemplazar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditing = true }
-                        .buttonStyle(.borderless)
-                    Button(String(localized: "Eliminar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
-                        KeychainService().removeValue(forAccount: ElevenLabsAPI.apiKeyAccount)
-                        isConfigured = false
-                    }
-                    .buttonStyle(.borderless)
-                }
-            } else {
-                Text(String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                HStack(spacing: 8) {
-                    SecureField(String(localized: "Pega tu API key de ElevenLabs", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $input)
-                        .textFieldStyle(.roundedBorder)
-                    Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
-                        KeychainService().set(input.trimmingCharacters(in: .whitespacesAndNewlines), forAccount: ElevenLabsAPI.apiKeyAccount)
-                        input = ""
-                        isConfigured = true
-                        isEditing = false
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if isEditing {
-                        Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditing = false }
-                            .buttonStyle(.borderless)
-                    }
-                }
-                Text(String(localized: "Necesaria para transcribir con Scribe v2 (grabación) o Scribe v2 Realtime (en vivo). Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        CredentialField(
+            credential: ProviderCredentials.elevenLabs,
+            label: String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            configuredDetail: String(localized: "Configurada · Necesaria para Scribe v2 y Scribe v2 Realtime", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            placeholder: String(localized: "Pega tu API key de ElevenLabs", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            help: String(localized: "Necesaria para transcribir con Scribe v2 (grabación) o Scribe v2 Realtime (en vivo). Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        )
     }
 }
 
 private struct BobAPIKeyField: View {
-    @State private var input: String = ""
-    @State private var isConfigured = KeychainService().containsValue(forAccount: RuntimeDiagnosticsService.bobAPIKeyAccount) ||
-        ProcessInfo.processInfo.environment[RuntimeDiagnosticsService.bobAPIKeyAccount]?.isEmpty == false
-    @State private var isEditing = false
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if isConfigured && !isEditing {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.system(size: 14))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                        Text(String(localized: "Configurada · Necesaria para generar reportes con IBM Bob CLI", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button(String(localized: "Reemplazar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditing = true }
-                        .buttonStyle(.borderless)
-                    Button(String(localized: "Eliminar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
-                        KeychainService().removeValue(forAccount: RuntimeDiagnosticsService.bobAPIKeyAccount)
-                        isConfigured = false
-                    }
-                    .buttonStyle(.borderless)
-                }
-            } else {
-                Text(String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                HStack(spacing: 8) {
-                    SecureField(String(localized: "Pega tu API key de IBM Bob CLI", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $input)
-                        .textFieldStyle(.roundedBorder)
-                    Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
-                        KeychainService().set(input, forAccount: RuntimeDiagnosticsService.bobAPIKeyAccount)
-                        input = ""
-                        isConfigured = true
-                        isEditing = false
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(input.isEmpty)
-                    if isEditing {
-                        Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditing = false }
-                            .buttonStyle(.borderless)
-                    }
-                }
-                Text(String(localized: "Necesaria para generar reportes con IBM Bob CLI. Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        CredentialField(
+            credential: ProviderCredentials.bob,
+            label: String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            configuredDetail: String(localized: "Configurada · Necesaria para generar reportes con IBM Bob CLI", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            placeholder: String(localized: "Pega tu API key de IBM Bob CLI", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            help: String(localized: "Necesaria para generar reportes con IBM Bob CLI. Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        )
     }
 }
 
 private struct HFTokenField: View {
-    @State private var input: String = ""
-    @State private var isConfigured = KeychainService().containsValue(forAccount: RuntimeDiagnosticsService.hfTokenAccount) ||
-        ProcessInfo.processInfo.environment[RuntimeDiagnosticsService.hfTokenAccount]?.isEmpty == false
+    var body: some View {
+        CredentialField(
+            credential: ProviderCredentials.huggingFace,
+            label: String(localized: "Access token", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            configuredDetail: String(localized: "Configurado · Necesario para descargar el modelo de diarización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            placeholder: String(localized: "Pega tu token de Hugging Face (hf_...)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            help: String(localized: "Requiere haber aceptado la licencia de pyannote/speaker-diarization-3.1 en huggingface.co. Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        )
+    }
+}
+
+/// Shared credential editor: state changes only after a successful Keychain operation.
+private struct CredentialField: View {
+    let credential: ProviderCredential
+    let label: String
+    let configuredDetail: String
+    let placeholder: String
+    let help: String
+    @State private var input = ""
+    @State private var isConfigured: Bool
     @State private var isEditing = false
+    @State private var keychainError: String?
+
+    init(credential: ProviderCredential, label: String, configuredDetail: String, placeholder: String, help: String) {
+        self.credential = credential
+        self.label = label
+        self.configuredDetail = configuredDetail
+        self.placeholder = placeholder
+        self.help = help
+        _isConfigured = State(initialValue: credential.isConfigured())
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if isConfigured && !isEditing {
                 HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.system(size: 14))
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.system(size: 14))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Access token", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                        Text(String(localized: "Configurado · Necesario para descargar el modelo de diarización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(label)
+                        Text(configuredDetail).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button(String(localized: "Reemplazar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditing = true }
                         .buttonStyle(.borderless)
                     Button(String(localized: "Eliminar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
-                        KeychainService().removeValue(forAccount: RuntimeDiagnosticsService.hfTokenAccount)
-                        isConfigured = false
+                        keychainError = nil
+                        do {
+                            try credential.remove()
+                            isConfigured = credential.isConfigured()
+                        } catch { keychainError = error.localizedDescription }
                     }
                     .buttonStyle(.borderless)
                 }
             } else {
-                Text(String(localized: "Access token", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                Text(label)
                 HStack(spacing: 8) {
-                    SecureField(String(localized: "Pega tu token de Hugging Face (hf_...)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $input)
-                        .textFieldStyle(.roundedBorder)
+                    SecureField(placeholder, text: $input).textFieldStyle(.roundedBorder)
                     Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
-                        KeychainService().set(input, forAccount: RuntimeDiagnosticsService.hfTokenAccount)
-                        input = ""
-                        isConfigured = true
-                        isEditing = false
+                        keychainError = nil
+                        do {
+                            try credential.save(input.trimmingCharacters(in: .whitespacesAndNewlines))
+                            input = ""
+                            isConfigured = true
+                            isEditing = false
+                        } catch { keychainError = error.localizedDescription }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(input.isEmpty)
+                    .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if isEditing {
-                        Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { isEditing = false }
+                        Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                            input = ""
+                            keychainError = nil
+                            isEditing = false
+                        }
                             .buttonStyle(.borderless)
                     }
                 }
-                Text(String(localized: "Requiere haber aceptado la licencia de pyannote/speaker-diarization-3.1 en huggingface.co. Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text(help).font(.caption).foregroundStyle(.secondary)
             }
+            if let keychainError { Text(keychainError).foregroundStyle(.red).font(.caption) }
         }
     }
 }

@@ -150,11 +150,12 @@ Interface language, speech recognition language, and report output language are 
 
 ```sh
 scripts/check.sh          # Mac unit tests
+scripts/check.sh ui       # Mac interface smoke test (interactive desktop required)
 scripts/check.sh release  # unsigned Mac Release build
 scripts/check.sh mobile   # unsigned iOS Simulator Release build
 ```
 
-The code is organized into `Quipu/` (Mac app and services), `QuipuMobile/` (mobile recorder), and `Shared/` (models, storage, capture, and localization). Services use protocols and dependency injection. CI runs the checks above and a full-history Gitleaks scan. See [Development](docs/DEVELOPMENT.md) and the [release readiness review](docs/RELEASE_READINESS.md) for test scope and remaining device/provider checks.
+The code is organized into `Quipu/` (Mac app and services), `QuipuMobile/` (mobile recorder), and `Shared/` (models, storage, capture, and localization). Services use protocols and dependency injection. CI runs unit tests, both release builds, and a full-history Gitleaks scan; the UI smoke test runs separately on an interactive Mac. See [Development](docs/DEVELOPMENT.md), [provider integration](docs/PROVIDER_INTEGRATION.md), [performance baseline](docs/PERFORMANCE_BASELINE.md), and the [release readiness review](docs/RELEASE_READINESS.md) for test scope and remaining device/provider checks.
 
 ## Privacy and current limits
 
@@ -207,5 +208,6 @@ Quipu is an Xcode project (`Quipu.xcodeproj`) with two app targets. The macOS `Q
 ## System Verification
 
 - Run: `scripts/check.sh test` (macOS unit tests, `QuipuTests`)
+- Run: `scripts/check.sh ui` (isolated macOS interface smoke test, `QuipuUITests`)
 - Run: `scripts/check.sh release` (unsigned macOS Release build)
 - Run: `scripts/check.sh mobile` (unsigned `QuipuMobile` iOS Simulator build)

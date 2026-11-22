@@ -10,7 +10,7 @@ import, and user preferences. It delegates to the services in
 in `Shared/`.
 
 ## Interface
-- `AppModel.swift:AppModel.init(repository:microphone:systemAudio:transcription:liveTranscription:diarization:analysis:projectStore:projectContextStore:importsFromICloud:allowsLiveTranscription:)`. All dependencies are injectable. `importsFromICloud` and `allowsLiveTranscription` default to `false`.
+- `AppModel.init` accepts injectable capture, transcription, analysis, storage and preference dependencies. `importsFromICloud` and `allowsLiveTranscription` default to `false`; `checksRuntimeOnLaunch` can be disabled for isolated UI tests.
 - Published state:
   - `sessions`, `projects`, `selection`, and `selectedProjectID`.
   - `phase` (`RecordingPhase`), `captureStatus`, `processingStage` (`ProcessingStage`), `alertMessage`, and `runtimeStatus`.
@@ -36,6 +36,7 @@ in `Shared/`.
   - `ProcessingStage` and `LiveQuestion`.
   - `RecordingElapsedTimer`, which is separate so its ticking does not re-render every `AppModel` observer.
   - `LiveTranscriptFeed` (live segments, partials, per-source state and usage, and questions).
+- `TranscriptEditHistory` owns bounded per-session undo and redo stacks. `SessionSearchIndex` builds normalized search text off the main actor.
 
 ## Invariants
 - `startRecording` returns early unless `phase == .idle` or the model is in a failure state. Recording fails if neither the microphone nor system audio is permitted (`AppModel.startRecording`).
@@ -43,8 +44,8 @@ in `Shared/`.
   - A stale `.recording` session becomes `.readyToProcess` if its audio exists, otherwise `.failed`.
   - A stale `.processing` session becomes `.completed` if it has a transcript, `.readyToProcess` if its audio exists, otherwise `.failed`.
 - Transcription, processing, and report work goes through `withCancellableTask`, so `cancelProcessing()` can cancel it. Not covered: the audio re-encode in `merge(_:with:)` (detached task), live-question tasks (`liveQuestionTasks`), and the iCloud import. Cancellation surfaces as the localized string keyed `"Cancelado por el usuario."` (`AppModel.message(for:)`).
-- At most 3 report generations run in parallel (`AppModel.maxConcurrentReports`).
-- Transcript undo and redo history is capped at 50 steps per session (`AppModel.transcriptHistoryLimit`).
+- At most 3 report generations run in parallel (`AppModel.maxConcurrentReports` and `ReportGenerationCoordinator`); the model persists completed reports as they arrive.
+- `TranscriptEditHistory` keeps undo and redo stacks separate per session, caps them at 50 steps, clears redo on a new edit, and releases both stacks when a session is deleted.
 - Only one iCloud import runs at a time. Changes that arrive during an import trigger one more pass (`AppModel.importFromICloud`, `iCloudImportIsStale`).
 - If a test or preview injects a service through `transcription:` or `analysis:`, it replaces the provider chosen from preferences (`AppModel.transcriptionService(options:)`, `AppModel.analysisService(for:)`). An injected `liveTranscription:` is used by `AppModel.makeLiveTranscriptionService(options:)` only when `options.liveTranscriptionProvider` is set and supports live, and it bypasses the `allowsLiveTranscription` gate.
 - `removeProcessingLeftovers` deletes only `whisper-*-input.wav`, `whisper-*-output.json`, `whisper-*.log`, `diarize-input.wav`, `diarize-output.json`, `diarize.log`, and `merge-*.wav` (`AppModel.isProcessingLeftover`).
