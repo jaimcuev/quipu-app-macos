@@ -12,26 +12,20 @@ struct LocalRuntimeStatus: Equatable, Sendable {
     var whisperExecutablePath: String?
     var whisperModelPath: String?
     var whisperModelSize: Int64?
-    var codexExecutablePath: String?
-    var claudeExecutablePath: String?
-    var bobExecutablePath: String?
+    struct ProviderDiagnostic: Equatable, Sendable {
+        var executablePath: String?
+        var state: AIProviderState
+    }
+    var analysisDiagnostics: [MeetingAnalysisProvider: ProviderDiagnostic]
     var pyannotePythonPath: String?
-    var codex: AIProviderState
-    var claude: AIProviderState
-    var bob: AIProviderState
     var podmanInstalled: Bool
 
     static let checking = LocalRuntimeStatus(
         whisperExecutablePath: nil,
         whisperModelPath: nil,
         whisperModelSize: nil,
-        codexExecutablePath: nil,
-        claudeExecutablePath: nil,
-        bobExecutablePath: nil,
+        analysisDiagnostics: [:],
         pyannotePythonPath: nil,
-        codex: .checking,
-        claude: .checking,
-        bob: .checking,
         podmanInstalled: false
     )
 
@@ -181,13 +175,10 @@ struct RuntimeDiagnosticsService: Sendable {
             .first { fileManager.isExecutableFile(atPath: $0.path) }
     }
 
-    func check() async -> LocalRuntimeStatus {
+    func check(analysisAdapters: [ProviderCatalog.AnalysisAdapter] = ProviderCatalog.analysis) async -> LocalRuntimeStatus {
         let fileManager = FileManager.default
         let executable = Self.whisperExecutableURL(fileManager: fileManager)
         let model = Self.whisperModelURL(fileManager: fileManager)
-        let codexExecutable = Self.codexExecutableURL(fileManager: fileManager)
-        let claudeExecutable = Self.claudeExecutableURL(fileManager: fileManager)
-        let bobExecutable = Self.bobExecutableURL(fileManager: fileManager)
         let pyannotePython = Self.pyannotePythonURL(fileManager: fileManager)
         let modelSize = model.flatMap { url -> Int64? in
             guard let attributes = try? fileManager.attributesOfItem(atPath: url.path) else { return nil }
@@ -196,41 +187,29 @@ struct RuntimeDiagnosticsService: Sendable {
         let podmanPaths = ["/opt/homebrew/bin/podman", "/usr/local/bin/podman"]
         let podmanInstalled = podmanPaths.contains { fileManager.isExecutableFile(atPath: $0) }
 
-        async let codex = Self.providerState(
-            executableURL: codexExecutable,
-            arguments: ["login", "status"],
-            outputValidator: { standardOutput, standardError, status in
-                var combined = standardOutput
-                combined.append(standardError)
-                return Self.codexLoginIsAuthenticated(output: combined, status: status)
+        let diagnostics = await withTaskGroup(of: (MeetingAnalysisProvider, LocalRuntimeStatus.ProviderDiagnostic).self) { group in
+            for adapter in analysisAdapters {
+                guard let probe = adapter.cliDiagnostics else { continue }
+                let executable = probe.locate(fileManager)
+                let id = adapter.id
+                let arguments = probe.arguments
+                let validate = probe.validate
+                group.addTask {
+                    let state = await Self.providerState(executableURL: executable, arguments: arguments, outputValidator: validate)
+                    return (id, LocalRuntimeStatus.ProviderDiagnostic(executablePath: executable?.path, state: state))
+                }
             }
-        )
-        async let claude = Self.providerState(
-            executableURL: claudeExecutable,
-            arguments: ["auth", "status"],
-            outputValidator: { data, _, status in
-                guard status == 0,
-                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
-                return object["loggedIn"] as? Bool == true
-            }
-        )
-        async let bob = Self.providerState(
-            executableURL: bobExecutable,
-            arguments: ["--version"],
-            outputValidator: { _, _, status in status == 0 }
-        )
+            var result: [MeetingAnalysisProvider: LocalRuntimeStatus.ProviderDiagnostic] = [:]
+            for await (id, diagnostic) in group { result[id] = diagnostic }
+            return result
+        }
 
         return LocalRuntimeStatus(
             whisperExecutablePath: executable?.path,
             whisperModelPath: model?.path,
             whisperModelSize: modelSize,
-            codexExecutablePath: codexExecutable?.path,
-            claudeExecutablePath: claudeExecutable?.path,
-            bobExecutablePath: bobExecutable?.path,
+            analysisDiagnostics: diagnostics,
             pyannotePythonPath: pyannotePython?.path,
-            codex: await codex,
-            claude: await claude,
-            bob: await bob,
             podmanInstalled: podmanInstalled
         )
     }

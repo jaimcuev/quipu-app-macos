@@ -19,10 +19,13 @@ and runtime diagnostics. `AppModel` in `../ViewModels/` consumes these services.
 - `ProcessExecution.swift:ProcessCancellationToken` (`register`, `cancel`, `wasCancelled`) and `ProcessExecution.swift:Process.waitUntilExit(timeout:)`, which throws `ProcessTimeoutError.timedOut`.
 
 ### Transcription
-- `ProviderCatalog.swift:ProviderCatalog` registers the macOS batch and live transcription adapters and analysis adapters, including their construction and readiness checks. Provider IDs and presentation metadata remain in the shared models; adding a provider requires updating those models and registering an adapter. `ProviderCatalogTests` checks that registrations are complete and live capabilities agree.
+- `ProviderCatalog.swift:ProviderCatalog` registers macOS transcription and analysis adapters, including their factories, credentials, credential presentation and CLI diagnostic probes. Provider IDs and mode metadata remain in the shared models for both targets. Settings and runtime diagnostics iterate the registrations; `ProviderCatalogTests` checks registry completeness and live capabilities.
 - An unknown saved transcription-provider ID is retained so the session can still be read and saved. Its adapter reports unavailable and throws when batch transcription is requested; it never silently selects a different engine. Batch and live readiness and factories are independent.
 - `ProviderCredentials` centralizes Keychain accounts and development environment fallbacks. `ProviderFailure` classifies errors while keeping the provider's detail and preserving cancellation; live connection events retain their existing provider-specific error handling.
 - `RecordingCaptureCoordinator` starts and persists each capture source. A persistence failure stops recording sources; `SessionProcessingCoordinator` validates, processes, persists and applies the chosen audio-retention policy.
+- `SessionRecoveryCoordinator` restores interrupted-session states and removes only known processing leftovers, excluding sessions currently owned by the app.
+- `ProjectCoordinator` validates and persists project metadata; `ProjectContextCoordinator` prepares and generates versioned context from original transcripts.
+- `SessionLibraryCoordinator` persists session moves, renames, speaker renames, report deletion and session deletion. `MeetingMergeCoordinator` creates merged recordings without changing their sources; `AudioMergeService` stops reading at the input file's frame count.
 - `ProcessingServices.swift:LocalWhisperTranscriptionService` (`TranscriptionService`) shells out to whisper-cli. Errors: `LocalWhisperError`.
 - `ProcessingServices.swift:MockTranscriptionService` and `ProcessingServices.swift:PassthroughDiarizationService` are test and preview stand-ins.
 - `ElevenLabsTranscriptionService.swift:ElevenLabsTranscriptionService` (`TranscriptionService`) does batch upload to Scribe (`model = "scribe_v2"`).
@@ -74,7 +77,7 @@ and runtime diagnostics. `AppModel` in `../ViewModels/` consumes these services.
 - Child processes: whisper-cli, `codex`, `bob` (located by `RuntimeDiagnosticsService.bobExecutableURL`), the custom CLI, and the pyannote venv `python3` (`Process()` in `ProcessingServices.swift`, `CustomCLIMeetingAnalysisService.swift`, `LocalPyannoteDiarizationService.swift`, and `RuntimeDiagnosticsService.swift`).
 - Disk:
   - Analysis services create temporary folders (`Quipu-Claude-*`, `Quipu-Bob-*`, and similar) under `FileManager.temporaryDirectory` and delete them in `defer`.
-  - Whisper, pyannote, and merge write intermediate files (`whisper-*`, `diarize-*`, `merge-*.wav`) next to the session audio. They delete these in `defer`, and `AppModel.removeProcessingLeftovers` deletes any that remain.
+  - Whisper, pyannote, and merge write intermediate files (`whisper-*`, `diarize-*`, `merge-*.wav`) next to the session audio. They delete these in `defer`, and `SessionRecoveryCoordinator.removeProcessingLeftovers` deletes any that remain.
   - `LocalPyannoteDiarizationService.writeScriptIfNeeded` writes `~/Library/Application Support/Quipu/pyannote-venv/diarize.py`.
   - `ReportExportService` writes files the user picks in `NSSavePanel`.
 - Keychain: `KeychainService` (`SecItemAdd`, `SecItemUpdate`, `SecItemDelete`).

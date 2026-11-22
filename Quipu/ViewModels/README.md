@@ -2,10 +2,10 @@
 
 ## Overview
 
-`AppModel` is the single `@MainActor` `ObservableObject` for the macOS app. It
-owns the recording lifecycle, post-recording processing, report generation,
-projects and project context, transcript editing (with undo and redo), iCloud
-import, and user preferences. It delegates to the services in
+`AppModel` is the main `@MainActor` `ObservableObject` for the macOS app. It
+coordinates the UI lifecycle and delegates recording capture, live transcription,
+processing, recovery, projects, reports and transcript edits to focused coordinators.
+It owns UI state, iCloud import and user preferences. It delegates to the services in
 [`../Services`](../Services/README.md) and to the shared repository and models
 in `Shared/`.
 
@@ -31,16 +31,17 @@ in `Shared/`.
   - `createProject(named:clientName:)`, `updateProject(_:name:clientName:)`, and `move(_:to:)`.
   - `projectContext(for:)`, `projectContexts(for:)`, `isProjectContextCurrent(for:)`, `updateContextSections(_:for:)`, and `refreshProjectContext(for:provider:)`.
 - Export and clipboard: `openFolder`, `exportReport`, `exportTranscript`, `exportSubtitles`, `printReport`, `copyReport`, `copyTranscript`, `copyTranscriptSegment`, `copyText`, and `copyErrorMessage(for:)`.
-- `transcriptionIsReady(for:)` and `nonisolated static removeProcessingLeftovers(in:fileManager:)`.
-- Supporting types in `AppModel.swift`:
+- `transcriptionIsReady(for:)` and `liveTranscriptionIsReady(for:)`.
+- Supporting view-model types:
   - `ProcessingStage` and `LiveQuestion`.
   - `RecordingElapsedTimer`, which is separate so its ticking does not re-render every `AppModel` observer.
   - `LiveTranscriptFeed` (live segments, partials, per-source state and usage, and questions).
 - `TranscriptEditHistory` owns bounded per-session undo and redo stacks. `SessionSearchIndex` builds normalized search text off the main actor.
+- `TranscriptEditingCoordinator` commits undo/redo history only after a successful save. `LiveTranscriptionCoordinator` owns live sessions and question tasks; `LiveTranscriptFeed` publishes their presentation state.
 
 ## Invariants
 - `startRecording` returns early unless `phase == .idle` or the model is in a failure state. Recording fails if neither the microphone nor system audio is permitted (`AppModel.startRecording`).
-- Crash recovery runs only once per instance (`hasRecoveredInterruptedSessions`). It never touches `currentSession` or `activeProcessingSessionID` (`AppModel.recoverInterruptedSessions`). The status rules are:
+- Crash recovery runs only once per instance (`hasRecoveredInterruptedSessions`). It never touches `currentSession` or `activeProcessingSessionID` (`SessionRecoveryCoordinator`). The status rules are:
   - A stale `.recording` session becomes `.readyToProcess` if its audio exists, otherwise `.failed`.
   - A stale `.processing` session becomes `.completed` if it has a transcript, `.readyToProcess` if its audio exists, otherwise `.failed`.
 - Transcription, processing, and report work goes through `withCancellableTask`, so `cancelProcessing()` can cancel it. Not covered: the audio re-encode in `merge(_:with:)` (detached task), live-question tasks (`liveQuestionTasks`), and the iCloud import. Cancellation surfaces as the localized string keyed `"Cancelado por el usuario."` (`AppModel.message(for:)`).
@@ -48,7 +49,7 @@ in `Shared/`.
 - `TranscriptEditHistory` keeps undo and redo stacks separate per session, caps them at 50 steps, clears redo on a new edit, and releases both stacks when a session is deleted.
 - Only one iCloud import runs at a time. Changes that arrive during an import trigger one more pass (`AppModel.importFromICloud`, `iCloudImportIsStale`).
 - If a test or preview injects a service through `transcription:` or `analysis:`, it replaces the provider chosen from preferences (`AppModel.transcriptionService(options:)`, `AppModel.analysisService(for:)`). An injected `liveTranscription:` is used by `AppModel.makeLiveTranscriptionService(options:)` only when `options.liveTranscriptionProvider` is set and supports live, and it bypasses the `allowsLiveTranscription` gate.
-- `removeProcessingLeftovers` deletes only `whisper-*-input.wav`, `whisper-*-output.json`, `whisper-*.log`, `diarize-input.wav`, `diarize-output.json`, `diarize.log`, and `merge-*.wav` (`AppModel.isProcessingLeftover`).
+- `SessionRecoveryCoordinator.removeProcessingLeftovers` deletes only `whisper-*-input.wav`, `whisper-*-output.json`, `whisper-*.log`, `diarize-input.wav`, `diarize-output.json`, `diarize.log`, and `merge-*.wav`.
 
 ## Side Effects
 - UserDefaults: the preference properties write through in their `didSet` blocks (`keepAudioAfterProcessing`, `analysisProvider`, `transcriptionProvider`, `liveTranscriptionProvider`, `liveTranscriptFinalization`, `transcriptionLanguage`, and `CustomCLIConfiguration.defaultsKey`).
