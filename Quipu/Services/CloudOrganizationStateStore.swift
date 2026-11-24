@@ -9,20 +9,46 @@ struct CloudOrganizationState: Codable, Equatable, Sendable {
     var ownerName: String
     var isSharedDatabase: Bool
     var acknowledgedSnapshot: SharedOrganizationSnapshot
+    /// False means an older, unscoped state has not yet been checked against this environment.
+    var environmentVerified: Bool? = nil
 }
 
 final class CloudOrganizationStateStore {
     private let url: URL
-    init(url: URL? = nil, fileManager: FileManager = .default) {
-        let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? URL.applicationSupportDirectory
-        self.url = url ?? support.appendingPathComponent("Quipu/cloud-organization-state.json")
+    private let legacyURL: URL?
+
+    enum Environment: String, Sendable {
+        case development = "Development"
+        case production = "Production"
+    }
+
+    init(url: URL? = nil, environment: Environment? = nil, supportDirectory: URL? = nil, fileManager: FileManager = .default) {
+        let support = supportDirectory ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? URL.applicationSupportDirectory
+        let legacy = support.appendingPathComponent("Quipu/cloud-organization-state.json")
+        if let url {
+            self.url = url
+            self.legacyURL = nil
+        } else if let environment {
+            self.url = support.appendingPathComponent("Quipu/cloud-organization-state-\(environment.rawValue.lowercased()).json")
+            self.legacyURL = legacy
+        } else {
+            self.url = legacy
+            self.legacyURL = nil
+        }
     }
 
     /// Missing state means this device has not joined a space. Corrupt state is surfaced, not
     /// mistaken for an empty database, since that could cause a second share or overwrite.
     func load() throws -> [CloudOrganizationState] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-        return try JSONDecoder().decode([CloudOrganizationState].self, from: Data(contentsOf: url))
+        let source: URL
+        if FileManager.default.fileExists(atPath: url.path) { source = url }
+        else if let legacyURL, FileManager.default.fileExists(atPath: legacyURL.path) { source = legacyURL }
+        else { return [] }
+        var states = try JSONDecoder().decode([CloudOrganizationState].self, from: Data(contentsOf: source))
+        if source == legacyURL {
+            for index in states.indices { states[index].environmentVerified = false }
+        }
+        return states
     }
 
     func persist(_ states: [CloudOrganizationState]) throws {

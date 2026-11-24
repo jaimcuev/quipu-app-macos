@@ -141,7 +141,7 @@ final class AppModel: ObservableObject {
     private let organizationDirectoryStore: OrganizationDirectoryStore
     private let participantLinkStore: SessionParticipantLinkStore
     private let projectContextStore: ProjectContextStore
-    private let cloudStateStore = CloudOrganizationStateStore()
+    private lazy var cloudStateStore = CloudOrganizationStateStore(environment: cloudEnvironment)
     private lazy var cloudTransport = CloudOrganizationTransport()
     private var cloudAvailable = false
     private var cloudRecoveryFailed = false
@@ -510,7 +510,19 @@ final class AppModel: ObservableObject {
     }
 
     private var cloudTransaction: CloudOrganizationTransaction {
-        CloudOrganizationTransaction(organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: cloudStateStore)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? URL.applicationSupportDirectory
+        let journal = support.appendingPathComponent("Quipu/cloud-organization-transaction-\(cloudEnvironment.rawValue.lowercased()).json")
+        return CloudOrganizationTransaction(url: journal, organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: cloudStateStore)
+    }
+
+    private var cloudEnvironment: CloudOrganizationStateStore.Environment {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let entitlement = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-container-environment" as CFString, nil) as? String,
+              let environment = CloudOrganizationStateStore.Environment(rawValue: entitlement) else {
+            // Development-signed Xcode builds omit the environment entitlement.
+            return .development
+        }
+        return environment
     }
 
     private func prepareCloudOrganizations() {
@@ -522,13 +534,22 @@ final class AppModel: ObservableObject {
             return
         }
         do {
+            // Finish any transaction from versions that used a single shared state file before
+            // switching to environment-specific journals and state files.
+            try CloudOrganizationTransaction(organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: CloudOrganizationStateStore()).recover()
             try cloudTransaction.recover()
             cloudOrganizations = try cloudStateStore.load()
             projects = projectStore.load()
             organizations = organizationStore.load()
             organizationDirectories = organizationDirectoryStore.load()
             cloudAvailable = true
-            for state in cloudOrganizations { scheduleCloudSync(state.organizationID) }
+            for state in cloudOrganizations {
+                if state.environmentVerified == false {
+                    cloudSyncIssues[state.organizationID] = String(localized: "Selecciona Compartir para comprobar la organización en este entorno de iCloud.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                } else {
+                    scheduleCloudSync(state.organizationID)
+                }
+            }
         } catch {
             cloudAvailable = false
             cloudRecoveryFailed = true
@@ -570,23 +591,52 @@ final class AppModel: ObservableObject {
         cloudBusy.insert(organizationID)
         defer { cloudBusy.remove(organizationID) }
         do {
-            if let state = cloudOrganizations.first(where: { $0.organizationID == organizationID }) {
+            if var state = cloudOrganizations.first(where: { $0.organizationID == organizationID }) {
                 let id = CKRecord.ID(recordName: state.recordName, zoneID: CKRecordZone.ID(zoneName: state.zoneName, ownerName: state.ownerName))
                 let database = state.isSharedDatabase ? cloudTransport.container.sharedCloudDatabase : cloudTransport.container.privateCloudDatabase
-                let record = try await database.record(for: id)
+                let record: CKRecord
+                do {
+                    record = try await database.record(for: id)
+                } catch {
+                    // The local record may refer to another CloudKit environment. Only an
+                    // owner explicitly sharing again can create a new share; never recreate
+                    // a participant's inaccessible share or recover from a network error.
+                    guard !state.isSharedDatabase, CloudOrganizationTransport.isMissingOwnerRecord(error) else { throw error }
+                    try await createCloudOrganizationShare(organizationID)
+                    return
+                }
+                if state.environmentVerified == false {
+                    let fetched = try await cloudTransport.fetch(id: id, shared: state.isSharedDatabase)
+                    guard fetched.snapshot == state.acknowledgedSnapshot else {
+                        guard let local = cloudSnapshot(organizationID) else { return }
+                        cloudSyncIssues[organizationID] = String(localized: "La versión de iCloud necesita revisión antes de sincronizar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                        cloudConflict = CloudConflictPresentation(organizationID: organizationID, local: local, remote: fetched.snapshot, paths: ["iCloud"])
+                        return
+                    }
+                    state.environmentVerified = true
+                    var updated = cloudOrganizations.filter { $0.organizationID != organizationID }
+                    updated.append(state)
+                    try cloudStateStore.persist(updated)
+                    cloudOrganizations = updated
+                    cloudSyncIssues[organizationID] = nil
+                }
                 let title = organizations.first(where: { $0.id == organizationID })?.name ?? "Quipu"
                 let share = try await cloudTransport.share(for: record, shared: state.isSharedDatabase, title: title)
                 cloudShare = CloudSharePresentation(share: share, container: cloudTransport.container)
             } else {
-                guard let initial = cloudSnapshot(organizationID) else { return }
-                let created = try await cloudTransport.create(initial)
-                let state = CloudOrganizationState(organizationID: organizationID, recordName: created.record.recordID.recordName, zoneName: created.record.recordID.zoneID.zoneName, ownerName: created.record.recordID.zoneID.ownerName, isSharedDatabase: false, acknowledgedSnapshot: initial)
-                // Do not overwrite local edits made while CloudKit was responding.
-                guard let current = cloudSnapshot(organizationID) else { return }
-                try commitCloudSnapshot(current, base: initial, state: state)
-                cloudShare = CloudSharePresentation(share: created.share, container: cloudTransport.container)
+                try await createCloudOrganizationShare(organizationID)
             }
         } catch { alertMessage = "No se pudo compartir la organización: \(error.localizedDescription)" }
+    }
+
+    private func createCloudOrganizationShare(_ organizationID: UUID) async throws {
+        guard let initial = cloudSnapshot(organizationID) else { return }
+        let created = try await cloudTransport.create(initial)
+        let state = CloudOrganizationState(organizationID: organizationID, recordName: created.record.recordID.recordName, zoneName: created.record.recordID.zoneID.zoneName, ownerName: created.record.recordID.zoneID.ownerName, isSharedDatabase: false, acknowledgedSnapshot: initial, environmentVerified: true)
+        // Do not overwrite local edits made while CloudKit was responding.
+        guard let current = cloudSnapshot(organizationID) else { return }
+        try commitCloudSnapshot(current, base: initial, state: state)
+        cloudShare = CloudSharePresentation(share: created.share, container: cloudTransport.container)
     }
 
     func acceptCloudShare(_ metadata: CKShare.Metadata) async {
@@ -602,18 +652,27 @@ final class AppModel: ObservableObject {
                 throw CloudOrganizationTransport.Failure.invalidSnapshot
             }
             let id = received.record.recordID
-            let state = CloudOrganizationState(organizationID: snapshot.organization.id, recordName: id.recordName, zoneName: id.zoneID.zoneName, ownerName: id.zoneID.ownerName, isSharedDatabase: true, acknowledgedSnapshot: snapshot)
+            let state = CloudOrganizationState(organizationID: snapshot.organization.id, recordName: id.recordName, zoneName: id.zoneID.zoneName, ownerName: id.zoneID.ownerName, isSharedDatabase: true, acknowledgedSnapshot: snapshot, environmentVerified: true)
             try commitCloudSnapshot(snapshot, base: snapshot, state: state)
-        } catch { alertMessage = "No se pudo aceptar la organización compartida: \(error.localizedDescription)" }
+        } catch let failure as CloudOrganizationTransport.Failure {
+            alertMessage = failure.localizedDescription
+        } catch {
+            // CloudKit descriptions can contain a private share URL. Do not display it.
+            alertMessage = String(localized: "No se pudo aceptar la invitación. Comprueba tu cuenta de iCloud y solicita una nueva invitación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
     }
 
     func scheduleCloudSync(_ id: UUID) {
-        guard cloudAvailable, cloudOrganizations.contains(where: { $0.organizationID == id }) else { return }
+        guard cloudAvailable, cloudOrganizations.contains(where: { $0.organizationID == id && $0.environmentVerified != false }) else { return }
         Task { await syncCloudOrganization(id) }
     }
 
     func syncCloudOrganization(_ id: UUID, showConflict: Bool = false) async {
         guard cloudAvailable, !cloudBusy.contains(id), var state = cloudOrganizations.first(where: { $0.organizationID == id }) else { return }
+        guard state.environmentVerified != false else {
+            cloudSyncIssues[id] = String(localized: "Selecciona Compartir para comprobar la organización en este entorno de iCloud.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
         cloudBusy.insert(id)
         defer { cloudBusy.remove(id) }
         do {
@@ -678,6 +737,7 @@ final class AppModel: ObservableObject {
             }
             let previous = state.acknowledgedSnapshot
             state.acknowledgedSnapshot = chosen
+            state.environmentVerified = true
             try commitCloudSnapshot(chosen, base: previous, state: state)
             cloudSyncIssues[id] = nil
         } catch { cloudSyncIssues[id] = "No se pudo resolver el conflicto: \(error.localizedDescription)" }

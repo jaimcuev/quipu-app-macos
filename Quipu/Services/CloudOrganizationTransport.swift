@@ -10,6 +10,8 @@ struct CloudOrganizationTransport {
         case invalidSnapshot
         case missingResult
         case shareUnavailable
+        case invitationNotFound
+        case invitationRemoved
 
         var errorDescription: String? {
             switch self {
@@ -18,6 +20,8 @@ struct CloudOrganizationTransport {
             case .invalidSnapshot: "El organigrama compartido pertenece a otra organización."
             case .missingResult: "iCloud no devolvió el resultado de la operación."
             case .shareUnavailable: "La invitación ya no está disponible. Pide al propietario que vuelva a compartir la organización."
+            case .invitationNotFound: String(localized: "No se encontró la invitación en iCloud. Comprueba que ambas Mac usen la misma versión distribuida de Quipu y pide una invitación nueva. También puede que la invitación haya sido revocada.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .invitationRemoved: String(localized: "Ya no tienes acceso a esta organización. Pide al propietario una invitación nueva.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }
@@ -94,7 +98,43 @@ struct CloudOrganizationTransport {
     func accept(_ metadata: CKShare.Metadata) async throws -> (record: CKRecord, snapshot: SharedOrganizationSnapshot) {
         guard metadata.containerIdentifier == container.containerIdentifier,
               let rootID = metadata.hierarchicalRootRecordID else { throw Failure.invalidRecord }
-        _ = try await container.accept(metadata)
+        if try Self.invitationNeedsAcceptance(metadata.participantStatus) {
+            do { _ = try await container.accept(metadata) }
+            catch {
+                if Self.isMissingInvitation(error) { throw Failure.invitationNotFound }
+                throw error
+            }
+        }
         return try await fetch(id: rootID, shared: true)
+    }
+
+    static func invitationNeedsAcceptance(_ status: CKShare.ParticipantAcceptanceStatus) throws -> Bool {
+        switch status {
+        case .accepted: return false
+        case .pending: return true
+        case .removed: throw Failure.invitationRemoved
+        case .unknown: throw Failure.shareUnavailable
+        @unknown default: throw Failure.shareUnavailable
+        }
+    }
+
+    /// CloudKit can wrap per-share errors; inspect codes rather than exposing the share URL.
+    static func isMissingInvitation(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == CKError.errorDomain && error.code == CKError.unknownItem.rawValue { return true }
+        if let errors = error.userInfo[CKPartialErrorsByItemIDKey] as? [AnyHashable: Error],
+           errors.values.contains(where: { isMissingInvitation($0) }) { return true }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? Error { return isMissingInvitation(underlying) }
+        return false
+    }
+
+    static func isMissingOwnerRecord(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == CKError.errorDomain,
+           [CKError.unknownItem.rawValue, CKError.zoneNotFound.rawValue].contains(error.code) { return true }
+        if let errors = error.userInfo[CKPartialErrorsByItemIDKey] as? [AnyHashable: Error],
+           errors.values.contains(where: { isMissingOwnerRecord($0) }) { return true }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? Error { return isMissingOwnerRecord(underlying) }
+        return false
     }
 }

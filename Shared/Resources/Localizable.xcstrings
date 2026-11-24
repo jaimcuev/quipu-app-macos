@@ -1,6 +1,86 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Selecciona Compartir para comprobar la organización en este entorno de iCloud." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select Share to check the organization in this iCloud environment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona Compartir para comprobar la organización en este entorno de iCloud."
+          }
+        }
+      }
+    },
+    "La versión de iCloud necesita revisión antes de sincronizar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The iCloud version needs review before syncing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La versión de iCloud necesita revisión antes de sincronizar."
+          }
+        }
+      }
+    },
+    "No se encontró la invitación en iCloud. Comprueba que ambas Mac usen la misma versión distribuida de Quipu y pide una invitación nueva. También puede que la invitación haya sido revocada." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The iCloud invitation could not be found. Make sure both Macs use the same distributed version of Quipu and request a new invitation. The invitation may also have been revoked."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró la invitación en iCloud. Comprueba que ambas Mac usen la misma versión distribuida de Quipu y pide una invitación nueva. También puede que la invitación haya sido revocada."
+          }
+        }
+      }
+    },
+    "Ya no tienes acceso a esta organización. Pide al propietario una invitación nueva." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You no longer have access to this organization. Ask the owner for a new invitation."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya no tienes acceso a esta organización. Pide al propietario una invitación nueva."
+          }
+        }
+      }
+    },
+    "No se pudo aceptar la invitación. Comprueba tu cuenta de iCloud y solicita una nueva invitación." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The invitation could not be accepted. Check your iCloud account and request a new invitation."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo aceptar la invitación. Comprueba tu cuenta de iCloud y solicita una nueva invitación."
+          }
+        }
+      }
+    },
     "" : {
       "extractionState" : "manual",
       "localizations" : {
