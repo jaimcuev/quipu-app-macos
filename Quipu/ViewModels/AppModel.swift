@@ -4,6 +4,7 @@ import AVFoundation
 import Combine
 import CoreGraphics
 import Foundation
+import Security
 import os
 import UniformTypeIdentifiers
 
@@ -513,6 +514,13 @@ final class AppModel: ObservableObject {
     }
 
     private func prepareCloudOrganizations() {
+        // Unsigned builds (including the CI test host) cannot initialize CKContainer. Keep
+        // local features available instead of attempting to start CloudKit without an App ID.
+        guard let task = SecTaskCreateFromSelf(nil),
+              SecTaskCopyValueForEntitlement(task, "com.apple.application-identifier" as CFString, nil) != nil else {
+            cloudAvailable = false
+            return
+        }
         do {
             try cloudTransaction.recover()
             cloudOrganizations = try cloudStateStore.load()
@@ -554,7 +562,11 @@ final class AppModel: ObservableObject {
     }
 
     func shareOrganization(_ organizationID: UUID) async {
-        guard cloudAvailable, !cloudBusy.contains(organizationID) else { return }
+        guard cloudAvailable else {
+            alertMessage = "No se puede compartir sin una app firmada con iCloud configurado."
+            return
+        }
+        guard !cloudBusy.contains(organizationID) else { return }
         cloudBusy.insert(organizationID)
         defer { cloudBusy.remove(organizationID) }
         do {
