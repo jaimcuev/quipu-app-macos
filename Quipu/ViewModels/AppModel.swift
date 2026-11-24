@@ -141,7 +141,7 @@ final class AppModel: ObservableObject {
     private let participantLinkStore: SessionParticipantLinkStore
     private let projectContextStore: ProjectContextStore
     private let cloudStateStore = CloudOrganizationStateStore()
-    private let cloudTransport = CloudOrganizationTransport()
+    private lazy var cloudTransport = CloudOrganizationTransport()
     private var cloudAvailable = false
     private var cloudRecoveryFailed = false
     private var currentSession: MeetingSession?
