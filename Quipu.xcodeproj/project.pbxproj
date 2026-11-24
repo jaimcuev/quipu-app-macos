@@ -42,7 +42,9 @@
 		4AC100013066F00000E5DE51 /* Exceptions for "Quipu" folder in "Quipu" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Info.plist,
 				README.md,
+				Services/CLOUD_SHARING.md,
 				Services/README.md,
 				ViewModels/README.md,
 				Views/README.md,
@@ -484,6 +486,8 @@
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Quipu/Info.plist;
+				INFOPLIST_KEY_CKSharingSupported = YES;
 				INFOPLIST_KEY_NSAccessibilityUsageDescription = "Quipu uses Accessibility to identify visible participants and speakers in supported meeting apps.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quipu needs microphone access to record your voice during meetings.";
@@ -524,6 +528,8 @@
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Quipu/Info.plist;
+				INFOPLIST_KEY_CKSharingSupported = YES;
 				INFOPLIST_KEY_NSAccessibilityUsageDescription = "Quipu uses Accessibility to identify visible participants and speakers in supported meeting apps.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Quipu needs microphone access to record your voice during meetings.";

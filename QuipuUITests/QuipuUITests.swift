@@ -3,6 +3,40 @@ import XCTest
 
 final class QuipuUITests: XCTestCase {
     @MainActor
+    func testOrganizationChartRemainsReachableAfterOpeningMeeting() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIOrganization-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        let organizationID = UUID().uuidString
+        let projectID = UUID().uuidString
+        let meetingID = UUID().uuidString
+        let folder = root.appendingPathComponent("sessions").appendingPathComponent(meetingID)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: [["id": organizationID, "name": "Example Organization"]]).write(to: root.appendingPathComponent("organizations.json"))
+        try JSONSerialization.data(withJSONObject: [["id": projectID, "name": "Example Project", "organizationID": organizationID]]).write(to: root.appendingPathComponent("projects.json"))
+        let metadata: [String: Any] = ["id": meetingID, "projectID": projectID, "title": "Example Meeting", "startedAt": "2026-01-01T12:00:00Z", "duration": 1, "participants": [], "status": "completed"]
+        try JSONSerialization.data(withJSONObject: metadata).write(to: folder.appendingPathComponent("metadata.json"))
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let organization = app.staticTexts["Example Organization"].firstMatch
+        XCTAssertTrue(organization.waitForExistence(timeout: 15))
+        organization.click()
+        XCTAssertTrue(app.buttons["shareOrganizationButton"].waitForExistence(timeout: 5))
+        let meeting = app.staticTexts["Example Meeting"].firstMatch
+        XCTAssertTrue(meeting.waitForExistence(timeout: 5))
+        meeting.click()
+        XCTAssertTrue(app.buttons["organizationChartButton"].waitForExistence(timeout: 5))
+        app.buttons["organizationChartButton"].click()
+        XCTAssertTrue(app.buttons["shareOrganizationButton"].waitForExistence(timeout: 5))
+    }
+    @MainActor
     func testRecordingSetupAccessibility() throws {
         let token = UUID().uuidString
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIAccessibility-\(token)")

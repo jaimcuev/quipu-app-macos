@@ -1,7 +1,25 @@
 import SwiftUI
+import CloudKit
+
+@MainActor
+final class CloudSharingAppDelegate: NSObject, NSApplicationDelegate {
+    private var pending: [CKShare.Metadata] = []
+    var onShare: ((CKShare.Metadata) -> Void)? {
+        didSet {
+            guard let onShare else { return }
+            let queued = pending
+            pending.removeAll()
+            queued.forEach(onShare)
+        }
+    }
+    func application(_ application: NSApplication, userDidAcceptCloudKitShareWith cloudKitShareMetadata: CKShare.Metadata) {
+        if let onShare { onShare(cloudKitShareMetadata) } else { pending.append(cloudKitShareMetadata) }
+    }
+}
 
 @main
 struct QuipuApp: App {
+    @NSApplicationDelegateAdaptor(CloudSharingAppDelegate.self) private var appDelegate
     @StateObject private var model: AppModel
     private let appStorage: UserDefaults
 
@@ -21,6 +39,9 @@ struct QuipuApp: App {
                 transcription: MockTranscriptionService(),
                 diarization: PassthroughDiarizationService(),
                 projectStore: ProjectStore(url: root.appendingPathComponent("projects.json")),
+                organizationStore: OrganizationStore(url: root.appendingPathComponent("organizations.json")),
+                organizationDirectoryStore: OrganizationDirectoryStore(url: root.appendingPathComponent("organization-directories.json")),
+                participantLinkStore: SessionParticipantLinkStore(url: root.appendingPathComponent("session-participant-links.json")),
                 projectContextStore: ProjectContextStore(url: root.appendingPathComponent("contexts.json")),
                 checksRuntimeOnLaunch: false,
                 preferences: isolatedDefaults
@@ -29,7 +50,7 @@ struct QuipuApp: App {
         }
         #endif
         appStorage = .standard
-        _model = StateObject(wrappedValue: AppModel(importsFromICloud: true, allowsLiveTranscription: true))
+        _model = StateObject(wrappedValue: AppModel(importsFromICloud: true, allowsCloudOrganizationSync: true, allowsLiveTranscription: true))
     }
 
     @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.defaultLanguage.rawValue
@@ -40,7 +61,15 @@ struct QuipuApp: App {
                 ContentView().environmentObject(model)
             }
             .defaultAppStorage(appStorage)
-            .task { await model.launch() }
+            .task {
+                await model.launch()
+                appDelegate.onShare = { metadata in Task { await model.acceptCloudShare(metadata) } }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60))
+                    guard !Task.isCancelled else { break }
+                    for state in model.cloudOrganizations { await model.syncCloudOrganization(state.organizationID) }
+                }
+            }
         }
         .defaultSize(width: 1_050, height: 680)
         .commands {
