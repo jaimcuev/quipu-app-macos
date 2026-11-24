@@ -50,7 +50,7 @@ struct QuipuApp: App {
         }
         #endif
         appStorage = .standard
-        _model = StateObject(wrappedValue: AppModel(importsFromICloud: true, allowsLiveTranscription: true))
+        _model = StateObject(wrappedValue: AppModel(importsFromICloud: true, allowsCloudOrganizationSync: true, allowsLiveTranscription: true))
     }
 
     @AppStorage(AppLanguage.preferenceKey) private var language = AppLanguage.defaultLanguage.rawValue

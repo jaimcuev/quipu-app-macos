@@ -144,6 +144,7 @@ final class AppModel: ObservableObject {
     private lazy var cloudTransport = CloudOrganizationTransport()
     private var cloudAvailable = false
     private var cloudRecoveryFailed = false
+    private let allowsCloudOrganizationSync: Bool
     private var currentSession: MeetingSession?
     /// The session currently owned by an in-app processing task. `reload()` also performs
     /// crash recovery, so it must not mistake this persisted `.processing` state for a
@@ -183,6 +184,7 @@ final class AppModel: ObservableObject {
         participantLinkStore: SessionParticipantLinkStore = SessionParticipantLinkStore(),
         projectContextStore: ProjectContextStore = ProjectContextStore(),
         importsFromICloud: Bool = false,
+        allowsCloudOrganizationSync: Bool = false,
         allowsLiveTranscription: Bool = false,
         checksRuntimeOnLaunch: Bool = true,
         preferences: UserDefaults = .standard
@@ -191,6 +193,7 @@ final class AppModel: ObservableObject {
         self.templateStore = ReportTemplateStore(defaults: preferences)
         self.customCLIConfiguration = CustomCLIConfiguration.load(defaults: preferences)
         self.importsFromICloud = importsFromICloud
+        self.allowsCloudOrganizationSync = allowsCloudOrganizationSync
         self.checksRuntimeOnLaunch = checksRuntimeOnLaunch
         self.allowsLiveTranscription = allowsLiveTranscription
         let defaults = preferences
@@ -669,7 +672,7 @@ final class AppModel: ObservableObject {
     }
 
     func launch() async {
-        if importsFromICloud { prepareCloudOrganizations() }
+        if allowsCloudOrganizationSync { prepareCloudOrganizations() }
         async let sessions: Void = reload()
         async let runtime: Void = checksRuntimeOnLaunch ? refreshRuntimeStatus() : ()
         _ = await (sessions, runtime)
