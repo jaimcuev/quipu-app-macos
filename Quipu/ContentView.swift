@@ -38,14 +38,18 @@ struct ContentView: View {
     @State private var isPresentingNewProject = false
     @State private var isShowingProjectWorkspace = false
     @State private var projectBeingEdited: MeetingProject?
+    @State private var selectedOrganizationID: UUID?
+    @State private var isShowingOrganizationWorkspace = true
 
     var body: some View {
         NavigationSplitView {
             ProjectSidebar(
                 selection: projectSelection,
                 projects: model.projects,
+                organizations: model.organizations,
                 sessions: model.sessions,
-                createProject: { isPresentingNewProject = true }
+                createProject: { isPresentingNewProject = true },
+                editProject: { projectBeingEdited = $0 }
             )
             .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 280)
         } content: {
@@ -62,9 +66,21 @@ struct ContentView: View {
                 )
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(model.selectedProject?.name ?? String(localized: "Todas las reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .lineLimit(2)
+                    HStack(alignment: .top) {
+                        Text(selectedOrganization?.name ?? model.selectedProject?.name ?? String(localized: "Todas las reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .font(.system(.title3, design: .rounded, weight: .bold))
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        if let project = model.selectedProject, !project.isDefault, selectedOrganization == nil {
+                            Button { projectBeingEdited = project } label: {
+                                Image(systemName: "pencil")
+                            }
+                            .buttonStyle(.borderless)
+                            .help(String(localized: "Editar proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .accessibilityLabel(String(localized: "Editar proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .accessibilityIdentifier("editProjectButton")
+                        }
+                    }
                     HStack {
                     Picker(String(localized: "Mostrar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $filter) {
                         ForEach(SessionFilter.allCases) { filter in
@@ -74,6 +90,15 @@ struct ContentView: View {
                     .pickerStyle(.menu)
                     .labelsHidden()
 
+                    if selectedOrganization != nil {
+                        Button {
+                            isShowingOrganizationWorkspace = true
+                            model.selection = nil
+                        } label: {
+                            Label(String(localized: "Organigrama", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.3")
+                        }
+                        .accessibilityIdentifier("organizationChartButton")
+                    }
                     if let project = model.selectedProject, !project.isDefault {
                         Button {
                             isShowingProjectWorkspace = true
@@ -99,10 +124,14 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .layoutPriority(1)
             }
-            .navigationTitle(model.selectedProject?.name ?? String(localized: "Todas las reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            .navigationTitle(selectedOrganization?.name ?? model.selectedProject?.name ?? String(localized: "Todas las reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             .navigationSplitViewColumnWidth(min: 280, ideal: 360, max: 460)
         } detail: {
-            if isShowingProjectWorkspace, let project = model.selectedProject {
+            if isShowingOrganizationWorkspace, let organization = selectedOrganization {
+                OrganizationPeopleDirectory(organization: organization, project: nil)
+                    .environmentObject(model)
+                    .id(organization.id)
+            } else if isShowingProjectWorkspace, let project = model.selectedProject {
                 ProjectWorkspaceView(project: project) {
                     projectBeingEdited = project
                 }
@@ -154,19 +183,27 @@ struct ContentView: View {
         .sheet(isPresented: $model.isPresentingRecordingSetup) {
             StartRecordingSheet().environmentObject(model)
         }
+        .sheet(item: $model.cloudShare) { presentation in
+            CloudOrganizationShareView(presentation: presentation)
+        }
+        .sheet(item: $model.cloudConflict) { conflict in
+            CloudConflictView(conflict: conflict) { useLocal in
+                Task { await model.resolveCloudConflict(conflict, useLocal: useLocal) }
+            }
+        }
         .sheet(item: $sessionBeingRenamed) { session in
             RenameSessionSheet(session: session) { title in
                 await model.rename(session, to: title)
             }
         }
         .sheet(isPresented: $isPresentingNewProject) {
-            NewProjectSheet { name, clientName in
-                model.createProject(named: name, clientName: clientName)
+            NewProjectSheet { name, organizationName in
+                model.createProject(named: name, organizationName: organizationName)
             }
         }
         .sheet(item: $projectBeingEdited) { project in
-            EditProjectSheet(project: project) { name, clientName in
-                model.updateProject(project, name: name, clientName: clientName)
+            EditProjectSheet(project: project, organizationName: model.organization(for: project)?.name ?? project.clientName ?? "", organizations: model.organizations) { name, organizationName in
+                model.updateProject(project, name: name, organizationName: organizationName)
             }
         }
         .confirmationDialog(
@@ -211,8 +248,16 @@ struct ContentView: View {
     }
 
     private var projectSessions: [MeetingSession] {
+        if let organizationID = selectedOrganizationID {
+            let ids = Set(model.projects.filter { $0.organizationID == organizationID }.map(\.id))
+            return model.sessions.filter { ids.contains($0.projectID ?? MeetingProject.defaultID) }
+        }
         guard let projectID = model.selectedProjectID else { return model.sessions }
         return model.sessions.filter { ($0.projectID ?? MeetingProject.defaultID) == projectID }
+    }
+
+    private var selectedOrganization: MeetingOrganization? {
+        model.organizations.first { $0.id == selectedOrganizationID }
     }
 
     private var alertBinding: Binding<Bool> {
@@ -233,6 +278,7 @@ struct ContentView: View {
                 guard selection != model.selection else { return }
 
                 isShowingProjectWorkspace = false
+                isShowingOrganizationWorkspace = false
 
                 // A selection-backed AppKit list can write its binding while SwiftUI is
                 // still reconciling the detail column. Defer the observable-object
@@ -247,7 +293,7 @@ struct ContentView: View {
     private var projectSelection: Binding<ProjectSidebarSelection?> {
         Binding(
             get: {
-                model.selectedProjectID.map(ProjectSidebarSelection.project) ?? .allMeetings
+                selectedOrganizationID.map(ProjectSidebarSelection.organization) ?? model.selectedProjectID.map(ProjectSidebarSelection.project) ?? .allMeetings
             },
             set: { selection in
                 guard let selection else { return }
@@ -258,15 +304,25 @@ struct ContentView: View {
                     projectID = nil
                 case .project(let id):
                     projectID = id
+                case .organization(let id):
+                    isShowingProjectWorkspace = false
+                    isShowingOrganizationWorkspace = true
+                    Task { @MainActor in
+                        selectedOrganizationID = id
+                        model.selection = nil
+                        model.selectedProjectID = nil
+                    }
+                    return
                 }
 
-                guard projectID != model.selectedProjectID else { return }
+                guard projectID != model.selectedProjectID || selectedOrganizationID != nil else { return }
                 isShowingProjectWorkspace = false
 
                 // Same as `sessionSelection`: the sidebar list writes this binding while SwiftUI
                 // is still updating it, and publishing from there triggers "Publishing changes
                 // from within view updates". Apply the change once that update has finished.
                 Task { @MainActor in
+                    selectedOrganizationID = nil
                     model.selection = nil
                     model.selectedProjectID = projectID
                 }
@@ -351,13 +407,16 @@ struct ContentView: View {
 private enum ProjectSidebarSelection: Hashable {
     case allMeetings
     case project(UUID)
+    case organization(UUID)
 }
 
 private struct ProjectSidebar: View {
     @Binding var selection: ProjectSidebarSelection?
     let projects: [MeetingProject]
+    let organizations: [MeetingOrganization]
     let sessions: [MeetingSession]
     let createProject: () -> Void
+    let editProject: (MeetingProject) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -380,6 +439,19 @@ private struct ProjectSidebar: View {
                             .foregroundStyle(.secondary)
                     }
                     .tag(ProjectSidebarSelection.project(project.id))
+                    .contextMenu {
+                        if !project.isDefault {
+                            Button(String(localized: "Editar proyecto…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "pencil") {
+                                editProject(project)
+                            }
+                        }
+                    }
+                }
+            }
+            Section(String(localized: "Organizaciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                ForEach(organizations.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { organization in
+                    Label(organization.name, systemImage: "building.2")
+                        .tag(ProjectSidebarSelection.organization(organization.id))
                 }
             }
         }
@@ -418,7 +490,9 @@ private struct ProjectWorkspaceView: View {
                         Text(String(localized: "Proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale).uppercased())
                             .font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(.secondary)
                         Text(project.name).font(.title2.bold()).textSelection(.enabled)
-                        if let clientName = project.clientName {
+                        if let organization = model.organization(for: project) {
+                            Label(organization.name, systemImage: "building.2").font(.callout).foregroundStyle(.secondary)
+                        } else if let clientName = project.clientName {
                             Text(clientName).font(.callout).foregroundStyle(.secondary)
                         }
                     }
@@ -534,6 +608,13 @@ private struct ProjectWorkspaceView: View {
                         }
                     }
                     }
+                case .people:
+                    if let organization = model.organization(for: project) {
+                        OrganizationPeopleDirectory(organization: organization, project: project)
+                            .environmentObject(model)
+                    } else {
+                        ContentUnavailableView(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "building.2", description: Text(String(localized: "Asocia este proyecto a una organización para crear su organigrama.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)))
+                    }
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
@@ -573,10 +654,357 @@ private struct ProjectWorkspaceView: View {
 private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
     case current
     case history
+    case people
 
     var id: Self { self }
-    var title: String { self == .current ? String(localized: "Contexto actual", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Historial", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
-    var symbol: String { self == .current ? "doc.text" : "clock.arrow.circlepath" }
+    var title: String {
+        switch self {
+        case .current: String(localized: "Contexto actual", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .history: String(localized: "Historial", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .people: String(localized: "Personas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .current: "doc.text"
+        case .history: "clock.arrow.circlepath"
+        case .people: "person.3"
+        }
+    }
+}
+
+private struct OrganizationPeopleDirectory: View {
+    @EnvironmentObject private var model: AppModel
+    let organization: MeetingOrganization
+    let project: MeetingProject?
+    @State private var personBeingEdited: OrganizationPerson?
+    @State private var isCreatingPerson = false
+    @State private var isAddingField = false
+
+    private var directory: OrganizationDirectory? { model.organizationDirectories[organization.id] ?? OrganizationDirectory(id: organization.id) }
+
+    private var people: [OrganizationPerson] { directory?.people ?? [] }
+    @State private var showingChart = true
+    private var visiblePeople: [OrganizationPerson] {
+        guard let project else { return people }
+        return people.filter { person in
+            (person.projectIDs ?? []).contains(project.id) || sessions(for: person).contains { ($0.projectID ?? MeetingProject.defaultID) == project.id }
+        }
+    }
+
+    private var orderedPeople: [(person: OrganizationPerson, depth: Int)] {
+        let byManager = Dictionary(grouping: visiblePeople) { $0.managerID }
+        var result: [(OrganizationPerson, Int)] = []
+        var visited = Set<UUID>()
+        func append(_ person: OrganizationPerson, depth: Int) {
+            guard visited.insert(person.id).inserted else { return }
+            result.append((person, depth))
+            for child in (byManager[person.id] ?? []).sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
+                append(child, depth: depth + 1)
+            }
+        }
+        for root in (byManager[nil] ?? []).sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
+            append(root, depth: 0)
+        }
+        for orphan in visiblePeople.sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) where !visited.contains(orphan.id) {
+            append(orphan, depth: 0)
+        }
+        return result
+    }
+
+    private func sessions(for person: OrganizationPerson) -> [MeetingSession] {
+        let projectIDs = Set(model.projects.filter { $0.organizationID == organization.id }.map(\.id))
+        return model.sessions.filter { session in
+            guard projectIDs.contains(session.projectID ?? MeetingProject.defaultID) else { return false }
+            let links = model.participantLinks(for: session)
+            if links.values.contains(person.id) { return true }
+            return session.participants.contains { participant in
+                participant.compare(person.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                    && !links.keys.contains { $0.compare(participant, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            }
+        }.sorted { $0.startedAt > $1.startedAt }
+    }
+
+    var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if project == nil {
+                        HStack(alignment: .top, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(localized: "ORGANIZACIÓN", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                    .font(.caption.weight(.semibold)).tracking(0.7).foregroundStyle(.secondary)
+                                Text(organization.name).font(.title2.bold()).lineLimit(2)
+                            }
+                            Spacer(minLength: 8)
+                            shareOrganizationButton
+                        }
+                    }
+                    HStack(spacing: 10) {
+                    Picker(String(localized: "Vista", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $showingChart) {
+                        Text(String(localized: "Organigrama", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(true)
+                        Text(String(localized: "Lista", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(false)
+                    }.pickerStyle(.segmented).fixedSize()
+                    Spacer(minLength: 4)
+                    if project != nil { shareOrganizationButton }
+                    if model.cloudOrganizations.contains(where: { $0.organizationID == organization.id }) {
+                        Button {
+                            Task { await model.syncCloudOrganization(organization.id, showConflict: true) }
+                        } label: {
+                            if model.cloudBusy.contains(organization.id) { ProgressView().controlSize(.small) }
+                            else { Image(systemName: "arrow.triangle.2.circlepath") }
+                        }
+                        .help(String(localized: "Sincronizar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .accessibilityLabel(String(localized: "Sincronizar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .disabled(model.cloudBusy.contains(organization.id))
+                    }
+                    Button { isAddingField = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .help(String(localized: "Agregar campo personalizado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .accessibilityLabel(String(localized: "Agregar campo personalizado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    if !visiblePeople.isEmpty {
+                        Button(String(localized: "Agregar persona", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "plus") { isCreatingPerson = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    }
+                    if model.cloudOrganizations.contains(where: { $0.organizationID == organization.id }), model.cloudSyncIssues[organization.id] == nil {
+                        Label(model.cloudBusy.contains(organization.id) ? String(localized: "Sincronizando…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Organización compartida", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "icloud")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 18)
+                Divider()
+                if let issue = model.cloudSyncIssues[organization.id] {
+                    Label(issue, systemImage: "exclamationmark.icloud")
+                        .font(.caption).foregroundStyle(.orange).padding(.horizontal, 18)
+                }
+                if visiblePeople.isEmpty {
+                    ContentUnavailableView {
+                        Label(String(localized: "Aún no hay personas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.3")
+                    } description: {
+                        Text(String(localized: "Agrega una persona o vincula participantes desde una sesión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    } actions: {
+                        Button(String(localized: "Agregar persona", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "plus") { isCreatingPerson = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if showingChart {
+                    ScrollView([.horizontal, .vertical]) {
+                        VStack(alignment: .leading, spacing: 24) {
+                            ForEach(visibleRoots) { person in
+                                tree(person, visited: [])
+                            }
+                        }
+                        .padding(24)
+                    }
+                } else {
+                    List(orderedPeople, id: \.person.id) { row in
+                        HStack(spacing: 12) {
+                            Button { personBeingEdited = row.person } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "person.crop.circle.fill").font(.title2).foregroundStyle(QuipuStyle.accent)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(row.person.name).fontWeight(.semibold)
+                                        Text([row.person.role, row.person.department].filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.leading, CGFloat(row.depth) * 25)
+                            Text(String(localized: "\(sessions(for: row.person).count) sesiones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let url = linkedInURL(row.person.linkedinURL) {
+                                Link(destination: url) { Label("LinkedIn", systemImage: "arrow.up.right.square").labelStyle(.iconOnly) }
+                                    .help(row.person.linkedinURL)
+                            }
+                        }
+                    }
+                    .listStyle(.inset)
+                }
+            }
+            .sheet(isPresented: $isCreatingPerson) {
+                OrganizationPersonEditor(organizationID: organization.id, person: nil, people: people, projects: model.projects.filter { $0.organizationID == organization.id }, initialProjectID: project?.id, fields: directory?.customFields ?? []) { model.savePerson($0, in: organization.id) }
+            }
+            .sheet(item: $personBeingEdited) { person in
+                OrganizationPersonEditor(organizationID: organization.id, person: person, people: people, projects: model.projects.filter { $0.organizationID == organization.id }, initialProjectID: nil, fields: directory?.customFields ?? []) { model.savePerson($0, in: organization.id) }
+            }
+            .sheet(isPresented: $isAddingField) {
+                CustomPersonFieldSheet { model.addCustomPersonField($0, to: organization.id) }
+            }
+    }
+
+    private var shareOrganizationButton: some View {
+        Button {
+            Task { await model.shareOrganization(organization.id) }
+        } label: {
+            Label(model.cloudOrganizations.contains(where: { $0.organizationID == organization.id }) ? String(localized: "Compartida", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(localized: "Compartir", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.badge.plus")
+        }
+        .help(String(localized: "Compartir o administrar el acceso a la organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+        .accessibilityIdentifier("shareOrganizationButton")
+        .disabled(model.cloudBusy.contains(organization.id))
+    }
+
+    private var visibleRoots: [OrganizationPerson] {
+        let ids = Set(visiblePeople.map(\.id))
+        return visiblePeople.filter { $0.managerID == nil || !ids.contains($0.managerID!) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func tree(_ person: OrganizationPerson, visited: Set<UUID>) -> AnyView {
+        let children = visiblePeople.filter { $0.managerID == person.id && !visited.contains($0.id) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return AnyView(HStack(alignment: .center, spacing: 0) {
+            Button { personBeingEdited = person } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "person.crop.circle.fill").font(.title2).foregroundStyle(QuipuStyle.accent)
+                        Text(person.name).font(.headline).lineLimit(2)
+                    }
+                    if !person.role.isEmpty { Text(person.role).font(.callout) }
+                    if !person.department.isEmpty { Text(person.department).font(.caption).foregroundStyle(.secondary) }
+                    let count = sessions(for: person).count
+                    if count > 0 {
+                        Label(String(localized: "\(count) reuniones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "calendar")
+                            .font(.caption2).foregroundStyle(.secondary).padding(.top, 3)
+                    }
+                }
+                .frame(width: 175, alignment: .leading)
+                .frame(minHeight: 56, alignment: .leading)
+                .padding(12)
+                .background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(QuipuStyle.accent.opacity(0.3)))
+            }.buttonStyle(.plain)
+            if !children.isEmpty {
+                Rectangle().fill(QuipuStyle.accent.opacity(0.5)).frame(width: 22, height: 1)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(children) { child in
+                        HStack(spacing: 0) {
+                            Rectangle().fill(QuipuStyle.accent.opacity(0.5)).frame(width: 22, height: 1)
+                            tree(child, visited: visited.union([person.id]))
+                        }
+                    }
+                }
+                .overlay(alignment: .leading) {
+                    if children.count > 1 {
+                        Rectangle().fill(QuipuStyle.accent.opacity(0.5)).frame(width: 1)
+                            .padding(.vertical, 35)
+                    }
+                }
+            }
+        })
+    }
+
+    private func linkedInURL(_ rawValue: String) -> URL? {
+        guard !rawValue.isEmpty else { return nil }
+        let candidate = rawValue.contains("://") ? rawValue : "https://\(rawValue)"
+        guard let url = URL(string: candidate), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil else { return nil }
+        return url
+    }
+}
+
+private struct OrganizationPersonEditor: View {
+    let organizationID: UUID
+    let people: [OrganizationPerson]
+    let projects: [MeetingProject]
+    let fields: [PersonCustomField]
+    let isNew: Bool
+    let savePerson: (OrganizationPerson) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var person: OrganizationPerson
+
+    private var eligibleManagers: [OrganizationPerson] {
+        people.filter { candidate in
+            candidate.id != person.id && !managerChainContains(candidate, targetID: person.id, visited: [])
+        }
+    }
+
+    private func managerChainContains(_ candidate: OrganizationPerson, targetID: UUID, visited: Set<UUID>) -> Bool {
+        if candidate.id == targetID { return true }
+        guard !visited.contains(candidate.id), let managerID = candidate.managerID,
+              let manager = people.first(where: { $0.id == managerID }) else { return false }
+        return managerChainContains(manager, targetID: targetID, visited: visited.union([candidate.id]))
+    }
+
+    init(organizationID: UUID, person: OrganizationPerson?, people: [OrganizationPerson], projects: [MeetingProject], initialProjectID: UUID?, fields: [PersonCustomField], savePerson: @escaping (OrganizationPerson) -> Void) {
+        self.organizationID = organizationID
+        self.people = people
+        self.projects = projects
+        self.fields = fields
+        self.isNew = person == nil
+        self.savePerson = savePerson
+        _person = State(initialValue: person ?? OrganizationPerson(name: "", projectIDs: initialProjectID.map { [$0] }))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(String(localized: isNew ? "Nueva persona" : "Perfil de persona", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Form {
+                TextField(String(localized: "Nombre", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $person.name)
+                TextField(String(localized: "Cargo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $person.role)
+                TextField(String(localized: "Área o departamento", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $person.department)
+                TextField(String(localized: "Correo electrónico", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: Binding(get: { person.email ?? "" }, set: { person.email = $0.isEmpty ? nil : $0 }))
+                TextField("LinkedIn URL", text: $person.linkedinURL)
+                if !projects.isEmpty {
+                    Section(String(localized: "Proyectos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                        ForEach(projects) { project in
+                            Toggle(project.name, isOn: Binding(get: { (person.projectIDs ?? []).contains(project.id) }, set: { enabled in
+                                var ids = person.projectIDs ?? []
+                                ids.removeAll { $0 == project.id }
+                                if enabled { ids.append(project.id) }
+                                person.projectIDs = ids
+                            }))
+                        }
+                    }
+                }
+                Picker(String(localized: "Reporta a", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $person.managerID) {
+                    Text(String(localized: "Sin relación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(Optional<UUID>.none)
+                    ForEach(eligibleManagers) { candidate in
+                        Text(candidate.name).tag(Optional(candidate.id))
+                    }
+                }
+                ForEach(fields) { field in
+                    TextField(field.name, text: Binding(get: { person.customValues[field.id, default: ""] }, set: { person.customValues[field.id] = $0 }))
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(String(localized: "Notas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    TextEditor(text: $person.notes).frame(minHeight: 70)
+                }
+            }
+            HStack {
+                Spacer()
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                    savePerson(person)
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(person.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 510, height: 600)
+    }
+}
+
+private struct CustomPersonFieldSheet: View {
+    let save: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(String(localized: "Agregar campo personalizado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "El campo aparecerá en todos los perfiles de esta organización.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
+            TextField(String(localized: "Nombre del campo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $name)
+            HStack {
+                Spacer()
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Agregar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { save(name); dismiss() }
+                    .buttonStyle(.borderedProminent).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(22).frame(width: 420)
+    }
 }
 
 private struct ProjectContextDocumentView: View {
@@ -741,7 +1169,7 @@ private struct NewProjectSheet: View {
     let create: (String, String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var clientName = ""
+    @State private var organizationName = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -750,7 +1178,7 @@ private struct NewProjectSheet: View {
                 .foregroundStyle(.secondary)
             TextField(String(localized: "Nombre del proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $name)
                 .onSubmit(save)
-            TextField(String(localized: "Cliente (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $clientName)
+            TextField(String(localized: "Organización (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $organizationName)
                 .onSubmit(save)
             HStack {
                 Spacer()
@@ -766,23 +1194,25 @@ private struct NewProjectSheet: View {
 
     private func save() {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        create(name, clientName)
+        create(name, organizationName)
         dismiss()
     }
 }
 
 private struct EditProjectSheet: View {
     let project: MeetingProject
+    let organizations: [MeetingOrganization]
     let saveProject: (String, String?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    @State private var clientName: String
+    @State private var organizationName: String
 
-    init(project: MeetingProject, saveProject: @escaping (String, String?) -> Void) {
+    init(project: MeetingProject, organizationName: String, organizations: [MeetingOrganization], saveProject: @escaping (String, String?) -> Void) {
         self.project = project
+        self.organizations = organizations
         self.saveProject = saveProject
         _name = State(initialValue: project.name)
-        _clientName = State(initialValue: project.clientName ?? "")
+        _organizationName = State(initialValue: organizationName)
     }
 
     var body: some View {
@@ -790,8 +1220,26 @@ private struct EditProjectSheet: View {
             Text(String(localized: "Editar proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
             TextField(String(localized: "Nombre del proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $name)
                 .onSubmit(save)
-            TextField(String(localized: "Cliente (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $clientName)
-                .onSubmit(save)
+            HStack {
+                TextField(String(localized: "Organización (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $organizationName)
+                    .onSubmit(save)
+                if !organizations.isEmpty {
+                    Menu {
+                        Button(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { organizationName = "" }
+                        Divider()
+                        ForEach(organizations.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { organization in
+                            Button(organization.name) { organizationName = organization.name }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help(String(localized: "Elegir una organización existente", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                }
+            }
+            Text(String(localized: "Elige una organización existente o escribe un nombre nuevo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
                 Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) { dismiss() }
@@ -806,7 +1254,7 @@ private struct EditProjectSheet: View {
 
     private func save() {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        saveProject(name, clientName)
+        saveProject(name, organizationName)
         dismiss()
     }
 }

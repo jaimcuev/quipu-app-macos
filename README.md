@@ -16,7 +16,7 @@ A native meeting recorder for Mac with local transcription, optional live captio
 | Choose per meeting | Override the final provider, recognition language, live provider, and finalization behavior for one recording without changing your defaults. |
 | Refine transcripts | Edit individual segments with undo/redo, search, filter by speaker, rename speakers, and optionally identify separate voices with local pyannote. |
 | Generate reports | Use Codex, Claude, IBM Bob, or a custom CLI. Define templates with their own text/list sections, generate up to three reports concurrently, and keep previous report versions. |
-| Organize work | Group meetings into projects with optional client names. Maintain a living project context with configurable sections, source meetings, and version history. |
+| Organize work | Group meetings into projects and optional organizations. Maintain a living project context, manage people and reporting relationships, and optionally share an organization's directory through iCloud. |
 | Import and combine | Import existing audio or merge two recordings into a new session while keeping the originals. |
 | Export | Save reports as Markdown, transcripts as text, and subtitles as SRT; copy content or print/save reports as PDF. |
 | Record on iPhone/iPad | Record the microphone, including with the screen locked, and transfer completed recordings to your Mac through an iCloud inbox. |
@@ -94,6 +94,8 @@ Choose a default provider in **Settings → Generative AI**, or override it when
 Generate multiple templates from one transcript without transcribing again. Each report records its actual engine and template snapshot. Regenerating a report preserves its previous version; the report view groups versions by template. Provider failures leave existing transcripts and reports available for retry.
 
 Projects can include a client name and configurable context sections. A project's living context synthesizes its transcribed meetings, records its source sessions, and keeps previous context versions. You can refresh it manually; processing a new meeting refreshes an existing project context. It is generated from original transcripts rather than repeatedly summarizing earlier summaries.
+
+Organizations group projects and provide a directory of people with roles, email addresses, LinkedIn links, custom fields, and reporting relationships. Participants can be linked to profiles from a meeting. An organization can optionally be shared through iCloud; its directory, project names, profile fields, and relationships are shared, while recordings, transcripts, reports, project context, and links to local meetings remain on the device. Collaboration requires an iCloud account and is currently experimental: two-account sharing, revocation, offline recovery, and conflict handling still need end-to-end verification. See [Cloud sharing](Quipu/Services/CLOUD_SHARING.md) for setup and current limitations.
 
 New built-in templates, report headings, project context sections, and report prompts use English. A custom template can explicitly request another output language. Existing user-authored templates, transcripts, reports, and project names are preserved.
 

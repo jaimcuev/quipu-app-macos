@@ -1,0 +1,132 @@
+import AppKit
+import CloudKit
+import SwiftUI
+
+struct CloudSharePresentation: Identifiable {
+    let id = UUID()
+    let share: CKShare
+    let container: CKContainer
+}
+
+struct CloudConflictPresentation: Identifiable {
+    let id = UUID()
+    let organizationID: UUID
+    let local: SharedOrganizationSnapshot
+    let remote: SharedOrganizationSnapshot
+    let paths: [String]
+}
+
+struct CloudConflictView: View {
+    let conflict: CloudConflictPresentation
+    let resolve: (Bool) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var choice: Bool?
+
+    private func formatted(_ snapshot: SharedOrganizationSnapshot) -> String {
+        let projects = Dictionary(snapshot.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let people = Dictionary(snapshot.directory.people.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let fields = Dictionary(snapshot.directory.customFields.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        var sections = ["Organización: \(snapshot.organization.name)"]
+        let projectNames = snapshot.projects.map(\.name).sorted().joined(separator: ", ")
+        sections.append("Proyectos: \(projectNames.isEmpty ? "Sin proyectos" : projectNames)")
+        let fieldNames = snapshot.directory.customFields.map(\.name).sorted().joined(separator: ", ")
+        sections.append("Campos personalizados: \(fieldNames.isEmpty ? "Ninguno" : fieldNames)")
+        for person in snapshot.directory.people.sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
+            var lines = [person.name]
+            if !person.role.isEmpty { lines.append("Cargo: \(person.role)") }
+            if !person.department.isEmpty { lines.append("Área: \(person.department)") }
+            if let email = person.email, !email.isEmpty { lines.append("Correo: \(email)") }
+            if !person.linkedinURL.isEmpty { lines.append("LinkedIn: \(person.linkedinURL)") }
+            if let managerID = person.managerID { lines.append("Reporta a: \(people[managerID] ?? "Persona no disponible")") }
+            let personProjects = (person.projectIDs ?? []).map { projects[$0] ?? "Proyecto no disponible" }.sorted()
+            if !personProjects.isEmpty { lines.append("Proyectos: \(personProjects.joined(separator: ", "))") }
+            for (id, value) in person.customValues.sorted(by: { $0.key.uuidString < $1.key.uuidString }) where !value.isEmpty {
+                lines.append("\(fields[id] ?? "Campo no disponible"): \(value)")
+            }
+            if !person.notes.isEmpty { lines.append("Notas: \(person.notes)") }
+            sections.append(lines.joined(separator: "\n"))
+        }
+        return sections.joined(separator: "\n\n")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Revisar cambios simultáneos").font(.title2.bold())
+            Text("Elige una versión completa. La otra versión será reemplazada; revisa ambos lados antes de continuar.").foregroundStyle(.secondary)
+            Label("Hay cambios en los mismos datos. Compara ambas versiones antes de elegir.", systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(.orange)
+            HStack(alignment: .top) {
+                column("Esta Mac", text: formatted(conflict.local))
+                column("Compartida en iCloud", text: formatted(conflict.remote))
+            }
+            HStack {
+                Button("Ahora no") { dismiss() }
+                Spacer()
+                Button("Conservar la compartida") { choice = false }
+                Button("Conservar la de esta Mac") { choice = true }.buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24).frame(width: 850, height: 540)
+        .confirmationDialog("¿Reemplazar la otra versión completa?", isPresented: Binding(get: { choice != nil }, set: { if !$0 { choice = nil } })) {
+            Button("Reemplazar versión", role: .destructive) {
+                guard let choice else { return }
+                resolve(choice)
+                dismiss()
+            }
+            Button("Cancelar", role: .cancel) { choice = nil }
+        } message: { Text("Esta acción reemplazará todos los datos compartidos de la otra versión.") }
+    }
+
+    private func column(_ title: String, text: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(.headline)
+            ScrollView { Text(text).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                .padding(10).background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 8))
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct CloudOrganizationShareView: View {
+    let presentation: CloudSharePresentation
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Compartir organización").font(.title2.bold())
+            Text("Las personas invitadas podrán ver los perfiles, proyectos y relaciones de esta organización. Las reuniones permanecen en cada Mac.")
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cerrar") { dismiss() }
+                CloudSharingButton(presentation: presentation).frame(width: 165, height: 28)
+            }
+        }.padding(24).frame(width: 480)
+    }
+}
+
+private struct CloudSharingButton: NSViewRepresentable {
+    let presentation: CloudSharePresentation
+    func makeCoordinator() -> Coordinator { Coordinator(presentation: presentation) }
+    func makeNSView(context: Context) -> NSButton {
+        let button = NSButton(title: "Invitar o administrar…", target: context.coordinator, action: #selector(Coordinator.share(_:)))
+        button.bezelStyle = .rounded
+        return button
+    }
+    func updateNSView(_ view: NSButton, context: Context) { context.coordinator.presentation = presentation }
+
+    final class Coordinator: NSObject, NSCloudSharingServiceDelegate {
+        var presentation: CloudSharePresentation
+        private var service: NSSharingService?
+        init(presentation: CloudSharePresentation) { self.presentation = presentation }
+        @objc func share(_ sender: NSButton) {
+            let provider = NSItemProvider()
+            provider.registerCloudKitShare(presentation.share, container: presentation.container)
+            guard let sharing = NSSharingService(named: .cloudSharing) else { return }
+            sharing.delegate = self
+            service = sharing
+            sharing.perform(withItems: [provider])
+        }
+        func options(for cloudKitSharingService: NSSharingService, shareProvider: NSItemProvider) -> NSSharingService.CloudKitOptions {
+            [.allowPrivate, .allowReadWrite, .allowReadOnly]
+        }
+    }
+}

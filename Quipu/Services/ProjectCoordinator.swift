@@ -21,13 +21,35 @@ struct ProjectCoordinator {
     }
 
     let store: ProjectStore
+    var organizationStore: OrganizationStore = OrganizationStore()
 
+    /// Compatibility for callers and project files from before organizations were explicit.
     func create(name: String, clientName: String?, projects: [MeetingProject]) throws -> (projects: [MeetingProject], selectedID: UUID)? {
+        let result = try create(name: name, organizationName: nil, projects: projects)
+        guard let result, let clientName else { return result }
+        let value = clientName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, let index = result.projects.firstIndex(where: { $0.id == result.selectedID }) else { return result }
+        var updated = result.projects
+        updated[index].clientName = value
+        try store.persist(updated)
+        return (updated, result.selectedID)
+    }
+
+    func update(_ project: MeetingProject, name: String, clientName: String?, projects: [MeetingProject]) throws -> [MeetingProject]? {
+        guard var updated = try update(project, name: name, organizationName: nil, projects: projects),
+              let index = updated.firstIndex(where: { $0.id == project.id }) else { return nil }
+        let value = clientName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated[index].clientName = value?.isEmpty == false ? value : nil
+        try store.persist(updated)
+        return updated
+    }
+
+    func create(name: String, organizationName: String?, projects: [MeetingProject]) throws -> (projects: [MeetingProject], selectedID: UUID)? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         guard !projects.contains(where: { $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else { throw Failure.duplicateName }
-        let client = clientName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let project = MeetingProject(name: name, clientName: client?.isEmpty == false ? client : nil)
+        let organizationID = try resolveOrganization(organizationName)
+        let project = MeetingProject(name: name, organizationID: organizationID)
         var updated = projects + [project]
         updated.sort { lhs, rhs in
             if lhs.isDefault { return true }
@@ -38,18 +60,32 @@ struct ProjectCoordinator {
         return (updated, project.id)
     }
 
-    func update(_ project: MeetingProject, name: String, clientName: String?, projects: [MeetingProject]) throws -> [MeetingProject]? {
+    func update(_ project: MeetingProject, name: String, organizationName: String?, projects: [MeetingProject]) throws -> [MeetingProject]? {
         guard !project.isDefault else { return nil }
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Failure.emptyName }
         guard !projects.contains(where: { $0.id != project.id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else { throw Failure.duplicateName }
         guard let index = projects.firstIndex(where: { $0.id == project.id }) else { return nil }
-        let client = clientName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let organizationID = try resolveOrganization(organizationName)
         var updated = projects
         updated[index].name = name
-        updated[index].clientName = client?.isEmpty == false ? client : nil
+        updated[index].organizationID = organizationID
+        updated[index].clientName = nil
         do { try store.persist(updated) } catch { throw Failure.update(error.localizedDescription) }
         return updated
+    }
+
+    private func resolveOrganization(_ name: String?) throws -> UUID? {
+        let normalized = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !normalized.isEmpty else { return nil }
+        var organizations = organizationStore.load()
+        if let existing = organizations.first(where: {
+            $0.name.compare(normalized, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }) { return existing.id }
+        let organization = MeetingOrganization(name: normalized)
+        organizations.append(organization)
+        try organizationStore.persist(organizations)
+        return organization.id
     }
 
     func updateSections(_ sections: [ReportSectionSpec], for project: MeetingProject, projects: [MeetingProject]) throws -> [MeetingProject]? {

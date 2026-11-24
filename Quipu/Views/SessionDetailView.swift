@@ -11,6 +11,7 @@ struct SessionDetailView: View {
     @State private var showingRenameSheet = false
     @State private var showingMergePicker = false
     @State private var showingSourcePicker = false
+    @State private var showingParticipantsEditor = false
 
     enum DetailTab: String, CaseIterable {
         case report = "Reportes"
@@ -174,6 +175,10 @@ struct SessionDetailView: View {
                 Menu {
                     Button(String(localized: "Abrir carpeta", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { model.openFolder(session) }
 
+                    Button(String(localized: "Editar participantes…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "person.2") {
+                        showingParticipantsEditor = true
+                    }
+
                     Button(String(localized: "Editar título…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { showingRenameSheet = true }
                         .disabled(model.isBusy)
                     Button(String(localized: "Unir con otra grabación…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "rectangle.2.swap") {
@@ -220,6 +225,18 @@ struct SessionDetailView: View {
         .sheet(isPresented: $showingSpeakerManager) {
             SpeakerManagerSheet(speakers: speakerChoices) { mapping in
                 await model.renameSpeakers(in: session, mapping: mapping)
+            }
+        }
+        .sheet(isPresented: $showingParticipantsEditor) {
+            let organizationID = model.project(for: session).organizationID
+            SessionParticipantsSheet(
+                session: session,
+                people: organizationID.map { model.people(in: $0) } ?? [],
+                initialLinks: model.participantLinks(for: session),
+                hasOrganization: organizationID != nil,
+                createPerson: { name in organizationID.flatMap { model.createPerson(named: name, in: $0) } }
+            ) { names, links in
+                await model.updateParticipants(session, names: names, personIDsByName: links)
             }
         }
         .sheet(isPresented: $showingReportPicker) {
@@ -1573,5 +1590,109 @@ private struct SpeakerManagerSheet: View {
         }
         .padding(24)
         .frame(width: 420)
+    }
+}
+
+private struct SessionParticipantsSheet: View {
+    let session: MeetingSession
+    let people: [OrganizationPerson]
+    let initialLinks: [String: UUID]
+    let hasOrganization: Bool
+    let createPerson: (String) -> UUID?
+    let saveParticipants: ([String], [String: UUID]) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var participants: [ParticipantDraft]
+    @State private var availablePeople: [OrganizationPerson]
+
+    private struct ParticipantDraft: Identifiable {
+        var id = UUID()
+        var name: String
+        var personID: UUID?
+    }
+
+    init(session: MeetingSession, people: [OrganizationPerson], initialLinks: [String: UUID], hasOrganization: Bool, createPerson: @escaping (String) -> UUID?, saveParticipants: @escaping ([String], [String: UUID]) async -> Void) {
+        self.session = session
+        self.people = people
+        self.initialLinks = initialLinks
+        self.hasOrganization = hasOrganization
+        self.createPerson = createPerson
+        self.saveParticipants = saveParticipants
+        _participants = State(initialValue: session.participants.map { name in
+            ParticipantDraft(name: name, personID: initialLinks.first(where: { $0.key.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame })?.value)
+        })
+        _availablePeople = State(initialValue: people)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(String(localized: "Participantes de la sesión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.title2.bold())
+            Text(String(localized: "Registra quién participó y vincula cada nombre con su perfil. Estas asociaciones quedan en esta Mac.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .foregroundStyle(.secondary)
+            if !hasOrganization {
+                Label(String(localized: "Asocia el proyecto a una organización para vincular perfiles.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "building.2")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            List {
+                ForEach($participants) { $participant in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            TextField(String(localized: "Nombre del participante", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $participant.name)
+                            if participant.personID == nil && !participant.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                Button(String(localized: "Crear perfil", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                                    if let personID = createPerson(participant.name) {
+                                        participant.personID = personID
+                                        if !availablePeople.contains(where: { $0.id == personID }) {
+                                            availablePeople.append(OrganizationPerson(id: personID, name: participant.name))
+                                        }
+                                    }
+                                }
+                                .disabled(!hasOrganization)
+                            }
+                            Button {
+                                participants.removeAll { $0.id == participant.id }
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .help(String(localized: "Quitar participante", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .accessibilityLabel(String(localized: "Quitar participante", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        }
+                        Picker(String(localized: "Vincular con perfil", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), selection: $participant.personID) {
+                            Text(String(localized: "Sin vincular", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(Optional<UUID>.none)
+                            ForEach(availablePeople) { person in
+                                Text([person.name, person.email ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).tag(Optional(person.id))
+                            }
+                        }
+                        .disabled(availablePeople.isEmpty)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .onDelete { participants.remove(atOffsets: $0) }
+            }
+            Button(String(localized: "Agregar participante", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "plus") {
+                participants.append(ParticipantDraft(name: "", personID: nil))
+            }
+            HStack {
+                Spacer()
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                    let names = participants.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                    var links: [String: UUID] = [:]
+                    for participant in participants {
+                        let name = participant.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !name.isEmpty, let personID = participant.personID { links[name] = personID }
+                    }
+                    Task {
+                        await saveParticipants(names, links)
+                        dismiss()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(24)
+        .frame(width: 560, height: 560)
     }
 }
