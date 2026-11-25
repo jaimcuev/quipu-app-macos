@@ -37,6 +37,85 @@ final class QuipuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["shareOrganizationButton"].waitForExistence(timeout: 5))
     }
     @MainActor
+    func testRenamingOrganizationPersists() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIRename-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let organizationID = UUID().uuidString
+        try JSONSerialization.data(withJSONObject: [["id": organizationID, "name": "Original Organization"]])
+            .write(to: root.appendingPathComponent("organizations.json"))
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchArguments += ["-interfaceLanguage", "en"]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let original = app.staticTexts["Original Organization"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: 15))
+        original.click()
+        let rename = app.buttons["renameOrganizationButton"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        rename.click()
+        let name = app.textFields["Organization name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeKey("a", modifierFlags: .command)
+        name.typeText("Renamed Organization")
+        app.buttons["Save"].click()
+        XCTAssertTrue(app.staticTexts["Renamed Organization"].firstMatch.waitForExistence(timeout: 5))
+        let data = try Data(contentsOf: root.appendingPathComponent("organizations.json"))
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("Renamed Organization"))
+    }
+
+    @MainActor
+    func testJoinReviewShowsBothProfilesAndRequiresConflictResolution() throws {
+        let token = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIJoin-\(token)")
+        let suite = "com.morph.Quipu.UITests.\(token)"
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let organizationID = UUID().uuidString
+        let personID = UUID().uuidString
+        try JSONSerialization.data(withJSONObject: [["id": organizationID, "name": "BCP"]])
+            .write(to: root.appendingPathComponent("organizations.json"))
+        let person: [String: Any] = ["id": personID, "name": "Ana Example", "role": "Engineer", "department": "", "email": "ana@example.test", "linkedinURL": "", "notes": "", "customValues": []]
+        try JSONSerialization.data(withJSONObject: [["id": organizationID, "people": [person], "customFields": []]])
+            .write(to: root.appendingPathComponent("organization-directories.json"))
+        let app = XCUIApplication()
+        app.launchEnvironment["QUIPU_UI_TEST_ROOT"] = root.path
+        app.launchEnvironment["QUIPU_UI_TEST_DEFAULTS"] = suite
+        app.launchEnvironment["QUIPU_UI_TEST_JOIN"] = "1"
+        app.launchArguments += ["-interfaceLanguage", "en"]
+        defer {
+            app.terminate()
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        }
+        app.launch()
+        let organization = app.popUpButtons["joinOrganizationPicker"]
+        XCTAssertTrue(organization.waitForExistence(timeout: 15))
+        organization.click()
+        app.menuItems["BCP"].click()
+        let personPicker = app.popUpButtons["joinPerson-\(personID)"]
+        XCTAssertTrue(personPicker.waitForExistence(timeout: 5))
+        personPicker.click()
+        let match = app.menuItems.matching(NSPredicate(format: "label CONTAINS %@", "ana@example.test")).firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 5))
+        match.click()
+        let confirm = app.buttons["confirmOrganizationJoin"]
+        XCTAssertFalse(confirm.isEnabled)
+        let localRole = app.radioButtons.matching(NSPredicate(format: "label CONTAINS %@", "Engineer")).firstMatch
+        XCTAssertTrue(localRole.waitForExistence(timeout: 5))
+        localRole.click()
+        XCTAssertTrue(confirm.isEnabled)
+        app.buttons["cancelOrganizationJoin"].click()
+    }
+
+    @MainActor
     func testRecordingSetupAccessibility() throws {
         let token = UUID().uuidString
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuUIAccessibility-\(token)")

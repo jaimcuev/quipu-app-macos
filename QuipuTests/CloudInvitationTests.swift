@@ -51,3 +51,14 @@ struct CloudInvitationTests {
         #expect(try legacy.load() == [old])
     }
 }
+
+extension CloudInvitationTests {
+    @Test func matchingOrganizationIDDoesNotMakeDifferentSharesEquivalent() {
+        let organization = MeetingOrganization(name: "Example")
+        let snapshot = SharedOrganizationSnapshot(organization: organization, projects: [], directory: OrganizationDirectory(id: organization.id))
+        let state = CloudOrganizationState(organizationID: organization.id, recordName: "organization", zoneName: "zone", ownerName: "owner", isSharedDatabase: true, acknowledgedSnapshot: snapshot)
+        #expect(state.identifies(recordName: "organization", zoneName: "zone", ownerName: "owner"))
+        #expect(!state.identifies(recordName: "organization", zoneName: "zone", ownerName: "other"))
+        #expect(!state.identifies(recordName: "organization", zoneName: "other", ownerName: "owner"))
+    }
+}

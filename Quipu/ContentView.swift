@@ -47,6 +47,7 @@ struct ContentView: View {
                 selection: projectSelection,
                 projects: model.projects,
                 organizations: model.organizations,
+                sharedOrganizationIDs: Set(model.cloudOrganizations.map(\.organizationID)),
                 sessions: model.sessions,
                 createProject: { isPresentingNewProject = true },
                 editProject: { projectBeingEdited = $0 }
@@ -186,6 +187,11 @@ struct ContentView: View {
         .sheet(item: $model.cloudShare) { presentation in
             CloudOrganizationShareView(presentation: presentation)
         }
+        .sheet(item: $model.cloudJoin) { presentation in
+            CloudOrganizationJoinView(presentation: presentation) { localID, matches, fieldMatches, preferLocalFields, resolvedFields in
+                Task { await model.completeCloudJoin(presentation, localID: localID, matches: matches, fieldMatches: fieldMatches, preferLocalFields: preferLocalFields, resolvedFields: resolvedFields) }
+            }
+        }
         .sheet(item: $model.cloudConflict) { conflict in
             CloudConflictView(conflict: conflict) { useLocal in
                 Task { await model.resolveCloudConflict(conflict, useLocal: useLocal) }
@@ -197,13 +203,13 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $isPresentingNewProject) {
-            NewProjectSheet { name, organizationName in
-                model.createProject(named: name, organizationName: organizationName)
+            NewProjectSheet(organizations: model.organizations, sharedOrganizationIDs: Set(model.cloudOrganizations.map(\.organizationID))) { name, organizationName, organizationID in
+                model.createProject(named: name, organizationName: organizationName, preferredOrganizationID: organizationID)
             }
         }
         .sheet(item: $projectBeingEdited) { project in
-            EditProjectSheet(project: project, organizationName: model.organization(for: project)?.name ?? project.clientName ?? "", organizations: model.organizations) { name, organizationName in
-                model.updateProject(project, name: name, organizationName: organizationName)
+            EditProjectSheet(project: project, organizationName: model.organization(for: project)?.name ?? project.clientName ?? "", organizations: model.organizations, sharedOrganizationIDs: Set(model.cloudOrganizations.map(\.organizationID))) { name, organizationName, organizationID in
+                model.updateProject(project, name: name, organizationName: organizationName, preferredOrganizationID: organizationID)
             }
         }
         .confirmationDialog(
@@ -227,6 +233,17 @@ struct ContentView: View {
             Text(model.alertMessage ?? "")
         }
         .frame(minWidth: 900, minHeight: 570)
+        .onChange(of: model.organizationToReveal) { _, organizationID in
+            guard let organizationID else { return }
+            Task { @MainActor in
+                selectedOrganizationID = organizationID
+                isShowingProjectWorkspace = false
+                isShowingOrganizationWorkspace = true
+                model.selection = nil
+                model.selectedProjectID = nil
+                model.organizationToReveal = nil
+            }
+        }
         .task(id: model.sessionsRevision) {
             let sessions = model.sessions
             let updated = await Task.detached(priority: .utility) {
@@ -414,6 +431,7 @@ private struct ProjectSidebar: View {
     @Binding var selection: ProjectSidebarSelection?
     let projects: [MeetingProject]
     let organizations: [MeetingOrganization]
+    let sharedOrganizationIDs: Set<UUID>
     let sessions: [MeetingSession]
     let createProject: () -> Void
     let editProject: (MeetingProject) -> Void
@@ -450,8 +468,19 @@ private struct ProjectSidebar: View {
             }
             Section(String(localized: "Organizaciones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
                 ForEach(organizations.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { organization in
-                    Label(organization.name, systemImage: "building.2")
-                        .tag(ProjectSidebarSelection.organization(organization.id))
+                    Label {
+                        HStack {
+                            Text(organization.name)
+                            if organizations.filter({ $0.name.compare(organization.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }).count > 1 {
+                                Text(String(organization.id.uuidString.prefix(8))).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if sharedOrganizationIDs.contains(organization.id) {
+                                Image(systemName: "person.2.fill").foregroundStyle(.secondary)
+                                    .help(String(localized: "Organización compartida", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            }
+                        }
+                    } icon: { Image(systemName: "building.2") }
+                    .tag(ProjectSidebarSelection.organization(organization.id))
                 }
             }
         }
@@ -680,6 +709,8 @@ private struct OrganizationPeopleDirectory: View {
     @State private var personBeingEdited: OrganizationPerson?
     @State private var isCreatingPerson = false
     @State private var isAddingField = false
+    @State private var isRenamingOrganization = false
+    @State private var organizationName = ""
 
     private var directory: OrganizationDirectory? { model.organizationDirectories[organization.id] ?? OrganizationDirectory(id: organization.id) }
 
@@ -736,6 +767,15 @@ private struct OrganizationPeopleDirectory: View {
                                 Text(organization.name).font(.title2.bold()).lineLimit(2)
                             }
                             Spacer(minLength: 8)
+                            Button {
+                                organizationName = organization.name
+                                isRenamingOrganization = true
+                            } label: {
+                                Image(systemName: "pencil")
+                            }
+                            .help(String(localized: "Renombrar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .accessibilityLabel(String(localized: "Renombrar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .accessibilityIdentifier("renameOrganizationButton")
                             shareOrganizationButton
                         }
                     }
@@ -774,6 +814,10 @@ private struct OrganizationPeopleDirectory: View {
                 Divider()
                 if let issue = model.cloudSyncIssues[organization.id] {
                     Label(issue, systemImage: "exclamationmark.icloud")
+                        .font(.caption).foregroundStyle(.orange).padding(.horizontal, 18)
+                }
+                if model.cloudLegacyOrganizations.contains(organization.id) {
+                    Label(String(localized: "Esta organización todavía contiene proyectos compartidos por una versión anterior. El propietario debe actualizar y sincronizar para retirarlos de iCloud.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "exclamationmark.icloud")
                         .font(.caption).foregroundStyle(.orange).padding(.horizontal, 18)
                 }
                 if visiblePeople.isEmpty {
@@ -821,6 +865,13 @@ private struct OrganizationPeopleDirectory: View {
                         }
                     }
                     .listStyle(.inset)
+                }
+            }
+            .alert(String(localized: "Renombrar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isPresented: $isRenamingOrganization) {
+                TextField(String(localized: "Nombre de la organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $organizationName)
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) { }
+                Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                    model.renameOrganization(organization.id, to: organizationName)
                 }
             }
             .sheet(isPresented: $isCreatingPerson) {
@@ -1166,10 +1217,13 @@ private struct ProjectContextSectionsSheet: View {
 }
 
 private struct NewProjectSheet: View {
-    let create: (String, String?) -> Void
+    let organizations: [MeetingOrganization]
+    let sharedOrganizationIDs: Set<UUID>
+    let create: (String, String?, UUID?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var organizationName = ""
+    @State private var selectedOrganizationID: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1178,8 +1232,37 @@ private struct NewProjectSheet: View {
                 .foregroundStyle(.secondary)
             TextField(String(localized: "Nombre del proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $name)
                 .onSubmit(save)
-            TextField(String(localized: "Organización (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $organizationName)
-                .onSubmit(save)
+            HStack {
+                TextField(String(localized: "Organización (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $organizationName)
+                    .onSubmit(save)
+                    .onChange(of: organizationName) { _, value in
+                        if let selectedOrganizationID, organizations.first(where: { $0.id == selectedOrganizationID })?.name != value {
+                            self.selectedOrganizationID = nil
+                        }
+                    }
+                if !organizations.isEmpty {
+                    Menu {
+                        Button(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { organizationName = ""; selectedOrganizationID = nil }
+                        Divider()
+                        ForEach(organizations.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { organization in
+                            Button {
+                                organizationName = organization.name
+                                selectedOrganizationID = organization.id
+                            } label: {
+                                let title = organizations.filter { $0.name.compare(organization.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }.count > 1
+                                    ? "\(organization.name) · \(organization.id.uuidString.prefix(8))" : organization.name
+                                if sharedOrganizationIDs.contains(organization.id) {
+                                    Label(title, systemImage: "person.2.fill")
+                                } else {
+                                    Text(title)
+                                }
+                            }
+                        }
+                    } label: { Image(systemName: "chevron.down.circle") }
+                        .menuStyle(.borderlessButton).fixedSize()
+                        .help(String(localized: "Elegir una organización existente", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                }
+            }
             HStack {
                 Spacer()
                 Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) { dismiss() }
@@ -1194,7 +1277,7 @@ private struct NewProjectSheet: View {
 
     private func save() {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        create(name, organizationName)
+        create(name, organizationName, selectedOrganizationID)
         dismiss()
     }
 }
@@ -1202,17 +1285,21 @@ private struct NewProjectSheet: View {
 private struct EditProjectSheet: View {
     let project: MeetingProject
     let organizations: [MeetingOrganization]
-    let saveProject: (String, String?) -> Void
+    let sharedOrganizationIDs: Set<UUID>
+    let saveProject: (String, String?, UUID?) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var organizationName: String
+    @State private var selectedOrganizationID: UUID?
 
-    init(project: MeetingProject, organizationName: String, organizations: [MeetingOrganization], saveProject: @escaping (String, String?) -> Void) {
+    init(project: MeetingProject, organizationName: String, organizations: [MeetingOrganization], sharedOrganizationIDs: Set<UUID>, saveProject: @escaping (String, String?, UUID?) -> Void) {
         self.project = project
         self.organizations = organizations
+        self.sharedOrganizationIDs = sharedOrganizationIDs
         self.saveProject = saveProject
         _name = State(initialValue: project.name)
         _organizationName = State(initialValue: organizationName)
+        _selectedOrganizationID = State(initialValue: project.organizationID)
     }
 
     var body: some View {
@@ -1223,12 +1310,28 @@ private struct EditProjectSheet: View {
             HStack {
                 TextField(String(localized: "Organización (opcional)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $organizationName)
                     .onSubmit(save)
+                    .onChange(of: organizationName) { _, value in
+                        if let selectedOrganizationID, organizations.first(where: { $0.id == selectedOrganizationID })?.name != value {
+                            self.selectedOrganizationID = nil
+                        }
+                    }
                 if !organizations.isEmpty {
                     Menu {
-                        Button(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { organizationName = "" }
+                        Button(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { organizationName = ""; selectedOrganizationID = nil }
                         Divider()
                         ForEach(organizations.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { organization in
-                            Button(organization.name) { organizationName = organization.name }
+                            Button {
+                                organizationName = organization.name
+                                selectedOrganizationID = organization.id
+                            } label: {
+                                let title = organizations.filter { $0.name.compare(organization.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }.count > 1
+                                    ? "\(organization.name) · \(organization.id.uuidString.prefix(8))" : organization.name
+                                if sharedOrganizationIDs.contains(organization.id) {
+                                    Label(title, systemImage: "person.2.fill")
+                                } else {
+                                    Text(title)
+                                }
+                            }
                         }
                     } label: {
                         Image(systemName: "chevron.down.circle")
@@ -1254,7 +1357,7 @@ private struct EditProjectSheet: View {
 
     private func save() {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        saveProject(name, organizationName)
+        saveProject(name, organizationName, selectedOrganizationID)
         dismiss()
     }
 }

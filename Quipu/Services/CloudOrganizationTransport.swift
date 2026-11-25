@@ -47,6 +47,49 @@ struct CloudOrganizationTransport {
         return savedShare
     }
 
+    /// A versioned envelope prevents older builds from writing project metadata back
+    /// after this device has migrated a shared record.
+    struct Envelope: Codable {
+        let formatVersion: Int
+        let organizationSnapshot: SharedOrganizationSnapshot
+    }
+    static func encodePayload(_ snapshot: SharedOrganizationSnapshot) throws -> Data {
+        let data = try JSONEncoder().encode(Envelope(formatVersion: 2, organizationSnapshot: snapshot.withoutPrivateProjects()))
+        _ = try decodePayload(data)
+        return data
+    }
+    static func decodePayload(_ data: Data) throws -> SharedOrganizationSnapshot {
+        let decoder = JSONDecoder()
+        let decoded: SharedOrganizationSnapshot
+        if let envelope = try? decoder.decode(Envelope.self, from: data) {
+            guard envelope.formatVersion == 2 else { throw Failure.invalidRecord }
+            decoded = envelope.organizationSnapshot
+        } else {
+            decoded = try decoder.decode(SharedOrganizationSnapshot.self, from: data)
+        }
+        let snapshot = decoded.withoutPrivateProjects()
+        let people = snapshot.directory.people
+        guard snapshot.organization.id == snapshot.directory.id else { throw Failure.invalidSnapshot }
+        guard Set(people.map(\.id)).count == people.count,
+              Set(snapshot.directory.customFields.map(\.id)).count == snapshot.directory.customFields.count else {
+            throw Failure.invalidRecord
+        }
+        let byID = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
+        for person in people {
+            var visited = Set<UUID>()
+            var current: UUID? = person.id
+            while let id = current {
+                guard visited.insert(id).inserted, let node = byID[id] else { throw Failure.invalidRecord }
+                current = node.managerID
+            }
+        }
+        return snapshot
+    }
+    static func payloadNeedsMigration(_ data: Data) -> Bool {
+        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data) else { return true }
+        return !envelope.organizationSnapshot.projects.isEmpty || envelope.organizationSnapshot.directory.people.contains { !($0.projectIDs ?? []).isEmpty }
+    }
+
     let container: CKContainer
 
     init(container: CKContainer = CKContainer(identifier: "iCloud.com.morph.Quipu")) {
@@ -56,11 +99,12 @@ struct CloudOrganizationTransport {
     func create(_ snapshot: SharedOrganizationSnapshot) async throws -> (record: CKRecord, share: CKShare) {
         guard try await container.accountStatus() == .available else { throw Failure.unavailable }
         guard snapshot.directory.id == snapshot.organization.id else { throw Failure.invalidSnapshot }
+        let payload = try Self.encodePayload(snapshot)
         let zone = CKRecordZone(zoneName: "organization-\(snapshot.organization.id.uuidString)")
         let database = container.privateCloudDatabase
         _ = try await database.save(zone)
         let record = CKRecord(recordType: "SharedOrganization", recordID: CKRecord.ID(recordName: "organization", zoneID: zone.zoneID))
-        record["payload"] = try JSONEncoder().encode(snapshot) as CKRecordValue
+        record["payload"] = payload as CKRecordValue
         let share = CKShare(rootRecord: record)
         share.publicPermission = .none
         share[CKShare.SystemFieldKey.title] = snapshot.organization.name as CKRecordValue
@@ -76,7 +120,7 @@ struct CloudOrganizationTransport {
         let database = shared ? container.sharedCloudDatabase : container.privateCloudDatabase
         let record = try await database.record(for: id)
         guard let payload = record["payload"] as? Data else { throw Failure.invalidRecord }
-        let snapshot = try JSONDecoder().decode(SharedOrganizationSnapshot.self, from: payload)
+        let snapshot = try Self.decodePayload(payload)
         guard snapshot.organization.id == snapshot.directory.id else { throw Failure.invalidSnapshot }
         return (record, snapshot)
     }
@@ -86,9 +130,9 @@ struct CloudOrganizationTransport {
     func save(_ snapshot: SharedOrganizationSnapshot, basedOn record: CKRecord, shared: Bool) async throws -> CKRecord {
         guard snapshot.organization.id == snapshot.directory.id else { throw Failure.invalidSnapshot }
         guard let currentData = record["payload"] as? Data,
-              let current = try? JSONDecoder().decode(SharedOrganizationSnapshot.self, from: currentData),
+              let current = try? Self.decodePayload(currentData),
               current.organization.id == snapshot.organization.id else { throw Failure.invalidSnapshot }
-        record["payload"] = try JSONEncoder().encode(snapshot) as CKRecordValue
+        record["payload"] = try Self.encodePayload(snapshot) as CKRecordValue
         let database = shared ? container.sharedCloudDatabase : container.privateCloudDatabase
         let result = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .ifServerRecordUnchanged)
         guard let saved = result.saveResults[record.recordID] else { throw Failure.missingResult }

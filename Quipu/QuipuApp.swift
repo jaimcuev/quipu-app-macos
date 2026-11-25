@@ -63,6 +63,17 @@ struct QuipuApp: App {
             .defaultAppStorage(appStorage)
             .task {
                 await model.launch()
+                #if DEBUG
+                if ProcessInfo.processInfo.environment["QUIPU_UI_TEST_JOIN"] == "1",
+                   ProcessInfo.processInfo.environment["QUIPU_UI_TEST_ROOT"] != nil,
+                   let local = model.organizations.first {
+                    let remote = MeetingOrganization(name: local.name)
+                    let person = OrganizationPerson(name: "Ana Example", role: "Director", email: "ana@example.test")
+                    let snapshot = SharedOrganizationSnapshot(organization: remote, projects: [], directory: OrganizationDirectory(id: remote.id, people: [person]))
+                    model.cloudJoin = CloudJoinPresentation(recordID: CKRecord.ID(recordName: "ui-test"), snapshot: snapshot,
+                        candidates: [local], directories: model.organizationDirectories, projects: model.projects)
+                }
+                #endif
                 appDelegate.onShare = { metadata in Task { await model.acceptCloudShare(metadata) } }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(60))

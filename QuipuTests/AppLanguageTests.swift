@@ -72,3 +72,15 @@ struct AppLanguageTests {
         #expect(value == "Audio will be sent to Example AI when you process the recording.")
     }
 }
+
+extension AppLanguageTests {
+    @Test func organizationSharingMessagesAreAvailableInBothLanguages() {
+        let english = AppLanguage.english.resourceBundle
+        let spanish = AppLanguage.spanish.resourceBundle
+        #expect(english.localizedString(forKey: "Vincular organización", value: nil, table: nil) == "Link organization")
+        #expect(spanish.localizedString(forKey: "Vincular organización", value: nil, table: nil) == "Vincular organización")
+        #expect(english.localizedString(forKey: "Mantener separadas", value: nil, table: nil) == "Keep separate")
+        #expect(english.localizedString(forKey: "Priorizar la compartida", value: nil, table: nil) == "Prefer shared values")
+        #expect(english.localizedString(forKey: "Hay varias organizaciones con ese nombre. Elige una en el menú.", value: nil, table: nil) == "Several organizations have that name. Choose one from the menu.")
+    }
+}

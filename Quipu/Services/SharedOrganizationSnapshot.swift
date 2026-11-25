@@ -14,17 +14,20 @@ struct SharedOrganizationSnapshot: Codable, Equatable, Sendable {
 
     init(organization: MeetingOrganization, projects: [MeetingProject], directory: OrganizationDirectory) {
         self.organization = organization
-        self.projects = projects.filter { $0.organizationID == organization.id && !$0.isDefault }
-            .map { Project(id: $0.id, name: $0.name) }
-            .sorted { $0.id.uuidString < $1.id.uuidString }
+        // Projects and their membership are private to each device.
+        self.projects = []
         var canonical = directory
         canonical.people = directory.people.map { person in
             var person = person
-            person.projectIDs = person.projectIDs?.sorted { $0.uuidString < $1.uuidString }
+            person.projectIDs = nil
             return person
         }.sorted { $0.id.uuidString < $1.id.uuidString }
         canonical.customFields.sort { $0.id.uuidString < $1.id.uuidString }
         self.directory = canonical
+    }
+    /// Remove private project metadata from snapshots written by older releases.
+    func withoutPrivateProjects() -> SharedOrganizationSnapshot {
+        SharedOrganizationSnapshot(organization: organization, projects: [], directory: directory)
     }
 }
 
@@ -41,12 +44,13 @@ enum SharedOrganizationMerge {
 
     /// Uses the last acknowledged snapshot as the common base. Concurrent changes to separate
     /// records or fields can be combined; an ambiguous edit is always reported for review.
-    static func merge(base: SharedOrganizationSnapshot, local: SharedOrganizationSnapshot, remote: SharedOrganizationSnapshot) -> Result {
+    static func merge(base: SharedOrganizationSnapshot, local: SharedOrganizationSnapshot, remote: SharedOrganizationSnapshot, preferLocalOnConflict: Bool? = nil) -> Result {
         var conflicts: [SharedOrganizationConflict] = []
         func field<T: Equatable>(_ name: String, _ base: T, _ local: T, _ remote: T) -> T {
             if local == remote { return local }
             if local == base { return remote }
             if remote == base { return local }
+            if let preferLocalOnConflict { return preferLocalOnConflict ? local : remote }
             conflicts.append(SharedOrganizationConflict(path: name))
             return local
         }
@@ -73,6 +77,7 @@ enum SharedOrganizationMerge {
                 if l == b { return r }
                 if r == b { return l }
                 if let b, let l, let r { return mergeExisting(path, b, l, r) }
+                if let preferLocalOnConflict { return preferLocalOnConflict ? l : r }
                 conflicts.append(SharedOrganizationConflict(path: path))
                 return l
             }
@@ -102,7 +107,16 @@ enum SharedOrganizationMerge {
             merged.notes = field("\(path).notes", b.notes, l.notes, r.notes)
             merged.managerID = field("\(path).managerID", b.managerID, l.managerID, r.managerID)
             merged.projectIDs = field("\(path).projectIDs", b.projectIDs, l.projectIDs, r.projectIDs)
-            merged.customValues = field("\(path).customValues", b.customValues, l.customValues, r.customValues)
+            // Each custom field is independent. Concurrent edits to different fields
+            // should combine; edits or deletions of the same field need review.
+            let ids = Set(b.customValues.keys).union(l.customValues.keys).union(r.customValues.keys)
+            var values: [UUID: String] = [:]
+            for id in ids {
+                if let value = field("\(path).customValues.\(id.uuidString)", b.customValues[id], l.customValues[id], r.customValues[id]) {
+                    values[id] = value
+                }
+            }
+            merged.customValues = values
             return merged
         }
         result.directory.customFields = records("customFields", base.directory.customFields, local.directory.customFields, remote.directory.customFields) { path, b, l, r in
@@ -115,8 +129,8 @@ enum SharedOrganizationMerge {
         for person in result.directory.people {
             var seen = Set<UUID>()
             var current: UUID? = person.id
-            while let id = current, let node = peopleByID[id] {
-                guard seen.insert(id).inserted else {
+            while let id = current {
+                guard seen.insert(id).inserted, let node = peopleByID[id] else {
                     conflicts.append(SharedOrganizationConflict(path: "people.\(person.id.uuidString).managerID"))
                     break
                 }
