@@ -60,9 +60,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var organizationDirectories: [UUID: OrganizationDirectory]
     @Published private(set) var cloudOrganizations: [CloudOrganizationState] = []
     @Published private(set) var cloudBusy: Set<UUID> = []
+    private var cloudSyncQueue = CloudOrganizationSyncQueue()
     @Published var cloudShare: CloudSharePresentation?
     @Published var cloudConflict: CloudConflictPresentation?
+    @Published var cloudJoin: CloudJoinPresentation?
+    /// A successful invitation should reveal the resulting organization, whose ID may have changed.
+    @Published var organizationToReveal: UUID?
     @Published private(set) var cloudSyncIssues: [UUID: String] = [:]
+    @Published private(set) var cloudLegacyOrganizations: Set<UUID> = []
     /// `nil` represents the cross-project "Todas las llamadas" view.
     @Published var selectedProjectID: UUID?
     @Published var selection: UUID?
@@ -299,6 +304,23 @@ final class AppModel: ObservableObject {
         organizationDirectories[organizationID]?.customFields ?? []
     }
 
+    func renameOrganization(_ id: UUID, to name: String) {
+        guard canModifyCloudData(), let index = organizations.firstIndex(where: { $0.id == id }) else { return }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, organizations[index].name != name else { return }
+        guard !organizations.contains(where: { $0.id != id && $0.name.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
+            alertMessage = String(localized: "Ya existe una organización con ese nombre.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
+        var updated = organizations
+        updated[index].name = name
+        do {
+            try organizationStore.persist(updated)
+            organizations = updated
+            scheduleCloudSync(id)
+        } catch { alertMessage = error.localizedDescription }
+    }
+
     func savePerson(_ person: OrganizationPerson, in organizationID: UUID) {
         guard canModifyCloudData() else { return }
         var directory = organizationDirectories[organizationID] ?? OrganizationDirectory(id: organizationID)
@@ -349,10 +371,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func createProject(named name: String, organizationName: String? = nil) {
+    func createProject(named name: String, organizationName: String? = nil, preferredOrganizationID: UUID? = nil) {
         guard canModifyCloudData() else { return }
         do {
-            guard let result = try ProjectCoordinator(store: projectStore, organizationStore: organizationStore).create(name: name, organizationName: organizationName, projects: projects) else { return }
+            guard let result = try ProjectCoordinator(store: projectStore, organizationStore: organizationStore).create(name: name, organizationName: organizationName, projects: projects, preferredOrganizationID: preferredOrganizationID) else { return }
             projects = result.projects
             organizations = organizationStore.load()
             selectedProjectID = result.selectedID
@@ -371,18 +393,10 @@ final class AppModel: ObservableObject {
         } catch { alertMessage = error.localizedDescription }
     }
 
-    func updateProject(_ project: MeetingProject, name: String, organizationName: String?) {
+    func updateProject(_ project: MeetingProject, name: String, organizationName: String?, preferredOrganizationID: UUID? = nil) {
         guard canModifyCloudData() else { return }
-        let requestedOrganization = organizationName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if let currentID = project.organizationID,
-           cloudOrganizations.contains(where: { $0.organizationID == currentID }),
-           let currentName = organizations.first(where: { $0.id == currentID })?.name,
-           currentName.compare(requestedOrganization, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame {
-            alertMessage = String(localized: "Aún no se puede cambiar de organización un proyecto compartido. Puedes cambiar su nombre.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-            return
-        }
         do {
-            if let updated = try ProjectCoordinator(store: projectStore, organizationStore: organizationStore).update(project, name: name, organizationName: organizationName, projects: projects) {
+            if let updated = try ProjectCoordinator(store: projectStore, organizationStore: organizationStore).update(project, name: name, organizationName: organizationName, projects: projects, preferredOrganizationID: preferredOrganizationID) {
                 projects = updated
                 organizations = organizationStore.load()
                 if let id = project.organizationID { scheduleCloudSync(id) }
@@ -512,7 +526,7 @@ final class AppModel: ObservableObject {
     private var cloudTransaction: CloudOrganizationTransaction {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? URL.applicationSupportDirectory
         let journal = support.appendingPathComponent("Quipu/cloud-organization-transaction-\(cloudEnvironment.rawValue.lowercased()).json")
-        return CloudOrganizationTransaction(url: journal, organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: cloudStateStore)
+        return CloudOrganizationTransaction(url: journal, organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: cloudStateStore, participantLinks: participantLinkStore)
     }
 
     private var cloudEnvironment: CloudOrganizationStateStore.Environment {
@@ -536,7 +550,7 @@ final class AppModel: ObservableObject {
         do {
             // Finish any transaction from versions that used a single shared state file before
             // switching to environment-specific journals and state files.
-            try CloudOrganizationTransaction(organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: CloudOrganizationStateStore()).recover()
+            try CloudOrganizationTransaction(organizations: organizationStore, projects: projectStore, directories: organizationDirectoryStore, states: CloudOrganizationStateStore(), participantLinks: participantLinkStore).recover()
             try cloudTransaction.recover()
             cloudOrganizations = try cloudStateStore.load()
             projects = projectStore.load()
@@ -589,7 +603,7 @@ final class AppModel: ObservableObject {
         }
         guard !cloudBusy.contains(organizationID) else { return }
         cloudBusy.insert(organizationID)
-        defer { cloudBusy.remove(organizationID) }
+        defer { finishCloudOperation(organizationID) }
         do {
             if var state = cloudOrganizations.first(where: { $0.organizationID == organizationID }) {
                 let id = CKRecord.ID(recordName: state.recordName, zoneID: CKRecordZone.ID(zoneName: state.zoneName, ownerName: state.ownerName))
@@ -607,7 +621,7 @@ final class AppModel: ObservableObject {
                 }
                 if state.environmentVerified == false {
                     let fetched = try await cloudTransport.fetch(id: id, shared: state.isSharedDatabase)
-                    guard fetched.snapshot == state.acknowledgedSnapshot else {
+                    guard fetched.snapshot == state.acknowledgedSnapshot.withoutPrivateProjects() else {
                         guard let local = cloudSnapshot(organizationID) else { return }
                         cloudSyncIssues[organizationID] = String(localized: "La versión de iCloud necesita revisión antes de sincronizar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                         cloudConflict = CloudConflictPresentation(organizationID: organizationID, local: local, remote: fetched.snapshot, paths: ["iCloud"])
@@ -622,7 +636,8 @@ final class AppModel: ObservableObject {
                 }
                 let title = organizations.first(where: { $0.id == organizationID })?.name ?? "Quipu"
                 let share = try await cloudTransport.share(for: record, shared: state.isSharedDatabase, title: title)
-                cloudShare = CloudSharePresentation(share: share, container: cloudTransport.container)
+                let legacy = (record["payload"] as? Data).map(CloudOrganizationTransport.payloadNeedsMigration) ?? false
+                cloudShare = CloudSharePresentation(share: share, container: cloudTransport.container, legacyPayload: legacy)
             } else {
                 try await createCloudOrganizationShare(organizationID)
             }
@@ -640,20 +655,33 @@ final class AppModel: ObservableObject {
     }
 
     func acceptCloudShare(_ metadata: CKShare.Metadata) async {
-        guard cloudAvailable else { alertMessage = "La sincronización de iCloud aún no está disponible."; return }
+        guard cloudAvailable else { alertMessage = String(localized: "La sincronización de iCloud aún no está disponible.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale); return }
         do {
             let received = try await cloudTransport.accept(metadata)
             let snapshot = received.snapshot
-            if cloudOrganizations.contains(where: { $0.organizationID == snapshot.organization.id }) {
+            if let existing = cloudOrganizations.first(where: { $0.organizationID == snapshot.organization.id }) {
+                let recordID = received.record.recordID
+                guard existing.identifies(recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName, ownerName: recordID.zoneID.ownerName) else {
+                    alertMessage = String(localized: "Esta organización ya está vinculada a otro espacio compartido. No se combinaron los accesos ni los datos.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                    return
+                }
                 await syncCloudOrganization(snapshot.organization.id)
                 return
             }
-            guard !organizations.contains(where: { $0.id == snapshot.organization.id }) else {
-                throw CloudOrganizationTransport.Failure.invalidSnapshot
+            // A restored local directory can have the same identity but no CloudKit state.
+            // Review it too; never overwrite its independently edited people automatically.
+            let sameIdentity = organizations.first { $0.id == snapshot.organization.id }
+            let similar = sameIdentity.map { [$0] } ?? organizations.filter {
+                $0.name.compare(snapshot.organization.name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
             }
-            let id = received.record.recordID
-            let state = CloudOrganizationState(organizationID: snapshot.organization.id, recordName: id.recordName, zoneName: id.zoneID.zoneName, ownerName: id.zoneID.ownerName, isSharedDatabase: true, acknowledgedSnapshot: snapshot, environmentVerified: true)
-            try commitCloudSnapshot(snapshot, base: snapshot, state: state)
+            if !similar.isEmpty {
+                let available = similar.filter { local in !cloudOrganizations.contains { $0.organizationID == local.id } }
+                cloudJoin = CloudJoinPresentation(recordID: received.record.recordID, snapshot: snapshot, candidates: available,
+                                                  directories: organizationDirectories, projects: projects)
+                return
+            }
+            try applyIncomingCloudShare(recordID: received.record.recordID, snapshot: snapshot)
+            await syncCloudOrganization(snapshot.organization.id)
         } catch let failure as CloudOrganizationTransport.Failure {
             alertMessage = failure.localizedDescription
         } catch {
@@ -662,47 +690,129 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func applyIncomingCloudShare(recordID: CKRecord.ID, snapshot: SharedOrganizationSnapshot) throws {
+        guard !organizations.contains(where: { $0.id == snapshot.organization.id }),
+              !cloudOrganizations.contains(where: { $0.organizationID == snapshot.organization.id }) else {
+            throw CloudOrganizationTransport.Failure.invalidSnapshot
+        }
+        let state = CloudOrganizationState(organizationID: snapshot.organization.id, recordName: recordID.recordName, zoneName: recordID.zoneID.zoneName, ownerName: recordID.zoneID.ownerName, isSharedDatabase: true, acknowledgedSnapshot: snapshot, environmentVerified: true)
+        try commitCloudSnapshot(snapshot, base: snapshot, state: state)
+        organizationToReveal = snapshot.organization.id
+    }
+
+    func completeCloudJoin(_ presentation: CloudJoinPresentation, localID: UUID?, matches: [UUID: UUID], fieldMatches: [UUID: UUID], preferLocalFields: [UUID: Set<String>], resolvedFields: [UUID: Set<String>]) async {
+        guard canModifyCloudData() else { return }
+        guard cloudAvailable else {
+            alertMessage = String(localized: "La sincronización de iCloud aún no está disponible.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
+        do {
+            let fetched = try await cloudTransport.fetch(id: presentation.recordID, shared: true)
+            guard fetched.snapshot == presentation.snapshot else {
+                alertMessage = String(localized: "La organización compartida cambió durante la revisión. Abre de nuevo la invitación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                return
+            }
+            // Another suspended operation may have failed recovery while this fetch ran.
+            guard canModifyCloudData(), cloudAvailable else { return }
+            guard let localID else {
+                try applyIncomingCloudShare(recordID: presentation.recordID, snapshot: fetched.snapshot)
+                await syncCloudOrganization(fetched.snapshot.organization.id)
+                return
+            }
+            guard presentation.candidates.contains(where: { $0.id == localID }),
+                  !cloudBusy.contains(localID),
+                  !cloudOrganizations.contains(where: { $0.organizationID == localID }),
+                  organizations.first(where: { $0.id == localID }) == presentation.candidates.first(where: { $0.id == localID }),
+                  (localID == presentation.snapshot.organization.id || !organizations.contains(where: { $0.id == presentation.snapshot.organization.id })),
+                  organizationDirectories[localID] == presentation.directories[localID],
+                  projects.filter({ $0.organizationID == localID }) == presentation.projects.filter({ $0.organizationID == localID }) else {
+                alertMessage = String(localized: "Los datos de esta Mac cambiaron durante la revisión. Abre de nuevo la invitación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                return
+            }
+            let join = try OrganizationJoinPlanner.localJoin(localID: localID, shared: fetched.snapshot,
+                organizations: organizations, projects: projects, directories: organizationDirectories,
+                links: participantLinkStore.load(), matches: matches, fieldMatches: fieldMatches, preferLocalFields: preferLocalFields, resolvedFields: resolvedFields)
+            let remoteID = fetched.snapshot.organization.id
+            let state = CloudOrganizationState(organizationID: remoteID, recordName: presentation.recordID.recordName, zoneName: presentation.recordID.zoneID.zoneName, ownerName: presentation.recordID.zoneID.ownerName, isSharedDatabase: true, acknowledgedSnapshot: fetched.snapshot, environmentVerified: true)
+            let states = cloudOrganizations.filter { $0.organizationID != remoteID } + [state]
+            do { try cloudTransaction.commit(join.projection, states: states, participantLinks: join.participantLinks) }
+            catch { cloudAvailable = false; cloudRecoveryFailed = true; throw error }
+            organizations = join.projection.organizations
+            projects = join.projection.projects
+            organizationDirectories = join.projection.directories
+            cloudOrganizations = states
+            organizationToReveal = remoteID
+            await syncCloudOrganization(remoteID)
+        } catch is CKError {
+            alertMessage = String(localized: "No se pudo acceder a iCloud. Comprueba la conexión y los permisos, y abre de nuevo la invitación. Tus datos locales se conservan.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        } catch {
+            alertMessage = String(localized: "No se pudo combinar la organización. Tus datos locales se conservan. Revisa las coincidencias y vuelve a abrir la invitación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+    }
+
     func scheduleCloudSync(_ id: UUID) {
-        guard cloudAvailable, cloudOrganizations.contains(where: { $0.organizationID == id && $0.environmentVerified != false }) else { return }
+        guard cloudAvailable, cloudSyncQueue.request(id, isBusy: cloudBusy.contains(id)) else { return }
+        guard cloudOrganizations.contains(where: { $0.organizationID == id && $0.environmentVerified != false }) else { return }
         Task { await syncCloudOrganization(id) }
     }
 
+    private func finishCloudOperation(_ id: UUID) {
+        cloudBusy.remove(id)
+        if cloudSyncQueue.finish(id) { scheduleCloudSync(id) }
+    }
+
     func syncCloudOrganization(_ id: UUID, showConflict: Bool = false) async {
-        guard cloudAvailable, !cloudBusy.contains(id), var state = cloudOrganizations.first(where: { $0.organizationID == id }) else { return }
+        guard cloudAvailable, cloudSyncQueue.request(id, isBusy: cloudBusy.contains(id)),
+              var state = cloudOrganizations.first(where: { $0.organizationID == id }) else { return }
         guard state.environmentVerified != false else {
             cloudSyncIssues[id] = String(localized: "Selecciona Compartir para comprobar la organización en este entorno de iCloud.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         cloudBusy.insert(id)
-        defer { cloudBusy.remove(id) }
+        defer { finishCloudOperation(id) }
         do {
             let recordID = CKRecord.ID(recordName: state.recordName, zoneID: CKRecordZone.ID(zoneName: state.zoneName, ownerName: state.ownerName))
             let remote = try await cloudTransport.fetch(id: recordID, shared: state.isSharedDatabase)
+            if let payload = remote.record["payload"] as? Data, CloudOrganizationTransport.payloadNeedsMigration(payload) {
+                cloudLegacyOrganizations.insert(id)
+            } else {
+                cloudLegacyOrganizations.remove(id)
+            }
             guard let local = cloudSnapshot(id) else { return }
-            let plan = CloudOrganizationSyncPlanner.plan(base: state.acknowledgedSnapshot, local: local, remote: remote.snapshot)
+            let plan = CloudOrganizationSyncPlanner.plan(base: state.acknowledgedSnapshot.withoutPrivateProjects(), local: local, remote: remote.snapshot)
             let sent: SharedOrganizationSnapshot
             switch plan {
             case .unchanged:
-                if state.acknowledgedSnapshot != remote.snapshot {
-                    let previous = state.acknowledgedSnapshot
-                    state.acknowledgedSnapshot = remote.snapshot
-                    try commitCloudSnapshot(local, base: previous, state: state)
+                if !state.isSharedDatabase, let payload = remote.record["payload"] as? Data, CloudOrganizationTransport.payloadNeedsMigration(payload) {
+                    _ = try await cloudTransport.save(remote.snapshot, basedOn: remote.record, shared: state.isSharedDatabase)
+                    cloudLegacyOrganizations.remove(id)
                 }
-                cloudSyncIssues[id] = nil
-                return
-            case .download(let snapshot): sent = snapshot
+                // A legacy migration can suspend on CloudKit even when the snapshots were
+                // initially equal. Re-read local data below before committing any state.
+                sent = remote.snapshot
+            case .download(let snapshot):
+                if !state.isSharedDatabase, let payload = remote.record["payload"] as? Data, CloudOrganizationTransport.payloadNeedsMigration(payload) {
+                    _ = try await cloudTransport.save(snapshot, basedOn: remote.record, shared: state.isSharedDatabase)
+                    cloudLegacyOrganizations.remove(id)
+                }
+                sent = snapshot
             case .upload(let snapshot):
                 _ = try await cloudTransport.save(snapshot, basedOn: remote.record, shared: state.isSharedDatabase)
+                cloudLegacyOrganizations.remove(id)
                 sent = snapshot
             case .conflict(let conflicts):
                 let firstEncounter = cloudSyncIssues[id] == nil
                 cloudSyncIssues[id] = "Hay cambios simultáneos que necesitan revisión."
                 if (showConflict || firstEncounter) && cloudConflict == nil {
-                    cloudConflict = CloudConflictPresentation(organizationID: id, local: local, remote: remote.snapshot, paths: conflicts.map(\.path))
+                    cloudConflict = CloudConflictPresentation(organizationID: id, local: local, remote: remote.snapshot, paths: conflicts.map(\.path), base: state.acknowledgedSnapshot.withoutPrivateProjects())
                 }
                 return
             }
             guard let latest = cloudSnapshot(id) else { return }
+            if state.acknowledgedSnapshot == sent && latest == local {
+                cloudSyncIssues[id] = nil
+                return
+            }
             let merge = SharedOrganizationMerge.merge(base: local, local: latest, remote: sent)
             guard let applied = merge.snapshot else {
                 alertMessage = "Hay cambios simultáneos en esta organización. Los cambios locales se conservaron; sincronización detenida."
@@ -721,7 +831,7 @@ final class AppModel: ObservableObject {
         let id = conflict.organizationID
         guard cloudAvailable, !cloudBusy.contains(id), var state = cloudOrganizations.first(where: { $0.organizationID == id }) else { return }
         cloudBusy.insert(id)
-        defer { cloudBusy.remove(id) }
+        defer { finishCloudOperation(id) }
         do {
             let recordID = CKRecord.ID(recordName: state.recordName, zoneID: CKRecordZone.ID(zoneName: state.zoneName, ownerName: state.ownerName))
             let fetched = try await cloudTransport.fetch(id: recordID, shared: state.isSharedDatabase)
@@ -729,8 +839,27 @@ final class AppModel: ObservableObject {
                 cloudSyncIssues[id] = "Los datos cambiaron durante la revisión. Vuelve a sincronizar."
                 return
             }
-            let chosen = useLocal ? conflict.local : conflict.remote
-            if useLocal { _ = try await cloudTransport.save(chosen, basedOn: fetched.record, shared: state.isSharedDatabase) }
+            let chosen: SharedOrganizationSnapshot
+            if let base = conflict.base {
+                guard state.acknowledgedSnapshot.withoutPrivateProjects() == base else {
+                    cloudSyncIssues[id] = "Los datos cambiaron durante la revisión. Vuelve a sincronizar."
+                    return
+                }
+                let result = SharedOrganizationMerge.merge(base: base, local: conflict.local, remote: conflict.remote, preferLocalOnConflict: useLocal)
+                guard let merged = result.snapshot else {
+                    cloudSyncIssues[id] = String(localized: "No se pueden combinar las relaciones. Revisa el organigrama y vuelve a sincronizar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                    return
+                }
+                chosen = merged
+            } else {
+                // Legacy state has no trustworthy common base; the explicit full-version
+                // confirmation remains necessary in that exceptional recovery flow.
+                chosen = useLocal ? conflict.local : conflict.remote
+            }
+            if chosen != fetched.snapshot {
+                _ = try await cloudTransport.save(chosen, basedOn: fetched.record, shared: state.isSharedDatabase)
+                cloudLegacyOrganizations.remove(id)
+            }
             guard cloudSnapshot(id) == conflict.local else {
                 cloudSyncIssues[id] = "Hubo cambios locales durante la revisión. Vuelve a sincronizar."
                 return

@@ -6,6 +6,7 @@ struct CloudSharePresentation: Identifiable {
     let id = UUID()
     let share: CKShare
     let container: CKContainer
+    var legacyPayload = false
 }
 
 struct CloudConflictPresentation: Identifiable {
@@ -14,6 +15,7 @@ struct CloudConflictPresentation: Identifiable {
     let local: SharedOrganizationSnapshot
     let remote: SharedOrganizationSnapshot
     let paths: [String]
+    var base: SharedOrganizationSnapshot? = nil
 }
 
 struct CloudConflictView: View {
@@ -23,12 +25,9 @@ struct CloudConflictView: View {
     @State private var choice: Bool?
 
     private func formatted(_ snapshot: SharedOrganizationSnapshot) -> String {
-        let projects = Dictionary(snapshot.projects.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let people = Dictionary(snapshot.directory.people.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let fields = Dictionary(snapshot.directory.customFields.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         var sections = ["Organización: \(snapshot.organization.name)"]
-        let projectNames = snapshot.projects.map(\.name).sorted().joined(separator: ", ")
-        sections.append("Proyectos: \(projectNames.isEmpty ? "Sin proyectos" : projectNames)")
         let fieldNames = snapshot.directory.customFields.map(\.name).sorted().joined(separator: ", ")
         sections.append("Campos personalizados: \(fieldNames.isEmpty ? "Ninguno" : fieldNames)")
         for person in snapshot.directory.people.sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
@@ -38,8 +37,6 @@ struct CloudConflictView: View {
             if let email = person.email, !email.isEmpty { lines.append("Correo: \(email)") }
             if !person.linkedinURL.isEmpty { lines.append("LinkedIn: \(person.linkedinURL)") }
             if let managerID = person.managerID { lines.append("Reporta a: \(people[managerID] ?? "Persona no disponible")") }
-            let personProjects = (person.projectIDs ?? []).map { projects[$0] ?? "Proyecto no disponible" }.sorted()
-            if !personProjects.isEmpty { lines.append("Proyectos: \(personProjects.joined(separator: ", "))") }
             for (id, value) in person.customValues.sorted(by: { $0.key.uuidString < $1.key.uuidString }) where !value.isEmpty {
                 lines.append("\(fields[id] ?? "Campo no disponible"): \(value)")
             }
@@ -52,9 +49,16 @@ struct CloudConflictView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Revisar cambios simultáneos").font(.title2.bold())
-            Text("Elige una versión completa. La otra versión será reemplazada; revisa ambos lados antes de continuar.").foregroundStyle(.secondary)
+            Text(localized(conflict.base == nil
+                 ? "Elige una versión completa. La otra versión será reemplazada; revisa ambos lados antes de continuar."
+                 : "Los cambios independientes se combinarán. Elige qué versión tendrá prioridad solo en los datos que entraron en conflicto."))
+                .foregroundStyle(.secondary)
             Label("Hay cambios en los mismos datos. Compara ambas versiones antes de elegir.", systemImage: "exclamationmark.triangle")
                 .font(.callout).foregroundStyle(.orange)
+            if conflict.base != nil {
+                Text("\(localized("En conflicto")): \(conflict.paths.map(conflictDescription).joined(separator: ", "))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+            }
             HStack(alignment: .top) {
                 column("Esta Mac", text: formatted(conflict.local))
                 column("Compartida en iCloud", text: formatted(conflict.remote))
@@ -62,19 +66,48 @@ struct CloudConflictView: View {
             HStack {
                 Button("Ahora no") { dismiss() }
                 Spacer()
-                Button("Conservar la compartida") { choice = false }
-                Button("Conservar la de esta Mac") { choice = true }.buttonStyle(.borderedProminent)
+                Button(localized(conflict.base == nil ? "Conservar la compartida" : "Priorizar la compartida")) { choice = false }
+                Button(localized(conflict.base == nil ? "Conservar la de esta Mac" : "Priorizar esta Mac")) { choice = true }.buttonStyle(.borderedProminent)
             }
         }
         .padding(24).frame(width: 850, height: 540)
-        .confirmationDialog("¿Reemplazar la otra versión completa?", isPresented: Binding(get: { choice != nil }, set: { if !$0 { choice = nil } })) {
-            Button("Reemplazar versión", role: .destructive) {
+        .environment(\.locale, AppLanguage.current.locale)
+        .confirmationDialog(localized(conflict.base == nil ? "¿Reemplazar la otra versión completa?" : "¿Aplicar esta prioridad a los conflictos?"), isPresented: Binding(get: { choice != nil }, set: { if !$0 { choice = nil } })) {
+            Button(localized(conflict.base == nil ? "Reemplazar versión" : "Combinar cambios"), role: .destructive) {
                 guard let choice else { return }
                 resolve(choice)
                 dismiss()
             }
             Button("Cancelar", role: .cancel) { choice = nil }
-        } message: { Text("Esta acción reemplazará todos los datos compartidos de la otra versión.") }
+        } message: {
+            Text(localized(conflict.base == nil
+                 ? "Esta acción reemplazará todos los datos compartidos de la otra versión."
+                 : "Solo los datos en conflicto usarán la versión elegida; los demás cambios se conservarán."))
+        }
+    }
+
+    private func conflictDescription(_ path: String) -> String {
+        let parts = path.split(separator: ".").map(String.init)
+        guard let kind = parts.first else { return path }
+        if kind == "organization" { return localized("Organización") }
+        guard parts.count > 1, let id = UUID(uuidString: parts[1]) else { return localized("Organigrama") }
+        if kind == "people" {
+            let people = conflict.local.directory.people + conflict.remote.directory.people
+            let name = people.first(where: { $0.id == id })?.name ?? localized("Persona")
+            guard parts.count > 2 else { return name }
+            let labels = ["name": "Nombre", "role": "Cargo", "department": "Área", "email": "Correo",
+                          "linkedinURL": "LinkedIn", "notes": "Notas", "managerID": "Reporta a", "customValues": "Campo personalizado"]
+            return "\(name) · \(localized(labels[parts[2]] ?? parts[2]))"
+        }
+        if kind == "customFields" {
+            let fields = conflict.local.directory.customFields + conflict.remote.directory.customFields
+            return fields.first(where: { $0.id == id })?.name ?? localized("Campo personalizado")
+        }
+        return localized("Organigrama")
+    }
+
+    private func localized(_ key: String) -> String {
+        AppLanguage.bundle.localizedString(forKey: key, value: key, table: nil)
     }
 
     private func column(_ title: String, text: String) -> some View {
@@ -92,8 +125,14 @@ struct CloudOrganizationShareView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Compartir organización").font(.title2.bold())
-            Text("Las personas invitadas podrán ver los perfiles, proyectos y relaciones de esta organización. Las reuniones permanecen en cada Mac.")
+            Text(String(localized: "Las personas invitadas podrán ver los perfiles y relaciones de esta organización. Los proyectos y las reuniones permanecen en cada Mac.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
+            Text(String(localized: "Todos los participantes deben actualizar Quipu para sincronizar esta organización.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.callout).foregroundStyle(.secondary)
+            if presentation.legacyPayload {
+                Label(String(localized: "Esta organización todavía contiene proyectos compartidos por una versión anterior. El propietario debe actualizar y sincronizar para retirarlos de iCloud.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "exclamationmark.icloud")
+                    .foregroundStyle(.orange)
+            }
             HStack {
                 Spacer()
                 Button("Cerrar") { dismiss() }

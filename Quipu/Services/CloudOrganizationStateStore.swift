@@ -11,6 +11,10 @@ struct CloudOrganizationState: Codable, Equatable, Sendable {
     var acknowledgedSnapshot: SharedOrganizationSnapshot
     /// False means an older, unscoped state has not yet been checked against this environment.
     var environmentVerified: Bool? = nil
+
+    func identifies(recordName: String, zoneName: String, ownerName: String) -> Bool {
+        self.recordName == recordName && self.zoneName == zoneName && self.ownerName == ownerName
+    }
 }
 
 final class CloudOrganizationStateStore {
