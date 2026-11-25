@@ -625,7 +625,7 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
             "--no-session-persistence",
             "--safe-mode",
             "--strict-mcp-config",
-            "--mcp-config", "{}",
+            "--mcp-config", "{\"mcpServers\":{}}",
             "--tools", "",
             "--permission-mode", "dontAsk",
             "--permission-prompts", "none"
