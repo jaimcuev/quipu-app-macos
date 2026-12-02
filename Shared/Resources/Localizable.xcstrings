@@ -10862,6 +10862,74 @@
           }
         }
       }
+    },
+    "Falta el permiso de Grabación de pantalla" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Recording permission is missing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta el permiso de Grabación de pantalla"
+          }
+        }
+      }
+    },
+    "Abrir Ajustes del Sistema" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes del Sistema"
+          }
+        }
+      }
+    },
+    "Grabar solo micrófono" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record microphone only"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar solo micrófono"
+          }
+        }
+      }
+    },
+    "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without this permission Quipu will only record your microphone, not the call audio. Turn it on in System Settings, then quit and reopen Quipu for the change to take effect."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
