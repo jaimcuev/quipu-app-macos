@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import SwiftUI
 
 struct StartRecordingSheet: View {
@@ -14,6 +15,7 @@ struct StartRecordingSheet: View {
     @AppStorage("hasSeenRecordingSetupGuide") private var hasSeenRecordingSetupGuide = false
     @State private var microphoneGranted = false
     @State private var systemAudioGranted = false
+    @State private var showsScreenPermissionPrompt = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -148,15 +150,14 @@ struct StartRecordingSheet: View {
                         .accessibilityIdentifier("cancelRecording")
                         .disabled(model.phase == .preparing)
                     Button(String(localized: "Iniciar grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
-                        let people = participants.split(separator: ",")
-                            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                            .filter { !$0.isEmpty }
-                        Task {
-                            await model.startRecording(title: title, participants: people, projectID: projectID, options: options)
-                            if model.isRecording {
-                                hasSeenRecordingSetupGuide = true
-                                dismiss()
-                            }
+                        refreshPermissions()
+                        // macOS shows its screen-recording prompt without waiting for an answer, and a
+                        // grant only takes effect after Quipu relaunches. Ask before recording instead of
+                        // silently starting with the microphone alone.
+                        if systemAudioGranted {
+                            beginRecording()
+                        } else {
+                            showsScreenPermissionPrompt = true
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -178,6 +179,32 @@ struct StartRecordingSheet: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshPermissions() }
+        }
+        .alert(String(localized: "Falta el permiso de Grabación de pantalla", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isPresented: $showsScreenPermissionPrompt) {
+            Button(String(localized: "Abrir Ajustes del Sistema", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                // Registers Quipu in the Screen Recording list so the user can switch it on.
+                _ = CGRequestScreenCaptureAccess()
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+            Button(String(localized: "Grabar solo micrófono", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { beginRecording() }
+            Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) {}
+        } message: {
+            Text(String(localized: "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+        }
+    }
+
+    private func beginRecording() {
+        let people = participants.split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        Task {
+            await model.startRecording(title: title, participants: people, projectID: projectID, options: options)
+            if model.isRecording {
+                hasSeenRecordingSetupGuide = true
+                dismiss()
+            }
         }
     }
 

@@ -498,7 +498,8 @@ final class AppModel: ObservableObject {
     }
 
     var screenPermissionGranted: Bool {
-        CGPreflightScreenCaptureAccess()
+        // UI tests inject fake capture services and never hold the real TCC grant.
+        systemAudio is UITestAudioCaptureService || CGPreflightScreenCaptureAccess()
     }
 
     /// Cancels the recording/transcription/report-generation operation currently in flight, if
