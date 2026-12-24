@@ -11,8 +11,8 @@ A native meeting recorder for Mac with local transcription, optional live captio
 | Area | Current capabilities |
 | --- | --- |
 | Record | Capture microphone and system audio as separate tracks, use the menu bar controls, mute either source, monitor levels, and receive silence or write-failure warnings. |
-| Transcribe | Run `whisper.cpp` locally or use ElevenLabs Scribe v2 for recorded audio. Choose English, Spanish, or automatic language detection. |
-| Follow meetings live | Stream speech to ElevenLabs Scribe v2 Realtime, search the transcript so far, and ask questions without stopping the recording. |
+| Transcribe | Run `whisper.cpp` locally or use ElevenLabs Scribe v3 for recorded audio. Choose from the supported recognition languages, or detect automatically. A local dictionary seeded from people and projects can bias Whisper and ElevenLabs, and is included when generating reports or answering questions. |
+| Follow meetings live | Stream speech to ElevenLabs Scribe v3 Live, diarize the system track, search the transcript so far, and keep questions with the meeting. |
 | Choose per meeting | Override the final provider, recognition language, live provider, and finalization behavior for one recording without changing your defaults. |
 | Refine transcripts | Edit individual segments with undo/redo, search, filter by speaker, rename speakers, and optionally identify separate voices with local pyannote. |
 | Generate reports | Use Codex, Claude, IBM Bob, or a custom CLI. Define templates with their own text/list sections, generate up to three reports concurrently, and keep previous report versions. |
@@ -65,19 +65,23 @@ curl -fL 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.b
 
 Whisper runs locally and uses the recognition language saved with the recording. New installations default to English; select Spanish or automatic detection for other recordings. New microphone segments are labeled **You**, and system/imported audio starts as **Speaker 1**. Processing also recognizes the Spanish speaker labels stored by older builds.
 
-Quipu filters common non-speech annotations and can reprocess sessions whose audio is still available. A mixed recording does not identify individual people by itself.
+Quipu filters common non-speech annotations and can reprocess sessions whose audio is still available. A mixed recording does not identify individual people by itself. When the dictionary has terms, Whisper receives them as an initial prompt so names and uncommon words are more likely to keep their spelling.
 
 ### ElevenLabs: recorded audio and live transcription
 
 In **Settings → Transcription**, choose the final provider and the optional live provider separately:
 
-- **Final transcription:** local Whisper or ElevenLabs Scribe v2.
-- **Live transcription:** off by default, or ElevenLabs Scribe v2 Realtime with a separate stream for each source.
+- **Final transcription:** local Whisper or ElevenLabs Scribe v3.
+- **Live transcription:** off by default, or ElevenLabs Scribe v3 Live with a separate stream for each source.
 - **When stopping:** use the completed live transcript as final, or transcribe the saved audio again with the final provider. Incomplete live results fall back to the final provider.
 
 Live streaming uses voice gating to reduce silence sent to the service, with short buffers around detected speech and microphone echo suppression. The live panel shows sent-audio usage. Voice detection can still include noise and echo; it is not a billing guarantee.
 
-While recording, search what has been said and ask questions using your selected analysis provider and any available project context. Questions and answers are discarded when recording stops. The audio remains saved locally during recording; the live connection attempts to reconnect after interruptions.
+While recording, search what has been said and ask questions using your selected analysis provider and any available project context. Questions stay with the meeting after you stop, and you can ask again from the saved transcript or across a project's original transcripts. The audio remains saved locally during recording; the live connection attempts to reconnect after interruptions.
+
+Personal notes can be written during or after the meeting and are included in report prompts as untrusted data. Dictionary terms are also included in report and question prompts so the analysis provider can keep uncommon names and words. A built-in follow-up template drafts a recap; it does not send anything on its own.
+
+An optional local MCP server (`Quipu --mcp`) can expose sessions, transcripts, reports, notes, questions, and project context to a client on this Mac. It is read-only and does not return audio or API keys.
 
 The API key is stored in Keychain. Development launches may also use `ELEVENLABS_API_KEY` from the environment. Cloud transcription sends audio to ElevenLabs and uses your account's quota and terms.
 

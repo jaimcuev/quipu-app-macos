@@ -69,7 +69,7 @@ final class LiveTranscriptionCoordinator {
         feed.add(entry)
         snapshot.duration = elapsed
         let transcript = MeetingTranscript(segments: feed.segments, engine: feed.engine ?? "")
-        let template = ReportPromptKit.liveQuestionTemplate(question: question, projectContext: projectContext.map(Self.contextText))
+        let template = ReportPromptKit.meetingQuestionTemplate(question: question, projectContext: projectContext.map(Self.contextText), finished: false)
         let id = entry.id
         questionTasks[id] = Task { [weak self] in
             let state: LiveQuestion.State
@@ -84,7 +84,14 @@ final class LiveTranscriptionCoordinator {
         }
     }
 
-    func finish() async -> (transcript: MeetingTranscript, isComplete: Bool, failure: String?) {
+    func finish() async -> (transcript: MeetingTranscript, isComplete: Bool, failure: String?, questions: [LiveQuestion]) {
+        let savedQuestions = feed.questions.map { question -> LiveQuestion in
+            var item = question
+            if case .pending = item.state {
+                item.state = .failed(String(localized: "La pregunta quedó sin respuesta al detener la grabación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            }
+            return item
+        }
         cancelQuestions()
         let active = sessions
         sessions = [:]
@@ -102,7 +109,7 @@ final class LiveTranscriptionCoordinator {
         }
         feed.reset()
         segments.sort { $0.startTime == $1.startTime ? $0.speaker < $1.speaker : $0.startTime < $1.startTime }
-        return (MeetingTranscript(segments: segments, engine: engine), isComplete, failures.isEmpty ? nil : failures.joined(separator: " "))
+        return (MeetingTranscript(segments: segments, engine: engine), isComplete, failures.isEmpty ? nil : failures.joined(separator: " "), savedQuestions)
     }
 
     private func cancelQuestions() {

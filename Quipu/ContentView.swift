@@ -644,6 +644,9 @@ private struct ProjectWorkspaceView: View {
                     } else {
                         ContentUnavailableView(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "building.2", description: Text(String(localized: "Asocia este proyecto a una organización para crear su organigrama.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)))
                     }
+                case .questions:
+                    ProjectQuestionsView(project: project)
+                        .environmentObject(model)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
@@ -680,10 +683,42 @@ private struct ProjectWorkspaceView: View {
     }
 }
 
+private struct ProjectQuestionsView: View {
+    @EnvironmentObject private var model: AppModel
+    let project: MeetingProject
+    @State private var question = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "Preguntar al proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+            Text(String(localized: "La respuesta usa las transcripciones originales de las reuniones del proyecto, no un resumen de resúmenes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                TextField(String(localized: "Pregunta sobre las reuniones de este proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $question)
+                    .textFieldStyle(.roundedBorder)
+                Button(String(localized: "Preguntar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                    let text = question
+                    question = ""
+                    Task { await model.askProjectQuestion(text, project: project) }
+                }
+                .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || model.isAskingProjectQuestion)
+            }
+            if model.isAskingProjectQuestion { ProgressView().controlSize(.small) }
+            if let answer = model.projectQuestionAnswer {
+                Text(answer).textSelection(.enabled)
+            }
+            Spacer()
+        }
+        .padding(24)
+    }
+}
+
 private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
     case current
     case history
     case people
+    case questions
 
     var id: Self { self }
     var title: String {
@@ -691,6 +726,7 @@ private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
         case .current: String(localized: "Contexto actual", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .history: String(localized: "Historial", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .people: String(localized: "Personas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .questions: String(localized: "Preguntas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
     var symbol: String {
@@ -698,6 +734,7 @@ private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
         case .current: "doc.text"
         case .history: "clock.arrow.circlepath"
         case .people: "person.3"
+        case .questions: "questionmark.bubble"
         }
     }
 }
@@ -1463,6 +1500,9 @@ private struct RecordingActivityBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Grabando · \(elapsedTimer.value.clock)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout.weight(.semibold))
+                    Text(String(localized: "Grabación en curso. Avisa a las personas presentes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.caption)
+                        .foregroundStyle(.red)
                     HStack(spacing: 10) {
                         sourceStatus(captureStatus.microphone, icon: "mic")
                         sourceStatus(captureStatus.systemAudio, icon: "speaker.wave.2")

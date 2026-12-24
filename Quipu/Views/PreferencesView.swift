@@ -747,6 +747,13 @@ private struct ReportTemplateEditor: View {
 private struct TranscriptionSettingsView: View {
     @EnvironmentObject private var model: AppModel
 
+    private var manualTerms: Binding<String> {
+        Binding(
+            get: { model.termDictionary.manualTerms.joined(separator: "\n") },
+            set: { model.termDictionary.manualTerms = $0.split(whereSeparator: \.isNewline).map(String.init) }
+        )
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -784,6 +791,28 @@ private struct TranscriptionSettingsView: View {
                     Text(model.transcriptionProvider.isCloud
                         ? String(localized: "Transcribe los archivos grabados al procesar la reunión. El audio se envía a \(model.transcriptionProvider.vendorName); el idioma solo aplica a este motor.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                         : String(localized: "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Usa el idioma de reconocimiento seleccionado.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsGroup(title: String(localized: "Diccionario de términos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "character.book.closed", tint: .purple) {
+                    Toggle(String(localized: "Incluir nombres de personas y proyectos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $model.termDictionary.includePeopleAndProjects)
+                    Text(String(localized: "Quipu usa estos términos en Whisper, en ElevenLabs y al generar informes o responder preguntas. ElevenLabs los recibe como keyterms: el lote admite hasta 1000 y el directo hasta 100, con un recargo de aproximadamente 20 %.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: manualTerms)
+                        .font(.body)
+                        .frame(minHeight: 80)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                    Text(String(localized: "Un término por línea. Se combinan con participantes, personas de la organización y nombres de proyecto.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsGroup(title: String(localized: "Avisos y acceso local", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "bell", tint: .orange) {
+                    Toggle(String(localized: "Reproducir un tono al iniciar la grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $model.playsRecordingStartTone)
+                    Toggle(String(localized: "Permitir el servidor MCP local de solo lectura", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $model.mcpServerEnabled)
+                    Text(String(localized: "Con MCP activo, un cliente local puede leer sesiones, transcripciones, informes, notas y preguntas. No expone audio ni API keys. Arranca Quipu con --mcp.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

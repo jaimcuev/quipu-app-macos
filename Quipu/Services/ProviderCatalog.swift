@@ -72,9 +72,9 @@ enum ProviderCatalog {
                 CredentialPresentation(
                     title: "ElevenLabs",
                     label: String(localized: "API key", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-                    configuredDetail: String(localized: "Configurada · Necesaria para Scribe v2 y Scribe v2 Realtime", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                    configuredDetail: String(localized: "Configurada · Necesaria para Scribe v3 y Scribe v3 Live", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                     placeholder: String(localized: "Pega tu API key de ElevenLabs", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
-                    help: String(localized: "Necesaria para transcribir con Scribe v2 (grabación) o Scribe v2 Realtime (en vivo). Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                    help: String(localized: "Necesaria para transcribir con Scribe v3 (grabación) o Scribe v3 Live (en vivo). Se guarda de forma segura en el llavero de macOS.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 )
             },
             isBatchReady: { _ in ElevenLabsAPI.isConfigured },

@@ -128,6 +128,9 @@ struct StartRecordingSheet: View {
                         Text(String(localized: "Obtén el consentimiento de todas las personas antes de grabar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Text(String(localized: "Durante la grabación Quipu muestra un aviso visible. El tono de inicio es opcional en Ajustes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .toggleStyle(.checkbox)

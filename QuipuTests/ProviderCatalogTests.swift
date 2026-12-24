@@ -59,6 +59,14 @@ struct ProviderCatalogTests {
         }
     }
 
+    @Test func elevenLabsUsesScribeV3ModelIdentifiers() {
+        #expect(ElevenLabsTranscriptionService.model == "scribe_v3")
+        #expect(ElevenLabsRealtimeTranscriptionService.model == "scribe_v3_live")
+        #expect(TranscriptionProvider.elevenLabs.batchModelName == "ElevenLabs Scribe v3")
+        #expect(TranscriptionProvider.elevenLabs.liveModelName == "ElevenLabs Scribe v3 Live")
+        #expect(TranscriptionProvider.elevenLabs.rawValue == "elevenLabs")
+    }
+
     @Test func existingAdaptersConstructTheExpectedServices() {
         #expect(ProviderCatalog.transcriptionAdapter(for: .whisperLocal).makeBatch?(.spanish) is LocalWhisperTranscriptionService)
         #expect(ProviderCatalog.transcriptionAdapter(for: .elevenLabs).makeBatch?(.english) is ElevenLabsTranscriptionService)

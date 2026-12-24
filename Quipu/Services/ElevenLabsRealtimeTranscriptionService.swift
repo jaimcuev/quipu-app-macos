@@ -2,11 +2,14 @@ import AVFoundation
 import Foundation
 import os
 
-/// Live transcription with ElevenLabs Scribe v2 Realtime over its WebSocket API.
+/// Live transcription with ElevenLabs Scribe v3 Live over its WebSocket API.
 struct ElevenLabsRealtimeTranscriptionService: LiveTranscriptionService {
     var apiKey: String
     var language: TranscriptionLanguage
+    var keyterms: [String] = TermDictionaryStore().seededKeyterms(live: true)
+    var diarizeSystemAudio = false
     var endpoint = URL(string: "wss://api.elevenlabs.io/v1/speech-to-text/realtime")!
+    static let model = "scribe_v3_live"
 
     var engineName: String { TranscriptionProvider.elevenLabs.liveModelName! }
 
@@ -14,9 +17,17 @@ struct ElevenLabsRealtimeTranscriptionService: LiveTranscriptionService {
         speaker: String,
         eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
     ) -> any LiveTranscriptionSession {
+        makeSession(speaker: speaker, diarize: false, eventHandler: eventHandler)
+    }
+
+    func makeSession(
+        speaker: String,
+        diarize: Bool,
+        eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
+    ) -> any LiveTranscriptionSession {
         var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
         components.queryItems = [
-            URLQueryItem(name: "model_id", value: "scribe_v2_realtime"),
+            URLQueryItem(name: "model_id", value: Self.model),
             URLQueryItem(name: "audio_format", value: "pcm_16000"),
             URLQueryItem(name: "commit_strategy", value: "vad"),
             URLQueryItem(name: "include_timestamps", value: "true")
@@ -24,9 +35,17 @@ struct ElevenLabsRealtimeTranscriptionService: LiveTranscriptionService {
         if let code = language.code {
             components.queryItems?.append(URLQueryItem(name: "language_code", value: code))
         }
+        if diarize {
+            components.queryItems?.append(URLQueryItem(name: "diarize", value: "true"))
+        }
+        for term in keyterms {
+            components.queryItems?.append(URLQueryItem(name: "keyterms", value: term))
+        }
         var request = URLRequest(url: components.url!)
         request.setValue(apiKey, forHTTPHeaderField: "xi-api-key")
-        return ElevenLabsRealtimeSession(request: request, speaker: speaker, eventHandler: eventHandler)
+        return ElevenLabsRealtimeSession(
+            request: request, speaker: speaker, diarize: diarize, eventHandler: eventHandler
+        )
     }
 }
 
@@ -37,10 +56,16 @@ struct ScribeRealtimeMessage: Decodable, Sendable {
     var words: [ScribeWord]?
     var error: String?
     var message: String?
+    var segmentIndex: Int?
+    var fromSpeakerID: String?
+    var toSpeakerID: String?
 
     enum CodingKeys: String, CodingKey {
         case messageType = "message_type"
         case text, words, error, message
+        case segmentIndex = "segment_index"
+        case fromSpeakerID = "from_speaker_id"
+        case toSpeakerID = "to_speaker_id"
     }
 
     enum Disposition: Equatable {
@@ -77,13 +102,34 @@ struct ScribeRealtimeMessage: Decodable, Sendable {
 /// timed version, estimating times only for text that never gets one.
 struct RealtimeTranscriptAccumulator: Sendable {
     let speaker: String
+    let diarize: Bool
     private(set) var segments: [TranscriptSegment] = []
     private var pendingText: String?
     private var pendingEnd: TimeInterval = 0
     private var lastTimedText: String?
+    private var speakerNames: [String: String] = [:]
+    private var pendingDiarized: [Int: (text: String, clock: TimeInterval)] = [:]
 
-    init(speaker: String) {
+    init(speaker: String, diarize: Bool = false) {
         self.speaker = speaker
+        self.diarize = diarize
+    }
+
+    mutating func speakerName(for id: String?) -> String {
+        guard diarize, let id else { return speaker }
+        if let name = speakerNames[id] { return name }
+        let name = TranscriptSpeaker.generic(speakerNames.count + 1)
+        speakerNames[id] = name
+        return name
+    }
+
+    mutating func mergeSpeakers(from: String, to: String) {
+        let target = speakerName(for: to)
+        let previous = speakerNames[from] ?? speakerName(for: from)
+        speakerNames[from] = target
+        for index in segments.indices where segments[index].speaker == previous {
+            segments[index].speaker = target
+        }
     }
 
     /// A commit without timestamps. `clock` is how much audio had been sent when it arrived.
@@ -113,7 +159,17 @@ struct RealtimeTranscriptAccumulator: Sendable {
             lastTimedText = key
         }
         guard !key.isEmpty else { return emitted }
-        var timed = ScribeSegmentBuilder.segments(from: words, offset: offset) { [speaker] _ in speaker }
+        var names: [String: String] = speakerNames
+        var nextSpeaker = names.count
+        var timed = ScribeSegmentBuilder.segments(from: words, offset: offset) { id in
+            guard diarize, let id else { return speaker }
+            if let name = names[id] { return name }
+            nextSpeaker += 1
+            let name = TranscriptSpeaker.generic(nextSpeaker)
+            names[id] = name
+            return name
+        }
+        speakerNames = names
         if timed.isEmpty {
             let start = segments.last?.endTime ?? offset
             timed = [TranscriptSegment(startTime: start, endTime: start, speaker: speaker, text: fullText.trimmed)]
@@ -189,10 +245,10 @@ final class ElevenLabsRealtimeSession: LiveTranscriptionSession, @unchecked Send
     private var accumulator: RealtimeTranscriptAccumulator
     private var runTask: Task<Void, Never>?
 
-    init(request: URLRequest, speaker: String, eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void) {
+    init(request: URLRequest, speaker: String, diarize: Bool = false, eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void) {
         self.request = request
         self.eventHandler = eventHandler
-        self.accumulator = RealtimeTranscriptAccumulator(speaker: speaker)
+        self.accumulator = RealtimeTranscriptAccumulator(speaker: speaker, diarize: diarize)
     }
 
     func start() {
@@ -466,9 +522,25 @@ final class ElevenLabsRealtimeSession: LiveTranscriptionSession, @unchecked Send
                 )
             }
             emit(emitted)
+        case "diarized_transcript":
+            let emitted = lock.withLock { () -> [TranscriptSegment] in
+                commitAcknowledged = true
+                let offset = Double(connectionOffset ?? sentBytes) / Self.bytesPerSecond
+                return accumulator.committedWithTimestamps(
+                    text: message.text,
+                    words: message.words ?? [],
+                    offset: offset
+                )
+            }
+            emit(emitted)
+        case "speakers_merged":
+            if let from = message.fromSpeakerID, let to = message.toSpeakerID {
+                lock.withLock { accumulator.mergeSpeakers(from: from, to: to) }
+            }
         case "committed_transcript_with_timestamps":
             let emitted = lock.withLock { () -> [TranscriptSegment] in
                 commitAcknowledged = true
+                if accumulator.diarize { return [] }
                 let offset = Double(connectionOffset ?? sentBytes) / Self.bytesPerSecond
                 let segments = accumulator.committedWithTimestamps(
                     text: message.text,

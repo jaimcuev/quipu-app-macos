@@ -75,6 +75,7 @@ struct CustomCLIMeetingAnalysisService: MeetingAnalysisService {
             <transcript>
             \(transcript.plainText)
             </transcript>
+            \(ReportPromptKit.sessionContextBlocks(session))
             """
             let inputURL = folder.appendingPathComponent("prompt.txt")
             let outputURL = folder.appendingPathComponent("report.json")

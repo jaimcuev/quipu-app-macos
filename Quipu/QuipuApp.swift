@@ -24,6 +24,9 @@ struct QuipuApp: App {
     private let appStorage: UserDefaults
 
     init() {
+        if CommandLine.arguments.contains("--mcp") {
+            QuipuMCPServer.runStdio()
+        }
         #if DEBUG
         if let rootPath = ProcessInfo.processInfo.environment["QUIPU_UI_TEST_ROOT"],
            let suite = ProcessInfo.processInfo.environment["QUIPU_UI_TEST_DEFAULTS"] {

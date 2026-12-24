@@ -25,8 +25,8 @@ struct TranscriptionProvider: RawRepresentable, CaseIterable, Identifiable, Coda
             Description(id: .whisperLocal, vendorName: "whisper.cpp",
                         batchModelName: String(localized: "Whisper local (whisper.cpp)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                         liveModelName: nil, isCloud: false),
-            Description(id: .elevenLabs, vendorName: "ElevenLabs", batchModelName: "ElevenLabs Scribe v2",
-                        liveModelName: "ElevenLabs Scribe v2 Realtime", isCloud: true)
+            Description(id: .elevenLabs, vendorName: "ElevenLabs", batchModelName: "ElevenLabs Scribe v3",
+                        liveModelName: "ElevenLabs Scribe v3 Live", isCloud: true)
         ]
     }
 
@@ -72,23 +72,77 @@ enum LiveTranscriptFinalization: String, CaseIterable, Identifiable, Codable, Ha
     }
 }
 
-enum TranscriptionLanguage: String, CaseIterable, Identifiable, Codable, Hashable, Sendable {
-    case spanish = "es"
-    case english = "en"
-    case automatic = ""
+/// Recognition language saved with a recording. Unknown codes remain readable so a later
+/// version can add languages without breaking sessions written by this one.
+struct TranscriptionLanguage: RawRepresentable, CaseIterable, Identifiable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init?(rawValue: String) { self.rawValue = rawValue }
+
+    static let automatic = Self(rawValue: "")!
+    static let english = Self(rawValue: "en")!
+    static let spanish = Self(rawValue: "es")!
+    static let portuguese = Self(rawValue: "pt")!
+    static let french = Self(rawValue: "fr")!
+    static let german = Self(rawValue: "de")!
+    static let italian = Self(rawValue: "it")!
+    static let dutch = Self(rawValue: "nl")!
+    static let catalan = Self(rawValue: "ca")!
+    static let japanese = Self(rawValue: "ja")!
+    static let korean = Self(rawValue: "ko")!
+    static let chinese = Self(rawValue: "zh")!
+    static let hindi = Self(rawValue: "hi")!
+    static let arabic = Self(rawValue: "ar")!
+    static let russian = Self(rawValue: "ru")!
+    static let polish = Self(rawValue: "pl")!
+    static let turkish = Self(rawValue: "tr")!
+    static let swedish = Self(rawValue: "sv")!
+    static let indonesian = Self(rawValue: "id")!
+
+    static var allCases: [Self] {
+        [.automatic, .english, .spanish, .portuguese, .french, .german, .italian, .dutch,
+         .catalan, .japanese, .korean, .chinese, .hindi, .arabic, .russian, .polish,
+         .turkish, .swedish, .indonesian]
+    }
 
     var id: Self { self }
 
     var name: String {
-        switch self {
-        case .spanish: String(localized: "Español", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        case .english: String(localized: "Inglés", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-        case .automatic: String(localized: "Detectar automáticamente", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        switch rawValue {
+        case "": String(localized: "Detectar automáticamente", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "en": String(localized: "Inglés", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "es": String(localized: "Español", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "pt": String(localized: "Portugués", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "fr": String(localized: "Francés", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "de": String(localized: "Alemán", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "it": String(localized: "Italiano", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "nl": String(localized: "Neerlandés", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "ca": String(localized: "Catalán", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "ja": String(localized: "Japonés", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "ko": String(localized: "Coreano", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "zh": String(localized: "Chino", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "hi": String(localized: "Hindi", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "ar": String(localized: "Árabe", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "ru": String(localized: "Ruso", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "pl": String(localized: "Polaco", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "tr": String(localized: "Turco", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "sv": String(localized: "Sueco", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case "id": String(localized: "Indonesio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        default: rawValue
         }
     }
 
     /// ISO 639-1 code to send to a provider, or `nil` to let it detect the language.
     var code: String? { rawValue.isEmpty ? nil : rawValue }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        self.rawValue = try container.decode(String.self)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 }
 
 /// A snapshot attached to a recording. Editing settings later cannot change this session.

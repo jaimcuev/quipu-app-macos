@@ -563,6 +563,23 @@
         }
       }
     },
+    "Abrir Ajustes del Sistema" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes del Sistema"
+          }
+        }
+      }
+    },
     "Abrir carpeta" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -993,6 +1010,23 @@
         }
       }
     },
+    "Alemán" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "German"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alemán"
+          }
+        }
+      }
+    },
     "Ambas pistas · eliminar repeticiones" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1057,6 +1091,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aquí podrás revisar sus instrucciones y usarla como referencia."
+          }
+        }
+      }
+    },
+    "Árabe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabic"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Árabe"
           }
         }
       }
@@ -1336,6 +1387,23 @@
         }
       }
     },
+    "Avisos y acceso local" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notices and local access"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisos y acceso local"
+          }
+        }
+      }
+    },
     "Ayúdame a configurar Quipu en mi Mac. Explícame cada paso antes de que yo ejecute comandos y no cambies otras configuraciones de mi equipo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1607,6 +1675,23 @@
         }
       }
     },
+    "Catalán" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catalan"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catalán"
+          }
+        }
+      }
+    },
     "Cerrando la transcripción en vivo…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1638,6 +1723,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerrar"
+          }
+        }
+      }
+    },
+    "Chino" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chinese"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chino"
           }
         }
       }
@@ -2046,6 +2148,23 @@
         }
       }
     },
+    "Con MCP activo, un cliente local puede leer sesiones, transcripciones, informes, notas y preguntas. No expone audio ni API keys. Arranca Quipu con --mcp." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When MCP is on, a local client can read sessions, transcripts, reports, notes, and questions. It does not expose audio or API keys. Launch Quipu with --mcp."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con MCP activo, un cliente local puede leer sesiones, transcripciones, informes, notas y preguntas. No expone audio ni API keys. Arranca Quipu con --mcp."
+          }
+        }
+      }
+    },
     "Concede acceso al micrófono y a la grabación de pantalla." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2161,6 +2280,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configurada · Necesaria para Scribe v2 y Scribe v2 Realtime"
+          }
+        }
+      }
+    },
+    "Configurada · Necesaria para Scribe v3 y Scribe v3 Live" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configured · Required for Scribe v3 and Scribe v3 Live"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurada · Necesaria para Scribe v3 y Scribe v3 Live"
           }
         }
       }
@@ -2608,6 +2744,23 @@
         }
       }
     },
+    "Coreano" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korean"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coreano"
+          }
+        }
+      }
+    },
     "Correo" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2915,6 +3068,23 @@
         }
       }
     },
+    "Diccionario de términos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Term dictionary"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diccionario de términos"
+          }
+        }
+      }
+    },
     "Disponible" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2979,6 +3149,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durante la grabación"
+          }
+        }
+      }
+    },
+    "Durante la grabación Quipu muestra un aviso visible. El tono de inicio es opcional en Ajustes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "While recording, Quipu shows a visible notice. The start tone is optional in Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante la grabación Quipu muestra un aviso visible. El tono de inicio es opcional en Ajustes."
           }
         }
       }
@@ -4515,6 +4702,23 @@
         }
       }
     },
+    "Estas notas se guardan con la reunión y se incluyen en el informe como dato no confiable." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These notes are saved with the meeting and included in the report as untrusted data."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas notas se guardan con la reunión y se incluyen en el informe como dato no confiable."
+          }
+        }
+      }
+    },
     "Estos son los valores predeterminados. Puedes cambiarlos solo para una reunión al iniciar la grabación." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4600,6 +4804,23 @@
         }
       }
     },
+    "Falta el permiso de Grabación de pantalla" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen Recording permission is missing"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta el permiso de Grabación de pantalla"
+          }
+        }
+      }
+    },
     "Falta el token de Hugging Face necesario para el modelo local." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4681,6 +4902,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finalizada"
+          }
+        }
+      }
+    },
+    "Francés" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "French"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Francés"
           }
         }
       }
@@ -4964,6 +5202,23 @@
         }
       }
     },
+    "Grabación en curso. Avisa a las personas presentes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording in progress. Tell the people present."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabación en curso. Avisa a las personas presentes."
+          }
+        }
+      }
+    },
     "Grabación lista" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5049,6 +5304,23 @@
         }
       }
     },
+    "Grabar solo micrófono" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record microphone only"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar solo micrófono"
+          }
+        }
+      }
+    },
     "Guardar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5062,6 +5334,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardar"
+          }
+        }
+      }
+    },
+    "Guardar notas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar notas"
           }
         }
       }
@@ -5164,6 +5453,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hay varias organizaciones con ese nombre. Elige una en el menú."
+          }
+        }
+      }
+    },
+    "Hindi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hindi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hindi"
           }
         }
       }
@@ -5508,6 +5814,40 @@
         }
       }
     },
+    "Incluir nombres de personas y proyectos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include people and project names"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluir nombres de personas y proyectos"
+          }
+        }
+      }
+    },
+    "Indonesio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indonesian"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indonesio"
+          }
+        }
+      }
+    },
     "Inglés" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5589,6 +5929,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Instrucciones"
+          }
+        }
+      }
+    },
+    "Italiano" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italian"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Italiano"
+          }
+        }
+      }
+    },
+    "Japonés" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japanese"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Japonés"
           }
         }
       }
@@ -5688,6 +6062,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La organización seleccionada cambió. Vuelve a elegirla en el menú."
+          }
+        }
+      }
+    },
+    "La pregunta quedó sin respuesta al detener la grabación." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The question was left unanswered when recording stopped."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pregunta quedó sin respuesta al detener la grabación."
+          }
+        }
+      }
+    },
+    "La respuesta usa las transcripciones originales de las reuniones del proyecto, no un resumen de resúmenes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The answer uses the original transcripts of the project's meetings, not a summary of summaries."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La respuesta usa las transcripciones originales de las reuniones del proyecto, no un resumen de resúmenes."
           }
         }
       }
@@ -6507,6 +6915,23 @@
         }
       }
     },
+    "Necesaria para transcribir con Scribe v3 (grabación) o Scribe v3 Live (en vivo). Se guarda de forma segura en el llavero de macOS." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Required to transcribe with Scribe v3 (recording) or Scribe v3 Live (live). Stored securely in the macOS Keychain."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesaria para transcribir con Scribe v3 (grabación) o Scribe v3 Live (en vivo). Se guarda de forma segura en el llavero de macOS."
+          }
+        }
+      }
+    },
     "Necesario solo para descargar el modelo de identificación de hablantes (pyannote) la primera vez. La diarización en sí corre 100% local en esta Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6537,6 +6962,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesitas Whisper y un modelo una sola vez. Sin ellos puedes grabar, pero no transcribir."
+          }
+        }
+      }
+    },
+    "Neerlandés" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dutch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neerlandés"
           }
         }
       }
@@ -7354,6 +7796,23 @@
         }
       }
     },
+    "Notas personales" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas personales"
+          }
+        }
+      }
+    },
     "Nueva grabación" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7897,6 +8356,23 @@
         }
       }
     },
+    "Permitir el servidor MCP local de solo lectura" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow the local read-only MCP server"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir el servidor MCP local de solo lectura"
+          }
+        }
+      }
+    },
     "Persona" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8016,6 +8492,40 @@
         }
       }
     },
+    "Polaco" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polaco"
+          }
+        }
+      }
+    },
+    "Portugués" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portuguese"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portugués"
+          }
+        }
+      }
+    },
     "Posible coincidencia por correo: " : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8050,6 +8560,23 @@
         }
       }
     },
+    "Pregunta sobre esta reunión" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about this meeting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta sobre esta reunión"
+          }
+        }
+      }
+    },
     "Pregunta sobre la reunión: ¿qué se acordó?, ¿qué preguntó Ana?…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8067,6 +8594,23 @@
         }
       }
     },
+    "Pregunta sobre las reuniones de este proyecto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask about this project's meetings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta sobre las reuniones de este proyecto"
+          }
+        }
+      }
+    },
     "Preguntar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8080,6 +8624,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preguntar"
+          }
+        }
+      }
+    },
+    "Preguntar al proyecto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask the project"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar al proyecto"
+          }
+        }
+      }
+    },
+    "Preguntas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntas"
+          }
+        }
+      }
+    },
+    "Preguntas de la reunión" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting questions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntas de la reunión"
           }
         }
       }
@@ -8523,6 +9118,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quipu – detalle de error\nReunión: %@\nEstado: %@\n\n%@"
+          }
+        }
+      }
+    },
+    "Quipu envía estos términos a ElevenLabs como keyterms. El lote admite hasta 1000; el directo, hasta 100. ElevenLabs aplica un recargo de aproximadamente 20 % cuando hay keyterms." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quipu sends these terms to ElevenLabs as keyterms. Batch allows up to 1000; live allows up to 100. ElevenLabs adds about a 20% surcharge when keyterms are used."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quipu envía estos términos a ElevenLabs como keyterms. El lote admite hasta 1000; el directo, hasta 100. ElevenLabs aplica un recargo de aproximadamente 20 % cuando hay keyterms."
+          }
+        }
+      }
+    },
+    "Quipu usa estos términos en Whisper, en ElevenLabs y al generar informes o responder preguntas. ElevenLabs los recibe como keyterms: el lote admite hasta 1000 y el directo hasta 100, con un recargo de aproximadamente 20 %." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quipu uses these terms with Whisper, ElevenLabs, and when generating reports or answering questions. ElevenLabs receives them as keyterms: batch allows up to 1000 and live up to 100, with about a 20% surcharge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quipu usa estos términos en Whisper, en ElevenLabs y al generar informes o responder preguntas. ElevenLabs los recibe como keyterms: el lote admite hasta 1000 y el directo hasta 100, con un recargo de aproximadamente 20 %."
           }
         }
       }
@@ -8986,6 +9615,23 @@
         }
       }
     },
+    "Reproducir un tono al iniciar la grabación" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play a tone when recording starts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir un tono al iniciar la grabación"
+          }
+        }
+      }
+    },
     "Requiere configuración" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9016,6 +9662,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requiere haber aceptado la licencia de pyannote/speaker-diarization-3.1 en huggingface.co. Se guarda de forma segura en el llavero de macOS."
+          }
+        }
+      }
+    },
+    "Responde %@ con lo transcrito hasta ahora y el contexto del proyecto. Las preguntas se guardan con la reunión." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ answers using the transcript so far and the project context. Questions are saved with the meeting."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Responde %@ con lo transcrito hasta ahora y el contexto del proyecto. Las preguntas se guardan con la reunión."
           }
         }
       }
@@ -9137,6 +9800,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisar reunión"
+          }
+        }
+      }
+    },
+    "Ruso" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Russian"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruso"
           }
         }
       }
@@ -9527,6 +10207,23 @@
         }
       }
     },
+    "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without this permission Quipu will only record your microphone, not the call audio. Turn it on in System Settings, then quit and reopen Quipu for the change to take effect."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto."
+          }
+        }
+      }
+    },
     "Sin grabaciones" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9902,6 +10599,23 @@
         }
       }
     },
+    "Sueco" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swedish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sueco"
+          }
+        }
+      }
+    },
     "Texto" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10100,6 +10814,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos los participantes deben actualizar Quipu para sincronizar esta organización."
+          }
+        }
+      }
+    },
+    "Transcribe la reunión para preguntar sobre el texto final." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribe the meeting to ask about the final text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribe la reunión para preguntar sobre el texto final."
           }
         }
       }
@@ -10341,6 +11072,23 @@
         }
       }
     },
+    "Turco" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turkish"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turco"
+          }
+        }
+      }
+    },
     "Tus grabaciones aparecerán aquí y permanecerán en esta Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10371,6 +11119,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus reuniones, solo en tu Mac"
+          }
+        }
+      }
+    },
+    "Un término por línea. Se combinan con participantes, personas de la organización y nombres de proyecto." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One term per line. They are combined with participants, organization people, and project names."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un término por línea. Se combinan con participantes, personas de la organización y nombres de proyecto."
           }
         }
       }
@@ -10859,74 +11624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus reuniones, en un solo lugar"
-          }
-        }
-      }
-    },
-    "Falta el permiso de Grabación de pantalla" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Screen Recording permission is missing"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta el permiso de Grabación de pantalla"
-          }
-        }
-      }
-    },
-    "Abrir Ajustes del Sistema" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open System Settings"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir Ajustes del Sistema"
-          }
-        }
-      }
-    },
-    "Grabar solo micrófono" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record microphone only"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grabar solo micrófono"
-          }
-        }
-      }
-    },
-    "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Without this permission Quipu will only record your microphone, not the call audio. Turn it on in System Settings, then quit and reopen Quipu for the change to take effect."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin este permiso Quipu solo grabará tu micrófono, no el audio de la llamada. Actívalo en Ajustes del Sistema y luego cierra y vuelve a abrir Quipu para que el cambio surta efecto."
           }
         }
       }

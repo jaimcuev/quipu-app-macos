@@ -186,6 +186,36 @@ struct ReportTemplate: Identifiable, Codable, Hashable, Sendable {
         isBuiltIn: true,
         sections: ReportSectionSpec.defaultSections
     )
+
+    static let followUpSpanish = ReportTemplate(
+        id: UUID(uuidString: "C1A0F0A1-6B2E-4D77-9C3A-1F8E2B4D6A90")!,
+        name: "Seguimiento (español)",
+        instructions: "Redacta en español un borrador de seguimiento para enviar después de la reunión. Incluye un saludo breve, los acuerdos, las tareas con responsable y fecha cuando existan, y los puntos abiertos. No inventes destinatarios ni compromisos.",
+        isBuiltIn: true,
+        sections: [
+            ReportSectionSpec(key: "greeting", title: "Saludo", kind: .text),
+            ReportSectionSpec(key: "agreements", title: "Acuerdos", kind: .list),
+            ReportSectionSpec(key: "tasks", title: "Tareas y responsables", kind: .list),
+            ReportSectionSpec(key: "openItems", title: "Pendientes", kind: .list),
+            ReportSectionSpec(key: "closing", title: "Cierre", kind: .text)
+        ]
+    )
+
+    static let followUp = ReportTemplate(
+        id: UUID(uuidString: "A9D4E2C8-1B70-4F35-8E21-7C6A5D4B3F10")!,
+        name: "Follow-up draft",
+        instructions: "Write a follow-up draft to send after the meeting. Include a short greeting, the agreements, tasks with owners and dates when stated, and open items. Do not invent recipients or commitments.",
+        isBuiltIn: true,
+        sections: [
+            ReportSectionSpec(key: "greeting", title: "Greeting", kind: .text),
+            ReportSectionSpec(key: "agreements", title: "Agreements", kind: .list),
+            ReportSectionSpec(key: "tasks", title: "Tasks and owners", kind: .list),
+            ReportSectionSpec(key: "openItems", title: "Open items", kind: .list),
+            ReportSectionSpec(key: "closing", title: "Closing", kind: .text)
+        ]
+    )
+
+    static var builtIns: [ReportTemplate] { [.general, .generalSpanish, .followUp, .followUpSpanish] }
 }
 
 struct MeetingReportRecord: Identifiable, Codable, Hashable, Sendable {
@@ -242,6 +272,52 @@ struct AudioFileValidation: Codable, Hashable, Sendable {
     var byteCount: Int64?
 }
 
+/// A question about a meeting, asked while recording or afterwards. Saved with the session.
+struct LiveQuestion: Identifiable, Equatable, Codable, Hashable, Sendable {
+    enum State: Equatable, Codable, Hashable, Sendable {
+        case pending
+        case answered(String)
+        case failed(String)
+
+        private enum CodingKeys: String, CodingKey { case kind, text }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            switch try container.decode(String.self, forKey: .kind) {
+            case "answered": self = .answered(try container.decode(String.self, forKey: .text))
+            case "failed": self = .failed(try container.decode(String.self, forKey: .text))
+            default: self = .pending
+            }
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .pending:
+                try container.encode("pending", forKey: .kind)
+            case .answered(let text):
+                try container.encode("answered", forKey: .kind)
+                try container.encode(text, forKey: .text)
+            case .failed(let text):
+                try container.encode("failed", forKey: .kind)
+                try container.encode(text, forKey: .text)
+            }
+        }
+    }
+
+    var id: UUID
+    var question: String
+    var askedAt: TimeInterval
+    var state: State
+
+    init(id: UUID = UUID(), question: String, askedAt: TimeInterval, state: State = .pending) {
+        self.id = id
+        self.question = question
+        self.askedAt = askedAt
+        self.state = state
+    }
+}
+
 struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     enum Status: String, Codable, Sendable {
         case recording
@@ -288,6 +364,10 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
     /// Campo anterior conservado para poder abrir sesiones creadas por versiones previas.
     var report: MeetingReport?
     var errorMessage: String?
+    /// Notes the recorder writes during or after the meeting. Optional so older sessions still decode.
+    var personalNotes: String?
+    /// Questions asked during or after the meeting, kept with the session.
+    var questions: [LiveQuestion]?
 
     init(
         id: UUID = UUID(),
@@ -311,7 +391,9 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         transcript: MeetingTranscript? = nil,
         reports: [MeetingReportRecord]? = nil,
         report: MeetingReport? = nil,
-        errorMessage: String? = nil
+        errorMessage: String? = nil,
+        personalNotes: String? = nil,
+        questions: [LiveQuestion]? = nil
     ) {
         self.id = id
         self.projectID = projectID
@@ -335,6 +417,8 @@ struct MeetingSession: Identifiable, Codable, Hashable, Sendable {
         self.reports = reports
         self.report = report
         self.errorMessage = errorMessage
+        self.personalNotes = personalNotes
+        self.questions = questions
     }
 
     var reportRecords: [MeetingReportRecord] {

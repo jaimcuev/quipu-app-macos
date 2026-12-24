@@ -26,9 +26,9 @@ and runtime diagnostics. `AppModel` in `../ViewModels/` consumes these services.
 - `SessionRecoveryCoordinator` restores interrupted-session states and removes only known processing leftovers, excluding sessions currently owned by the app.
 - `ProjectCoordinator` validates and persists project metadata; `ProjectContextCoordinator` prepares and generates versioned context from original transcripts.
 - `SessionLibraryCoordinator` persists session moves, renames, speaker renames, report deletion and session deletion. `MeetingMergeCoordinator` creates merged recordings without changing their sources; `AudioMergeService` stops reading at the input file's frame count.
-- `ProcessingServices.swift:LocalWhisperTranscriptionService` (`TranscriptionService`) shells out to whisper-cli. Errors: `LocalWhisperError`.
+- `ProcessingServices.swift:LocalWhisperTranscriptionService` (`TranscriptionService`) shells out to whisper-cli. Errors: `LocalWhisperError`. When the dictionary has terms, they are passed as `--prompt` with `--carry-initial-prompt`.
 - `ProcessingServices.swift:MockTranscriptionService` and `ProcessingServices.swift:PassthroughDiarizationService` are test and preview stand-ins.
-- `ElevenLabsTranscriptionService.swift:ElevenLabsTranscriptionService` (`TranscriptionService`) does batch upload to Scribe (`model = "scribe_v2"`).
+- `ElevenLabsTranscriptionService.swift:ElevenLabsTranscriptionService` (`TranscriptionService`) does batch upload to Scribe (`model = "scribe_v3"`).
 - `ElevenLabsTranscriptionService.swift:ElevenLabsAPI` provides `apiKeyAccount`, `isConfigured`, `apiKey(keychain:)`, `Failure`, and `errorDetail(from:)`.
 - `ElevenLabsTranscriptionService.swift:ScribeSegmentBuilder.segments(...)` and `speakerNamer(defaultSpeaker:diarized:)` build segments from `ScribeWord`.
 - `TranscriptionProviders.swift:LiveTranscriptionService` is a protocol (`engineName`, `makeSession(speaker:eventHandler:)`). `TranscriptionProviders.swift:LiveTranscriptionSession` is a protocol (`start`, `append`, `commitPendingSpeech`, `finish`, `cancel`). Related types: `LiveTranscriptEvent`, `LiveTranscriptionState`, `LiveTranscriptionOutcome`, and `PCM16StreamConverter`.

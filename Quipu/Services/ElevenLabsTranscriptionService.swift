@@ -145,13 +145,14 @@ enum ScribeSegmentBuilder {
     }
 }
 
-/// Batch transcription of the recorded files with ElevenLabs Scribe v2. Each source is
+/// Batch transcription of the recorded files with ElevenLabs Scribe v3. Each source is
 /// uploaded separately so the microphone stays "You" and the system audio is diarized.
 struct ElevenLabsTranscriptionService: TranscriptionService {
     var apiKey: String?
     var language: TranscriptionLanguage
+    var keyterms: [String] = TermDictionaryStore().seededKeyterms(live: false)
     var endpoint = URL(string: "https://api.elevenlabs.io/v1/speech-to-text")!
-    static let model = "scribe_v2"
+    static let model = "scribe_v3"
 
     private struct Response: Decodable {
         var words: [ScribeWord]
@@ -192,6 +193,8 @@ struct ElevenLabsTranscriptionService: TranscriptionService {
             ("diarize", diarize ? "true" : "false")
         ]
         if let code = language.code { fields.append(("language_code", code)) }
+        let terms = keyterms.isEmpty ? TermDictionaryStore().seededKeyterms(live: false) : keyterms
+        for term in terms { fields.append(("keyterms", term)) }
 
         let boundary = "QuipuBoundary-\(UUID().uuidString)"
         let bodyURL = FileManager.default.temporaryDirectory

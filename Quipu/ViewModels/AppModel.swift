@@ -114,6 +114,17 @@ final class AppModel: ObservableObject {
     @Published var transcriptionLanguage: TranscriptionLanguage {
         didSet { preferences.set(transcriptionLanguage.rawValue, forKey: "transcriptionLanguage") }
     }
+    @Published var termDictionary: TermDictionary {
+        didSet { try? termDictionaryStore.persist(termDictionary) }
+    }
+    @Published var playsRecordingStartTone: Bool {
+        didSet { preferences.set(playsRecordingStartTone, forKey: "playsRecordingStartTone") }
+    }
+    @Published var mcpServerEnabled: Bool {
+        didSet { preferences.set(mcpServerEnabled, forKey: "mcpServerEnabled") }
+    }
+    @Published var projectQuestionAnswer: String?
+    @Published var isAskingProjectQuestion = false
     @Published private(set) var reportTemplates: [ReportTemplate]
     @Published private(set) var projectContextHistory: [UUID: [ProjectContextDocument]]
     @Published private(set) var runtimeStatus = LocalRuntimeStatus.checking
@@ -146,6 +157,7 @@ final class AppModel: ObservableObject {
     private let organizationDirectoryStore: OrganizationDirectoryStore
     private let participantLinkStore: SessionParticipantLinkStore
     private let projectContextStore: ProjectContextStore
+    private let termDictionaryStore: TermDictionaryStore
     private lazy var cloudStateStore = CloudOrganizationStateStore(environment: cloudEnvironment)
     private lazy var cloudTransport = CloudOrganizationTransport()
     private var cloudAvailable = false
@@ -189,6 +201,7 @@ final class AppModel: ObservableObject {
         organizationDirectoryStore: OrganizationDirectoryStore = OrganizationDirectoryStore(),
         participantLinkStore: SessionParticipantLinkStore = SessionParticipantLinkStore(),
         projectContextStore: ProjectContextStore = ProjectContextStore(),
+        termDictionaryStore: TermDictionaryStore = TermDictionaryStore(),
         importsFromICloud: Bool = false,
         allowsCloudOrganizationSync: Bool = false,
         allowsLiveTranscription: Bool = false,
@@ -221,6 +234,10 @@ final class AppModel: ObservableObject {
         self.transcriptionLanguage = TranscriptionLanguage(
             rawValue: defaults.string(forKey: "transcriptionLanguage") ?? "en"
         ) ?? .english
+        self.termDictionaryStore = termDictionaryStore
+        self.termDictionary = termDictionaryStore.load()
+        self.playsRecordingStartTone = defaults.object(forKey: "playsRecordingStartTone") as? Bool ?? false
+        self.mcpServerEnabled = defaults.object(forKey: "mcpServerEnabled") as? Bool ?? false
         self.reportTemplates = ReportTemplateStore(defaults: preferences).load()
         self.projectStore = projectStore
         self.organizationStore = organizationStore
@@ -967,7 +984,7 @@ final class AppModel: ObservableObject {
             speakerActivity: []
         )
 
-        let liveService = makeLiveTranscriptionService(options: recordingOptions)
+        let liveService = makeLiveTranscriptionService(options: recordingOptions, participants: participants)
         liveCoordinator.begin(liveService)
         let echo = EchoReference()
 
@@ -1023,6 +1040,7 @@ final class AppModel: ObservableObject {
             elapsedTimer.value = 0
             phase = .recording
             processingStage = nil
+            if playsRecordingStartTone { NSSound(named: "Tink")?.play() }
             startTimer()
             await reload()
             selection = session.id
@@ -1066,11 +1084,14 @@ final class AppModel: ObservableObject {
         _ = await (micStop, systemStop)
         microphone.bufferHandler = nil
         systemAudio.bufferHandler = nil
-        var liveResult: (transcript: MeetingTranscript, isComplete: Bool, failure: String?)?
+        var liveResult: (transcript: MeetingTranscript, isComplete: Bool, failure: String?, questions: [LiveQuestion])?
         if liveCoordinator.hasSessions {
             phase = .processing
             processingStage = .finalizingLiveTranscript
             liveResult = await liveCoordinator.finish()
+            if let questions = liveResult?.questions, !questions.isEmpty {
+                session.questions = (session.questions ?? []) + questions
+            }
         }
         captureStatus = AudioCaptureStatus()
         audioLevelMonitor.reset()
@@ -1124,12 +1145,18 @@ final class AppModel: ObservableObject {
     /// Kept next to the audio so a live transcript survives a failed or cancelled processing.
     static let liveTranscriptFileName = "live-transcript.json"
 
-    private func makeLiveTranscriptionService(options: RecordingOptions) -> (any LiveTranscriptionService)? {
+    private func makeLiveTranscriptionService(options: RecordingOptions, participants: [String] = []) -> (any LiveTranscriptionService)? {
         guard let provider = options.liveTranscriptionProvider, provider.supportsLive else { return nil }
         if let liveTranscriptionOverride { return liveTranscriptionOverride }
         guard allowsLiveTranscription else { return nil }
         do {
-            return try ProviderCatalog.transcriptionAdapter(for: provider).liveService(language: options.transcriptionLanguage)
+            guard var service = try ProviderCatalog.transcriptionAdapter(for: provider).liveService(language: options.transcriptionLanguage) else { return nil }
+            if var elevenLabs = service as? ElevenLabsRealtimeTranscriptionService {
+                elevenLabs.keyterms = termDictionaryStore.seededKeyterms(live: true, participants: participants)
+                elevenLabs.diarizeSystemAudio = true
+                service = elevenLabs
+            }
+            return service
         } catch {
             alertMessage = error.localizedDescription + " " +
                 String(localized: "La reunión se graba igual y podrás transcribirla al terminar.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
@@ -1142,6 +1169,103 @@ final class AppModel: ObservableObject {
         liveCoordinator.ask(text, session: session, elapsed: elapsed,
                             projectContext: projectContext(for: project(for: session)),
                             service: analysisService(for: analysisProvider))
+    }
+
+    func updatePersonalNotes(_ notes: String, in session: MeetingSession) async {
+        guard var current = sessions.first(where: { $0.id == session.id }) ?? (currentSession?.id == session.id ? currentSession : nil) else { return }
+        let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        current.personalNotes = trimmed.isEmpty ? nil : notes
+        if currentSession?.id == current.id { currentSession = current }
+        do {
+            try await repository.save(current)
+            await reload()
+            selection = current.id
+        } catch { alertMessage = error.localizedDescription }
+    }
+
+    func askSessionQuestion(_ text: String, session: MeetingSession) async {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { return }
+        guard let current = sessions.first(where: { $0.id == session.id }), let transcript = current.transcript else {
+            alertMessage = String(localized: "Todavía no hay texto transcrito para responder.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
+        var entry = LiveQuestion(question: question, askedAt: current.duration)
+        var updated = current
+        updated.questions = (updated.questions ?? []) + [entry]
+        await saveIgnoringErrors(updated)
+        await reload()
+        let template = ReportPromptKit.meetingQuestionTemplate(
+            question: question,
+            projectContext: projectContext(for: project(for: current)).map(Self.contextText),
+            finished: true
+        )
+        do {
+            let report = try await analysisService(for: analysisProvider).analyze(session: current, transcript: transcript, template: template)
+            let answer = report.sections.first.map { $0.text.isEmpty ? $0.items.joined(separator: "\n") : $0.text } ?? ""
+            entry.state = answer.isEmpty
+                ? .failed(String(localized: "El proveedor no devolvió una respuesta.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                : .answered(answer)
+        } catch {
+            entry.state = .failed(error.localizedDescription)
+        }
+        if var latest = sessions.first(where: { $0.id == current.id }) {
+            var questions = latest.questions ?? []
+            if let index = questions.firstIndex(where: { $0.id == entry.id }) { questions[index] = entry }
+            else { questions.append(entry) }
+            latest.questions = questions
+            await saveIgnoringErrors(latest)
+            await reload()
+            selection = latest.id
+        }
+    }
+
+    func askProjectQuestion(_ text: String, project: MeetingProject) async {
+        let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !question.isEmpty else { return }
+        let sources = sessions.filter { ($0.projectID ?? MeetingProject.defaultID) == project.id && $0.transcript != nil }
+            .sorted { $0.startedAt < $1.startedAt }
+        guard !sources.isEmpty else {
+            projectQuestionAnswer = String(localized: "This project does not have any transcribed meetings to build its context yet.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
+        isAskingProjectQuestion = true
+        defer { isAskingProjectQuestion = false }
+        var offset: TimeInterval = 0
+        var segments: [TranscriptSegment] = []
+        for source in sources {
+            let label = String(localized: "Llamada: \(source.title) · \(source.startedAt.appFormatted(date: .abbreviated, time: .omitted))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            segments.append(TranscriptSegment(startTime: offset, endTime: offset, speaker: "System", text: label))
+            let sourceSegments = source.transcript?.segments ?? []
+            segments += sourceSegments.map { TranscriptSegment(startTime: offset + $0.startTime, endTime: offset + $0.endTime, speaker: $0.speaker, text: $0.text) }
+            offset += max(source.duration, sourceSegments.last?.endTime ?? 0) + 1
+        }
+        let transcript = MeetingTranscript(segments: segments, engine: String(localized: "Contexto de proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+        let snapshot = MeetingSession(
+            projectID: project.id, title: project.name, startedAt: .now,
+            duration: sources.reduce(0) { $0 + $1.duration },
+            participants: Array(Set(sources.flatMap(\.participants))).sorted(),
+            status: .completed, transcript: transcript,
+            personalNotes: sources.compactMap(\.personalNotes).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        )
+        let template = ReportPromptKit.meetingQuestionTemplate(
+            question: question,
+            projectContext: projectContext(for: project).map(Self.contextText),
+            finished: true
+        )
+        do {
+            let report = try await analysisService(for: analysisProvider).analyze(session: snapshot, transcript: transcript, template: template)
+            projectQuestionAnswer = report.sections.first.map { $0.text.isEmpty ? $0.items.joined(separator: "\n") : $0.text }
+        } catch {
+            projectQuestionAnswer = error.localizedDescription
+        }
+    }
+
+    private static func contextText(_ document: ProjectContextDocument) -> String {
+        document.report.sections.map { section in
+            let body = section.kind == .text ? section.text : section.items.map { "- \($0)" }.joined(separator: "\n")
+            return "\(section.title):\n\(body)"
+        }.joined(separator: "\n\n")
     }
 
     func copyText(_ text: String) {
@@ -1407,7 +1531,7 @@ final class AppModel: ObservableObject {
         do {
             let coordinator = SessionProcessingCoordinator(
                 repository: repository,
-                transcription: transcriptionService(options: session.recordingOptions),
+                transcription: transcriptionService(options: session.recordingOptions, participants: session.participants),
                 diarization: diarization,
                 audioInspector: audioInspector
             )
@@ -1606,10 +1730,23 @@ final class AppModel: ObservableObject {
         ProviderCatalog.transcriptionAdapter(for: provider).isLiveReady(runtimeStatus)
     }
 
-    private func transcriptionService(options: RecordingOptions?) -> any TranscriptionService {
+    private func transcriptionService(options: RecordingOptions?, participants: [String] = []) -> any TranscriptionService {
         if let transcriptionOverride { return transcriptionOverride }
         let options = options ?? defaultRecordingOptions
-        return ProviderCatalog.transcriptionAdapter(for: options.transcriptionProvider).batchService(language: options.transcriptionLanguage)
+        let language = options.transcriptionLanguage
+        let terms = termDictionaryStore.seededKeyterms(live: false, participants: participants)
+        switch options.transcriptionProvider {
+        case .whisperLocal:
+            var whisper = LocalWhisperTranscriptionService(language: language)
+            whisper.terms = terms
+            return NormalizedTranscriptionService(providerID: TranscriptionProvider.whisperLocal.rawValue, base: whisper)
+        case .elevenLabs:
+            var elevenLabs = ElevenLabsTranscriptionService(apiKey: ElevenLabsAPI.apiKey(), language: language)
+            elevenLabs.keyterms = terms
+            return NormalizedTranscriptionService(providerID: TranscriptionProvider.elevenLabs.rawValue, base: elevenLabs)
+        default:
+            return ProviderCatalog.transcriptionAdapter(for: options.transcriptionProvider).batchService(language: language)
+        }
     }
 
     private func analysisService(for provider: MeetingAnalysisProvider) -> any MeetingAnalysisService {

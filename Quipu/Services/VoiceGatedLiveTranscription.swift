@@ -155,7 +155,7 @@ final class VoiceGatedLiveTranscriptionSession: LiveTranscriptionSession, @unche
         self.role = role
         self.echo = echo
         self.eventHandler = eventHandler
-        inner = service.makeSession(speaker: speaker) { [weak self] event in
+        inner = service.makeSession(speaker: speaker, diarize: role == .systemAudio) { [weak self] event in
             self?.forward(event)
         }
     }
