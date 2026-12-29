@@ -174,6 +174,7 @@ struct AppleSpeechTranscriptionService: TranscriptionService {
         defer { try? FileManager.default.removeItem(at: inputURL) }
         do {
             try preparation.prepare(inputURL: sourceURL, outputURL: inputURL)
+            try LocalProcessSecurity.restrictExistingFile(at: inputURL)
         } catch {
             throw AppleSpeechError.conversionFailed(error.localizedDescription)
         }

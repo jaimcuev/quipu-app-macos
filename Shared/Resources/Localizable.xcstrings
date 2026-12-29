@@ -4173,6 +4173,23 @@
         }
       }
     },
+    "El ejecutable debe pertenecer a tu usuario o a root y no puede ser escribible por grupo u otros." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The executable must belong to your user or root and must not be writable by group or others."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El ejecutable debe pertenecer a tu usuario o a root y no puede ser escribible por grupo u otros."
+          }
+        }
+      }
+    },
     "Elige la ruta completa del ejecutable." : {
       "extractionState" : "manual",
       "localizations" : {

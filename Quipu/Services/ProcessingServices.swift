@@ -163,16 +163,18 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
 
         do {
             try preparation.prepare(inputURL: sourceURL, outputURL: inputURL)
+            try LocalProcessSecurity.restrictExistingFile(at: inputURL)
         } catch {
             throw LocalWhisperError.conversionFailed(error.localizedDescription)
         }
 
-        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        try LocalProcessSecurity.createPrivateFile(at: logURL)
         let logHandle = try FileHandle(forWritingTo: logURL)
         defer { try? logHandle.close() }
 
         let process = Process()
         process.executableURL = executableURL
+        process.environment = RuntimeDiagnosticsService.commandEnvironment(for: executableURL)
         process.arguments = Self.cliArguments(
             modelPath: modelURL.path,
             inputPath: inputURL.path,
@@ -191,7 +193,7 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
             let message = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
-            throw LocalWhisperError.processFailed(String(message.suffix(2_000)))
+            throw LocalWhisperError.processFailed(LocalProcessSecurity.redactSecrets(in: String(message.suffix(2_000))))
         }
         guard let data = try? Data(contentsOf: jsonURL),
               let output = try? JSONDecoder().decode(WhisperOutput.self, from: data) else {
@@ -322,14 +324,14 @@ struct CodexCLIMeetingAnalysisService: MeetingAnalysisService {
 
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("Quipu-Codex-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try LocalProcessSecurity.createPrivateDirectory(at: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let schemaURL = folder.appendingPathComponent("report-schema.json")
         let outputURL = folder.appendingPathComponent("report.json")
         let logURL = folder.appendingPathComponent("codex.log")
-        try Self.schemaData(for: template.sections).write(to: schemaURL, options: .atomic)
-        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        try LocalProcessSecurity.writePrivate(Self.schemaData(for: template.sections), to: schemaURL)
+        try LocalProcessSecurity.createPrivateFile(at: logURL)
 
         let logHandle = try FileHandle(forWritingTo: logURL)
         defer { try? logHandle.close() }
@@ -371,7 +373,7 @@ struct CodexCLIMeetingAnalysisService: MeetingAnalysisService {
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
             let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
-            throw CodexError.unavailable(String(log.suffix(2_000)))
+            throw CodexError.unavailable(LocalProcessSecurity.redactSecrets(in: String(log.suffix(2_000))))
         }
         guard let data = try? Data(contentsOf: outputURL),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -477,13 +479,13 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
 
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("Quipu-Bob-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try LocalProcessSecurity.createPrivateDirectory(at: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let outputURL = folder.appendingPathComponent("report-envelope.json")
         let logURL = folder.appendingPathComponent("bob.log")
-        FileManager.default.createFile(atPath: outputURL.path, contents: nil)
-        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        try LocalProcessSecurity.createPrivateFile(at: outputURL)
+        try LocalProcessSecurity.createPrivateFile(at: logURL)
         let outputHandle = try FileHandle(forWritingTo: outputURL)
         let logHandle = try FileHandle(forWritingTo: logURL)
         defer {
@@ -525,7 +527,7 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
             let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
-            throw BobError.unavailable(String(log.suffix(2_000)))
+            throw BobError.unavailable(LocalProcessSecurity.redactSecrets(in: String(log.suffix(2_000))))
         }
         try? outputHandle.synchronize()
         guard let data = try? Data(contentsOf: outputURL),
@@ -623,13 +625,13 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
 
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("Quipu-Claude-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try LocalProcessSecurity.createPrivateDirectory(at: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
 
         let outputURL = folder.appendingPathComponent("report-envelope.json")
         let logURL = folder.appendingPathComponent("claude.log")
-        FileManager.default.createFile(atPath: outputURL.path, contents: nil)
-        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        try LocalProcessSecurity.createPrivateFile(at: outputURL)
+        try LocalProcessSecurity.createPrivateFile(at: logURL)
         let outputHandle = try FileHandle(forWritingTo: outputURL)
         let logHandle = try FileHandle(forWritingTo: logURL)
         defer {
@@ -675,7 +677,7 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
             let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
-            throw ClaudeError.unavailable(String(log.suffix(2_000)))
+            throw ClaudeError.unavailable(LocalProcessSecurity.redactSecrets(in: String(log.suffix(2_000))))
         }
         try? outputHandle.synchronize()
         guard let data = try? Data(contentsOf: outputURL) else { throw ClaudeError.invalidResponse }

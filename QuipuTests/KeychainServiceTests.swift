@@ -21,4 +21,23 @@ struct KeychainServiceTests {
         let keychain = KeychainService(deleteItem: { _ in errSecItemNotFound })
         try keychain.removeValue(forAccount: "test")
     }
+
+    @Test func savedCredentialsRequestWhenUnlockedThisDeviceOnly() throws {
+        var added: [String: Any] = [:]
+        var updated: [String: Any] = [:]
+        let keychain = KeychainService(
+            updateItem: { _, attributes in
+                updated = attributes as? [String: Any] ?? [:]
+                return errSecItemNotFound
+            },
+            addItem: { item in
+                added = item as? [String: Any] ?? [:]
+                return errSecSuccess
+            }
+        )
+        try keychain.set("secret", forAccount: "test")
+        let accessible = kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
+        #expect(updated[kSecAttrAccessible as String] as? String == accessible)
+        #expect(added[kSecAttrAccessible as String] as? String == accessible)
+    }
 }

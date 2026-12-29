@@ -406,6 +406,28 @@ struct QuipuTests {
             .appendingPathComponent(".codex", isDirectory: true).path)
     }
 
+    @Test func commandEnvironmentDropsInheritedSecretsAndLoaderOverrides() {
+        let executable = URL(fileURLWithPath: "/opt/homebrew/bin/codex")
+        let environment = RuntimeDiagnosticsService.commandEnvironment(
+            for: executable,
+            environment: [
+                "PATH": "/usr/bin",
+                "ELEVENLABS_API_KEY": "eleven-secret",
+                "BOB_API_KEY": "bob-secret",
+                "HF_TOKEN": "hf-secret",
+                "DYLD_INSERT_LIBRARIES": "/tmp/evil.dylib",
+                "DYLD_LIBRARY_PATH": "/tmp/libs"
+            ]
+        )
+
+        #expect(environment["ELEVENLABS_API_KEY"] == nil)
+        #expect(environment["BOB_API_KEY"] == nil)
+        #expect(environment["HF_TOKEN"] == nil)
+        #expect(environment["DYLD_INSERT_LIBRARIES"] == nil)
+        #expect(environment["DYLD_LIBRARY_PATH"] == nil)
+        #expect(environment["PATH"]?.contains("/opt/homebrew/bin") == true)
+    }
+
     @MainActor
     @Test func stoppingRecordingLeavesItReadyForManualProcessing() async throws {
         let root = FileManager.default.temporaryDirectory
