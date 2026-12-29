@@ -29,6 +29,9 @@ struct CustomCLIConfiguration: Codable, Equatable, Sendable {
               FileManager.default.isExecutableFile(atPath: path) else {
             return String(localized: "No se encontró un archivo ejecutable en esa ruta.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
+        guard LocalProcessSecurity.isTrustedExecutable(URL(fileURLWithPath: path)) else {
+            return String(localized: "The executable must belong to your user or root and must not be writable by group or others.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
         return nil
     }
 }
@@ -57,7 +60,7 @@ struct CustomCLIMeetingAnalysisService: MeetingAnalysisService {
             if let message = configuration.validationMessage { throw CLIError.configuration(message) }
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("Quipu-CustomCLI-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try LocalProcessSecurity.createPrivateDirectory(at: folder)
             defer { try? FileManager.default.removeItem(at: folder) }
 
             let schema = String(decoding: try ReportPromptKit.jsonSchemaData(for: template.sections), as: UTF8.self)
@@ -80,9 +83,9 @@ struct CustomCLIMeetingAnalysisService: MeetingAnalysisService {
             let inputURL = folder.appendingPathComponent("prompt.txt")
             let outputURL = folder.appendingPathComponent("report.json")
             let errorURL = folder.appendingPathComponent("stderr.txt")
-            try Data(prompt.utf8).write(to: inputURL)
-            FileManager.default.createFile(atPath: outputURL.path, contents: nil)
-            FileManager.default.createFile(atPath: errorURL.path, contents: nil)
+            try LocalProcessSecurity.writePrivate(Data(prompt.utf8), to: inputURL)
+            try LocalProcessSecurity.createPrivateFile(at: outputURL)
+            try LocalProcessSecurity.createPrivateFile(at: errorURL)
             let input = try FileHandle(forReadingFrom: inputURL)
             let output = try FileHandle(forWritingTo: outputURL)
             let errors = try FileHandle(forWritingTo: errorURL)
@@ -113,7 +116,7 @@ struct CustomCLIMeetingAnalysisService: MeetingAnalysisService {
             try errors.synchronize()
             guard process.terminationStatus == 0 else {
                 let detail = (try? String(contentsOf: errorURL, encoding: .utf8)) ?? ""
-                throw CLIError.execution(detail.isEmpty ? String(localized: "código \(process.terminationStatus)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : String(detail.suffix(2_000)))
+                throw CLIError.execution(detail.isEmpty ? String(localized: "código \(process.terminationStatus)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : LocalProcessSecurity.redactSecrets(in: String(detail.suffix(2_000))))
             }
             let data = try Data(contentsOf: outputURL)
             guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

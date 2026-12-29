@@ -8,7 +8,7 @@ enum CloudOrganizationLocalProjection {
 
         var errorDescription: String? {
             switch self {
-            case .invalidOrganization: "La organización compartida no es válida."
+            case .invalidOrganization: String(localized: "The shared organization is not valid.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
     }

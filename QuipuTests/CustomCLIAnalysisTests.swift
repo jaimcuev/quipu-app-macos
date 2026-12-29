@@ -47,6 +47,18 @@ struct CustomCLIAnalysisTests {
         #expect(CustomCLIConfiguration(executablePath: "/private/tmp").validationMessage != nil)
         #expect(CustomCLIConfiguration(executablePath: "/bin/sh").validationMessage == nil)
     }
+
+    @Test func customCLIRejectsGroupOrWorldWritableExecutables() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Quipu CLI Trust \(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let scriptURL = folder.appendingPathComponent("writable.sh")
+        try Data("#!/bin/sh\n".utf8).write(to: scriptURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o777], ofItemAtPath: scriptURL.path)
+        #expect(CustomCLIConfiguration(executablePath: scriptURL.path).validationMessage != nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: scriptURL.path)
+        #expect(CustomCLIConfiguration(executablePath: scriptURL.path).validationMessage == nil)
+    }
 }
 
 private struct CLIFixture {

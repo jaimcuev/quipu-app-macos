@@ -174,6 +174,7 @@ struct AppleSpeechTranscriptionService: TranscriptionService {
         defer { try? FileManager.default.removeItem(at: inputURL) }
         do {
             try preparation.prepare(inputURL: sourceURL, outputURL: inputURL)
+            try LocalProcessSecurity.restrictExistingFile(at: inputURL)
         } catch {
             throw AppleSpeechError.conversionFailed(error.localizedDescription)
         }
@@ -329,7 +330,7 @@ final class AppleSpeechLiveSession: LiveTranscriptionSession, @unchecked Sendabl
             let options = SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .lingering)
             let analyzer = SpeechAnalyzer(modules: [transcriber], options: options)
             guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
-                throw AppleSpeechError.modelUnavailable("formato de audio")
+                throw AppleSpeechError.modelUnavailable(String(localized: "audio format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
             let converter = AppleSpeechBufferConverter(outputFormat: format)
             let (sequence, builder) = AsyncStream.makeStream(of: AnalyzerInput.self)

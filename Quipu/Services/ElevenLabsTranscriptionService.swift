@@ -203,6 +203,7 @@ struct ElevenLabsTranscriptionService: TranscriptionService {
         // Recordings can be hundreds of megabytes; stream the body to disk instead of memory.
         try await Task.detached(priority: .userInitiated) {
             try Self.writeMultipartBody(to: bodyURL, boundary: boundary, fields: fields, fileURL: fileURL)
+            try LocalProcessSecurity.restrictExistingFile(at: bodyURL)
         }.value
 
         var request = URLRequest(url: endpoint)
@@ -229,7 +230,7 @@ struct ElevenLabsTranscriptionService: TranscriptionService {
         fields: [(String, String)],
         fileURL: URL
     ) throws {
-        FileManager.default.createFile(atPath: bodyURL.path, contents: nil)
+        try LocalProcessSecurity.createPrivateFile(at: bodyURL)
         let output = try FileHandle(forWritingTo: bodyURL)
         defer { try? output.close() }
         var header = ""

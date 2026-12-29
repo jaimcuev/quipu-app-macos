@@ -45,18 +45,18 @@ struct CloudOrganizationJoinView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Vincular organización").font(.title2.bold())
+            Text(localized("Vincular organización")).font(.title2.bold())
             if presentation.candidates.contains(where: { $0.id == presentation.snapshot.organization.id }) {
-                Text("Esta organización ya existe en esta Mac. Revisa sus datos para volver a conectarla. Tus proyectos y reuniones permanecen en esta Mac.")
+                Text(localized("Esta organización ya existe en esta Mac. Revisa sus datos para volver a conectarla. Tus proyectos y reuniones permanecen en esta Mac."))
                     .foregroundStyle(.secondary)
             } else {
-                Text("Recibiste una organización con un nombre similar a una que ya existe. Confirma si es la misma. Tus proyectos y reuniones permanecen en esta Mac.")
+                Text(localized("Recibiste una organización con un nombre similar a una que ya existe. Confirma si es la misma. Tus proyectos y reuniones permanecen en esta Mac."))
                     .foregroundStyle(.secondary)
             }
-            Text("Al combinar, los perfiles y campos de esta organización se compartirán con sus participantes.")
+            Text(localized("Al combinar, los perfiles y campos de esta organización se compartirán con sus participantes."))
                 .font(.callout).foregroundStyle(.secondary)
-            Picker("Organización de esta Mac", selection: $selectedOrganization) {
-                Text("Selecciona una organización").tag(UUID?.none)
+            Picker(localized("Organización de esta Mac"), selection: $selectedOrganization) {
+                Text(localized("Selecciona una organización")).tag(UUID?.none)
                 ForEach(presentation.candidates) { organization in
                     Text(presentation.candidates.count > 1 ? "\(organization.name) · \(organization.id.uuidString.prefix(8))" : organization.name)
                         .tag(Optional(organization.id))
@@ -64,23 +64,23 @@ struct CloudOrganizationJoinView: View {
             }.accessibilityIdentifier("joinOrganizationPicker")
             .onChange(of: selectedOrganization) { _, _ in matches = [:]; fieldMatches = [:]; preferLocalFields = [:]; resolvedFields = [:] }
             if presentation.candidates.isEmpty {
-                Text("La organización existente ya está compartida. Sus espacios y permisos se mantienen separados.").foregroundStyle(.orange)
+                Text(localized("La organización existente ya está compartida. Sus espacios y permisos se mantienen separados.")).foregroundStyle(.orange)
             }
             if let local {
-                Text("Personas en esta Mac: \(local.people.count) · Personas compartidas: \(remote.people.count)")
+                Text(String(localized: "Personas en esta Mac: \(local.people.count) · Personas compartidas: \(remote.people.count)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.headline)
-                Text("Para cada persona local, elige su equivalente solo si estás seguro. Las demás se agregarán como personas independientes. Si hay datos distintos, elige el valor de cada campo; los campos vacíos se completan con el otro perfil.")
+                Text(localized("Para cada persona local, elige su equivalente solo si estás seguro. Las demás se agregarán como personas independientes. Si hay datos distintos, elige el valor de cada campo; los campos vacíos se completan con el otro perfil."))
                     .font(.callout).foregroundStyle(.secondary)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if !local.customFields.isEmpty {
-                            Text("Campos personalizados").font(.headline)
-                            Text("Vincula solo los campos que tengan el mismo significado; los demás se conservarán por separado.").font(.callout)
+                            Text(localized("Campos personalizados")).font(.headline)
+                            Text(localized("Vincula solo los campos que tengan el mismo significado; los demás se conservarán por separado.")).font(.callout)
                             ForEach(local.customFields) { field in
                                 Picker(field.name, selection: Binding<UUID?>(
                                     get: { fieldMatches[field.id] },
                                     set: { fieldMatches[field.id] = $0; preferLocalFields = [:]; resolvedFields = [:] })) {
-                                        Text("Conservar campo independiente").tag(UUID?.none)
+                                        Text(localized("Conservar campo independiente")).tag(UUID?.none)
                                         ForEach(remote.customFields) { remoteField in
                                             Text(remoteField.name).tag(Optional(remoteField.id))
                                         }
@@ -90,17 +90,17 @@ struct CloudOrganizationJoinView: View {
                         ForEach(local.people) { person in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(profile(person, directory: local)).textSelection(.enabled)
-                                Picker("Es la misma persona que", selection: Binding<UUID?>(
+                                Picker(localized("Es la misma persona que"), selection: Binding<UUID?>(
                                     get: { matches[person.id] },
                                     set: { matches[person.id] = $0; preferLocalFields = [:]; resolvedFields = [:] })) {
-                                    Text("Mantener como persona independiente").tag(UUID?.none)
+                                    Text(localized("Mantener como persona independiente")).tag(UUID?.none)
                                     ForEach(remote.people) { shared in
                                         Text(matchLabel(person, shared: shared)).tag(Optional(shared.id))
                                     }
                                 }
                                 .accessibilityIdentifier("joinPerson-\(person.id.uuidString)")
                                 if let selected = matches[person.id], let shared = remote.people.first(where: { $0.id == selected }) {
-                                    Text("Perfil compartido: \(profile(shared, directory: remote))").textSelection(.enabled)
+                                    Text(String(localized: "Perfil compartido: \(profile(shared, directory: remote))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).textSelection(.enabled)
                                     ForEach(conflicts(person, shared: shared, local: local)) { conflict in
                                         VStack(alignment: .leading) {
                                             Text(conflict.label).font(.caption.bold())
@@ -113,9 +113,9 @@ struct CloudOrganizationJoinView: View {
                                                     preferLocalFields[person.id] = fields
                                                     resolvedFields[person.id, default: []].insert(conflict.id)
                                                 })) {
-                                                    Text("Selecciona un valor").tag(Bool?.none).disabled(true)
-                                                    Text("Compartido: \(conflict.shared)").tag(Optional(false))
-                                                    Text("Esta Mac: \(conflict.local)").tag(Optional(true))
+                                                    Text(localized("Selecciona un valor")).tag(Bool?.none).disabled(true)
+                                                    Text(String(localized: "Compartido: \(conflict.shared)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(Optional(false))
+                                                    Text(String(localized: "Esta Mac: \(conflict.local)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).tag(Optional(true))
                                                 }.pickerStyle(.radioGroup)
                                         }
                                     }
@@ -125,16 +125,16 @@ struct CloudOrganizationJoinView: View {
                     }
                 }
                 if let reviewError { Text(reviewError).foregroundStyle(.orange) }
-                if duplicatedTargets { Text("Cada persona o campo compartido solo puede vincularse una vez.").foregroundStyle(.orange) }
-                if unresolvedFields { Text("Elige un valor para cada diferencia antes de combinar.").foregroundStyle(.orange) }
+                if duplicatedTargets { Text(localized("Cada persona o campo compartido solo puede vincularse una vez.")).foregroundStyle(.orange) }
+                if unresolvedFields { Text(localized("Elige un valor para cada diferencia antes de combinar.")).foregroundStyle(.orange) }
             }
             if local == nil { Spacer(minLength: 0) }
             HStack {
-                Button("Cancelar") { dismiss() }.accessibilityIdentifier("cancelOrganizationJoin")
-                Button("Mantener separadas") { complete(nil, [:], [:], [:], [:]); dismiss() }
+                Button(localized("Cancelar")) { dismiss() }.accessibilityIdentifier("cancelOrganizationJoin")
+                Button(localized("Mantener separadas")) { complete(nil, [:], [:], [:], [:]); dismiss() }
                     .disabled(presentation.candidates.contains { $0.id == presentation.snapshot.organization.id })
                 Spacer()
-                Button("Vincular y combinar") {
+                Button(localized("Vincular y combinar")) {
                     guard let selectedOrganization, let organization = presentation.candidates.first(where: { $0.id == selectedOrganization }) else { return }
                     do {
                         _ = try OrganizationJoinPlanner.localJoin(localID: selectedOrganization, shared: presentation.snapshot,
@@ -199,7 +199,7 @@ struct CloudOrganizationJoinView: View {
         let fields = Dictionary((local.customFields + remote.customFields).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         for (id, localValue) in person.customValues {
             let mapped = fieldMatches[id] ?? id
-            add("customValues.\(mapped.uuidString)", fields[mapped] ?? fields[id] ?? "Campo personalizado", localValue, shared.customValues[mapped] ?? "")
+            add("customValues.\(mapped.uuidString)", fields[mapped] ?? fields[id] ?? localized("Campo personalizado"), localValue, shared.customValues[mapped] ?? "")
         }
         return result
     }

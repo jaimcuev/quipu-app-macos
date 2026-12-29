@@ -63,11 +63,16 @@ struct KeychainService {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        let status = updateItem(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let status = updateItem(query as CFDictionary, attributes as CFDictionary)
         if status == errSecSuccess { return }
         guard status == errSecItemNotFound else { throw Failure(status: status) }
         var newItem = query
         newItem[kSecValueData as String] = data
+        newItem[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let addStatus = addItem(newItem as CFDictionary)
         guard addStatus == errSecSuccess else { throw Failure(status: addStatus) }
     }

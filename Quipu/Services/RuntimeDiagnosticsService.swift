@@ -55,9 +55,10 @@ struct LocalRuntimeStatus: Equatable, Sendable {
 struct RuntimeDiagnosticsService: Sendable {
     static func commandEnvironment(
         for executableURL: URL,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> [String: String] {
-        var environment = ProcessInfo.processInfo.environment
+        var environment = LocalProcessSecurity.sanitizedEnvironment(environment)
         let home = fileManager.homeDirectoryForCurrentUser
         let existingPaths = environment["PATH"]?.split(separator: ":").map(String.init) ?? []
         let preferredPaths = [
@@ -87,7 +88,7 @@ struct RuntimeDiagnosticsService: Sendable {
         let paths = [custom, "/opt/homebrew/bin/whisper-cli", "/usr/local/bin/whisper-cli"]
             .compactMap { $0 }
         return paths.map(URL.init(fileURLWithPath:)).first {
-            fileManager.isExecutableFile(atPath: $0.path)
+            LocalProcessSecurity.isTrustedExecutable($0, fileManager: fileManager)
         }
     }
 
@@ -109,7 +110,7 @@ struct RuntimeDiagnosticsService: Sendable {
         let paths = [custom, "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
             .compactMap { $0 }
         return paths.map(URL.init(fileURLWithPath:)).first {
-            fileManager.isExecutableFile(atPath: $0.path)
+            LocalProcessSecurity.isTrustedExecutable($0, fileManager: fileManager)
         }
     }
 
@@ -123,7 +124,7 @@ struct RuntimeDiagnosticsService: Sendable {
             "/usr/local/bin/claude"
         ].compactMap { $0 }
         return paths.map(URL.init(fileURLWithPath:)).first {
-            fileManager.isExecutableFile(atPath: $0.path)
+            LocalProcessSecurity.isTrustedExecutable($0, fileManager: fileManager)
         }
     }
 
@@ -144,7 +145,7 @@ struct RuntimeDiagnosticsService: Sendable {
     static func pyannotePythonURL(fileManager: FileManager = .default) -> URL? {
         let support = Self.applicationSupportDirectory(fileManager: fileManager)
         let url = support.appendingPathComponent("Quipu/pyannote-venv/bin/python3")
-        return fileManager.isExecutableFile(atPath: url.path) ? url : nil
+        return LocalProcessSecurity.isTrustedExecutable(url, fileManager: fileManager) ? url : nil
     }
 
     /// Falls back to `~/Library/Application Support` if the system fails to resolve the
@@ -164,7 +165,7 @@ struct RuntimeDiagnosticsService: Sendable {
             "/opt/homebrew/bin/bob",
             "/usr/local/bin/bob"
         ].compactMap { $0 }
-        if let match = paths.map(URL.init(fileURLWithPath:)).first(where: { fileManager.isExecutableFile(atPath: $0.path) }) {
+        if let match = paths.map(URL.init(fileURLWithPath:)).first(where: { LocalProcessSecurity.isTrustedExecutable($0, fileManager: fileManager) }) {
             return match
         }
 
@@ -182,7 +183,7 @@ struct RuntimeDiagnosticsService: Sendable {
 
         return (nvmBinDirs + pathDirs)
             .map { $0.appendingPathComponent("bob") }
-            .first { fileManager.isExecutableFile(atPath: $0.path) }
+            .first { LocalProcessSecurity.isTrustedExecutable($0, fileManager: fileManager) }
     }
 
     func check(analysisAdapters: [ProviderCatalog.AnalysisAdapter] = ProviderCatalog.analysis) async -> LocalRuntimeStatus {
@@ -250,7 +251,7 @@ struct RuntimeDiagnosticsService: Sendable {
             let folder = FileManager.default.temporaryDirectory
                 .appendingPathComponent("Quipu-Runtime-\(UUID().uuidString)", isDirectory: true)
             do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try LocalProcessSecurity.createPrivateDirectory(at: folder)
             } catch {
                 return .unavailable(error.localizedDescription)
             }
@@ -258,11 +259,11 @@ struct RuntimeDiagnosticsService: Sendable {
 
             let outputURL = folder.appendingPathComponent("stdout.log")
             let errorURL = folder.appendingPathComponent("stderr.log")
-            FileManager.default.createFile(atPath: outputURL.path, contents: nil)
-            FileManager.default.createFile(atPath: errorURL.path, contents: nil)
+            try? LocalProcessSecurity.createPrivateFile(at: outputURL)
+            try? LocalProcessSecurity.createPrivateFile(at: errorURL)
             guard let outputHandle = try? FileHandle(forWritingTo: outputURL),
                   let errorHandle = try? FileHandle(forWritingTo: errorURL) else {
-                return .unavailable("No se pudo preparar la captura de salida del CLI.")
+                return .unavailable(String(localized: "Could not prepare CLI output capture.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
             defer {
                 try? outputHandle.close()
@@ -298,7 +299,7 @@ struct RuntimeDiagnosticsService: Sendable {
             if process.terminationStatus == 0 || normalized.contains("not logged") || normalized.contains("logged out") {
                 return .loggedOut
             }
-            return .unavailable(detail.isEmpty ? "El CLI terminó con código \(process.terminationStatus)." : detail)
+            return .unavailable(detail.isEmpty ? String(localized: "The CLI exited with status \(process.terminationStatus).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : detail)
         }.value
     }
 }

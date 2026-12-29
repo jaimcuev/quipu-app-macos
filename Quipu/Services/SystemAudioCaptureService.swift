@@ -102,10 +102,10 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
             ]
         )
         input.expectsMediaDataInRealTime = true
-        guard writer.canAdd(input) else { throw CaptureError.writerFailed("formato no compatible") }
+        guard writer.canAdd(input) else { throw CaptureError.writerFailed(String(localized: "incompatible format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
         writer.add(input)
         guard writer.startWriting() else {
-            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "error desconocido")
+            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
     }
 
@@ -117,7 +117,7 @@ private final class SystemAudioStreamOutput: NSObject, SCStreamOutput, SCStreamD
         }
         if !muted && input.isReadyForMoreMediaData, !input.append(sampleBuffer), !hasReportedFailure {
             hasReportedFailure = true
-            failureHandler?(CaptureError.writerFailed(writer.error?.localizedDescription ?? "error desconocido").localizedDescription)
+            failureHandler?(CaptureError.writerFailed(writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).localizedDescription)
         }
         forward(sampleBuffer)
         levelHandler?(muted ? 0 : Self.audioLevel(sampleBuffer))

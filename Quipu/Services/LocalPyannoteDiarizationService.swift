@@ -58,12 +58,13 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
 
         do {
             try preparation.prepare(inputURL: systemAudioURL, outputURL: inputURL)
+            try LocalProcessSecurity.restrictExistingFile(at: inputURL)
             try Self.writeScriptIfNeeded()
         } catch {
             return result(transcript, .failed, String(localized: "No se pudo preparar el audio para identificar hablantes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
 
-        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        try? LocalProcessSecurity.createPrivateFile(at: logURL)
         guard let logHandle = try? FileHandle(forWritingTo: logURL) else {
             return result(transcript, .failed, String(localized: "No se pudo iniciar el registro de diarización.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
@@ -77,7 +78,9 @@ struct LocalPyannoteDiarizationService: SpeakerDiarizationService {
         // torchcodec (pyannote's audio decoder) dlopens FFmpeg's shared libs via @rpath,
         // which only resolves if Homebrew's lib directory is on DYLD_LIBRARY_PATH — the
         // GUI app doesn't inherit a shell's environment, so this must be set explicitly.
-        environment["DYLD_LIBRARY_PATH"] = "/opt/homebrew/lib:/usr/local/lib"
+        if let libraryPath = LocalProcessSecurity.trustedLibrarySearchPath() {
+            environment["DYLD_LIBRARY_PATH"] = libraryPath
+        }
         process.environment = environment
         process.standardOutput = logHandle
         process.standardError = logHandle

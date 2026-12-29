@@ -82,5 +82,9 @@ extension AppLanguageTests {
         #expect(english.localizedString(forKey: "Mantener separadas", value: nil, table: nil) == "Keep separate")
         #expect(english.localizedString(forKey: "Priorizar la compartida", value: nil, table: nil) == "Prefer shared values")
         #expect(english.localizedString(forKey: "Hay varias organizaciones con ese nombre. Elige una en el menú.", value: nil, table: nil) == "Several organizations have that name. Choose one from the menu.")
+        #expect(english.localizedString(forKey: "The executable must belong to your user or root and must not be writable by group or others.", value: nil, table: nil) == "The executable must belong to your user or root and must not be writable by group or others.")
+        #expect(spanish.localizedString(forKey: "The executable must belong to your user or root and must not be writable by group or others.", value: nil, table: nil) == "El ejecutable debe pertenecer a tu usuario o a root y no puede ser escribible por grupo u otros.")
+        #expect(english.localizedString(forKey: "Could not prepare CLI output capture.", value: nil, table: nil) == "Could not prepare CLI output capture.")
+        #expect(spanish.localizedString(forKey: "Vincular organización", value: nil, table: nil) == "Vincular organización")
     }
 }
