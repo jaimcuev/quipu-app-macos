@@ -11627,6 +11627,754 @@
           }
         }
       }
+    },
+    "Editar persona…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit person…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar persona…"
+          }
+        }
+      }
+    },
+    "Eliminar organización" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete organization"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar organización"
+          }
+        }
+      }
+    },
+    "Eliminar persona" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete person"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar persona"
+          }
+        }
+      }
+    },
+    "Eliminar proyecto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete project"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar proyecto"
+          }
+        }
+      }
+    },
+    "Esta organización está compartida. No se puede eliminar mientras el directorio siga disponible para las demás personas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This organization is shared. It cannot be deleted while the directory is still available to other people."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta organización está compartida. No se puede eliminar mientras el directorio siga disponible para las demás personas."
+          }
+        }
+      }
+    },
+    "Las reuniones de este proyecto pasarán a Todas las reuniones. El audio, las transcripciones y los reportes se conservan." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meetings in this project will move to All meetings. Audio, transcripts, and reports are kept."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las reuniones de este proyecto pasarán a Todas las reuniones. El audio, las transcripciones y los reportes se conservan."
+          }
+        }
+      }
+    },
+    "Renombrar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar"
+          }
+        }
+      }
+    },
+    "Renombrar campo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename field"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar campo"
+          }
+        }
+      }
+    },
+    "Se eliminará el organigrama. Los proyectos quedarán sin organización y las reuniones no se borran." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The organization chart will be deleted. Projects will be left without an organization, and meetings are kept."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminará el organigrama. Los proyectos quedarán sin organización y las reuniones no se borran."
+          }
+        }
+      }
+    },
+    "Se quitará a %@ del organigrama. Las reuniones conservan el nombre del participante." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ will be removed from the organization chart. Meetings keep the participant name."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quitará a %@ del organigrama. Las reuniones conservan el nombre del participante."
+          }
+        }
+      }
+    },
+    "Ya existe un campo con ese nombre." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A field with that name already exists."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya existe un campo con ese nombre."
+          }
+        }
+      }
+    },
+    "¿Eliminar a esta persona?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this person?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar a esta persona?"
+          }
+        }
+      }
+    },
+    "¿Eliminar esta organización?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this organization?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar esta organización?"
+          }
+        }
+      }
+    },
+    "¿Eliminar este proyecto?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this project?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar este proyecto?"
+          }
+        }
+      }
+    },
+    "Apple Speech" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech"
+          }
+        }
+      }
+    },
+    "Apple Speech en vivo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech Live"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech en vivo"
+          }
+        }
+      }
+    },
+    "Este Mac no admite la transcripción de Apple." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac does not support Apple transcription."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no admite la transcripción de Apple."
+          }
+        }
+      }
+    },
+    "Apple Speech no admite %@. Elige Whisper o cambia el idioma." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech does not support %@. Choose Whisper or change the language."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech no admite %@. Elige Whisper o cambia el idioma."
+          }
+        }
+      }
+    },
+    "No se pudo preparar el modelo de Apple Speech: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not prepare the Apple Speech model: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo preparar el modelo de Apple Speech: %@"
+          }
+        }
+      }
+    },
+    "No se pudo preparar el audio para Apple Speech: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not prepare the audio for Apple Speech: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo preparar el audio para Apple Speech: %@"
+          }
+        }
+      }
+    },
+    "Apple Speech no devolvió una transcripción." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech did not return a transcript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech no devolvió una transcripción."
+          }
+        }
+      }
+    },
+    "La transcripción en vivo de Apple se canceló." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple live transcription was cancelled."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción en vivo de Apple se canceló."
+          }
+        }
+      }
+    },
+    "La transcripción en vivo se hace en esta Mac. Si queda incompleta, se usa el motor final." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcription runs on this Mac. If it is incomplete, the final engine is used."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción en vivo se hace en esta Mac. Si queda incompleta, se usa el motor final."
+          }
+        }
+      }
+    },
+    "El audio se guarda en esta Mac. Podrás transcribirlo con el motor local cuando decidas procesarlo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio is saved on this Mac. You can transcribe it with the local engine when you decide to process it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio se guarda en esta Mac. Podrás transcribirlo con el motor local cuando decidas procesarlo."
+          }
+        }
+      }
+    },
+    "Apple Speech usa el modelo del sistema y no necesita Whisper ni una API key. No separa participantes: eso sigue en pyannote. Si el idioma no está disponible, usa Whisper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech uses the system model and needs neither Whisper nor an API key. It does not separate participants; that remains pyannote. If the language is unavailable, use Whisper."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Speech usa el modelo del sistema y no necesita Whisper ni una API key. No separa participantes: eso sigue en pyannote. Si el idioma no está disponible, usa Whisper."
+          }
+        }
+      }
+    },
+    "Quipu usa estos términos en Whisper, en ElevenLabs y al generar informes o responder preguntas. Apple Speech no recibe el diccionario. ElevenLabs los recibe como keyterms: el lote admite hasta 1000 y el directo hasta 100, con un recargo de aproximadamente 20 %." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quipu uses these terms with Whisper, ElevenLabs, and when generating reports or answering questions. Apple Speech does not receive the dictionary. ElevenLabs receives them as keyterms: batch accepts up to 1000 and live up to 100, with a surcharge of about 20%."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quipu usa estos términos en Whisper, en ElevenLabs y al generar informes o responder preguntas. Apple Speech no recibe el diccionario. ElevenLabs los recibe como keyterms: el lote admite hasta 1000 y el directo hasta 100, con un recargo de aproximadamente 20 %."
+          }
+        }
+      }
+    },
+    "Muestra el texto mientras hablan. El audio se sigue guardando en esta Mac: si la transcripción en vivo queda incompleta, Quipu transcribe la grabación con el motor final al detenerla." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows text while people speak. Audio is still saved on this Mac: if live transcription is incomplete, Quipu transcribes the recording with the final engine when you stop."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra el texto mientras hablan. El audio se sigue guardando en esta Mac: si la transcripción en vivo queda incompleta, Quipu transcribe la grabación con el motor final al detenerla."
+          }
+        }
+      }
+    },
+    "El micrófono y el audio del sistema se transcriben en esta Mac mientras grabas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The microphone and system audio are transcribed on this Mac while you record."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El micrófono y el audio del sistema se transcriben en esta Mac mientras grabas."
+          }
+        }
+      }
+    },
+    "Transcripción local (Apple Speech)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local transcription (Apple Speech)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcripción local (Apple Speech)"
+          }
+        }
+      }
+    },
+    "Apple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple"
+          }
+        }
+      }
+    },
+    "Whisper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whisper"
+          }
+        }
+      }
+    },
+    "Transcribe en esta Mac, sin instalar nada más." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribes on this Mac, with nothing else to install."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribe en esta Mac, sin instalar nada más."
+          }
+        }
+      }
+    },
+    "Apple no puede transcribir este idioma. Elige Whisper o cambia el idioma." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple cannot transcribe this language. Choose Whisper or change the language."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple no puede transcribir este idioma. Elige Whisper o cambia el idioma."
+          }
+        }
+      }
+    },
+    "Envía el audio a ElevenLabs para transcribirlo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends the audio to ElevenLabs for transcription."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía el audio a ElevenLabs para transcribirlo."
+          }
+        }
+      }
+    },
+    "Transcribe en esta Mac. Necesita Whisper instalado." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribes on this Mac. Whisper must be installed."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcribe en esta Mac. Necesita Whisper instalado."
+          }
+        }
+      }
+    },
+    "Esta lista se usa en informes y preguntas. Apple no la usa al transcribir." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list is used in reports and questions. Apple does not use it while transcribing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta lista se usa en informes y preguntas. Apple no la usa al transcribir."
+          }
+        }
+      }
+    },
+    "Ayuda a ElevenLabs a escribir bien nombres y términos poco comunes. También se usa en informes y preguntas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helps ElevenLabs spell names and uncommon terms correctly. It is also used in reports and questions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda a ElevenLabs a escribir bien nombres y términos poco comunes. También se usa en informes y preguntas."
+          }
+        }
+      }
+    },
+    "Ayuda a Whisper a escribir bien nombres y términos poco comunes. También se usa en informes y preguntas." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helps Whisper spell names and uncommon terms correctly. It is also used in reports and questions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayuda a Whisper a escribir bien nombres y términos poco comunes. También se usa en informes y preguntas."
+          }
+        }
+      }
+    },
+    "Este Mac no puede transcribir con Apple." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac cannot transcribe with Apple."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no puede transcribir con Apple."
+          }
+        }
+      }
+    },
+    "Apple no puede transcribir en %@. Elige Whisper o cambia el idioma." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple cannot transcribe in %@. Choose Whisper or change the language."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple no puede transcribir en %@. Elige Whisper o cambia el idioma."
+          }
+        }
+      }
+    },
+    "No se pudo preparar la transcripción de Apple: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not prepare Apple transcription: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo preparar la transcripción de Apple: %@"
+          }
+        }
+      }
+    },
+    "No se pudo preparar el audio para transcribirlo: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not prepare the audio for transcription: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo preparar el audio para transcribirlo: %@"
+          }
+        }
+      }
+    },
+    "Apple no devolvió una transcripción." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple did not return a transcript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple no devolvió una transcripción."
+          }
+        }
+      }
+    },
+    "Se canceló la transcripción en vivo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live transcription was cancelled."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se canceló la transcripción en vivo."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

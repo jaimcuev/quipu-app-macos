@@ -30,7 +30,7 @@ scripts/check.sh release
 
 The default command runs `QuipuTests` on Mac; `mobile` builds Release for a generic iOS Simulator and `release` builds the Mac Release configuration. Signing is disabled and DerivedData is temporary, so these checks do not require certificates. An unsigned build does not verify iCloud or recording permissions.
 
-To run the app, use Xcode with your development signing and grant microphone/system audio access. Automated tests do not cover a real meeting or paid-provider requests. The separate `QuipuUI` scheme tests recording setup, settings navigation, simulated capture, processing of synthetic audio with a stub transcription service, recovery of an interrupted recording, and a targeted accessibility-description audit. It uses isolated session, project and app preference stores and requires an interactive macOS desktop. The scope and unresolved full-audit findings are documented in [Accessibility review](ACCESSIBILITY_REVIEW.md).
+To run the app, use Xcode with your development signing and grant microphone/system audio access. Automated tests do not cover a real meeting or paid-provider requests. The separate `QuipuUI` scheme tests recording setup, settings navigation, simulated capture, processing of synthetic audio with a stub transcription service, recovery of an interrupted recording, and a targeted accessibility-description audit. It uses isolated session, project and app preference stores and requires an interactive macOS desktop.
 
 ## Signing and iCloud in a fork
 
@@ -49,7 +49,7 @@ English is the default interface language on both platforms and the fallback for
 
 The shared `Shared/Resources/Localizable.xcstrings` catalog has English as its source language and explicit English/Spanish values. Existing Spanish keys remain stable lookup identifiers, not the default display language. Use `AppLanguage.bundle` and its locale when resolving strings. Test translations, plural forms, and format arguments in both languages.
 
-New recording options default to English speech recognition. Both Whisper and ElevenLabs receive the recording's selected language; automatic mode requests detection. Speech recognition is independent of interface language. Report prompts and built-in content default to English; a template can explicitly request another output language.
+New recording options default to English speech recognition. Whisper, Apple Speech, and ElevenLabs receive the recording's selected language; automatic mode requests detection when the engine supports it. Apple Speech needs an explicit locale, so automatic mode uses the Mac locale when that language is available. Speech recognition is independent of interface language. Report prompts and built-in content default to English; a template can explicitly request another output language.
 
 Do not translate saved user content during a language change. New transcripts use `You` and `Speaker N`; `TranscriptSpeaker` also recognizes legacy `Tú`/`Hablante N` labels for alignment, echo cleanup, and diarization. Preserve that compatibility when adding providers.
 
@@ -72,5 +72,3 @@ gitleaks git --redact --log-opts=--all .
 Signed, notarized DMGs are published by a separate workflow when a version tag is pushed. See [RELEASING.md](RELEASING.md).
 
 This command does not cover uncommitted changes; review them too before publishing. Removing a file from the current tree does not remove it from history.
-
-Evidence, limitations, and remaining manual checks are recorded in [RELEASE_READINESS.md](RELEASE_READINESS.md).

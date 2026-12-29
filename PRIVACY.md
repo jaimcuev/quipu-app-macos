@@ -6,6 +6,7 @@ Quipu has no first-party telemetry or analytics. Where data goes depends on the 
 | --- | --- |
 | Mac recording and audio import | Audio and metadata in Application Support on your Mac. |
 | Local Whisper | Audio processed by `whisper.cpp` on your machine. Model downloads contact Hugging Face. |
+| Apple Speech | Audio processed on your Mac by the system speech model. The first use of a language may download that model from Apple. |
 | Local diarization | Audio processed by pyannote on your machine. Installation and model downloads contact their repositories; model access may require a token and acceptance of conditions. |
 | ElevenLabs final transcription | Selected audio tracks sent to ElevenLabs. |
 | ElevenLabs live transcription | Audio detected as speech sent to ElevenLabs during recording. Detection may also include noise or echo. |

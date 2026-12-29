@@ -7,6 +7,7 @@ struct TranscriptionProvider: RawRepresentable, CaseIterable, Identifiable, Coda
     init?(rawValue: String) { self.rawValue = rawValue }
 
     static let whisperLocal = Self(rawValue: "whisperLocal")!
+    static let appleSpeech = Self(rawValue: "appleSpeech")!
     static let elevenLabs = Self(rawValue: "elevenLabs")!
     static func unavailable(_ id: String) -> Self { Self(rawValue: id)! }
 
@@ -22,11 +23,15 @@ struct TranscriptionProvider: RawRepresentable, CaseIterable, Identifiable, Coda
     /// Batch and live are independent capabilities: either model name may be absent.
     static var descriptions: [Description] {
         [
-            Description(id: .whisperLocal, vendorName: "whisper.cpp",
-                        batchModelName: String(localized: "Whisper local (whisper.cpp)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            Description(id: .appleSpeech, vendorName: "Apple",
+                        batchModelName: String(localized: "Apple", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                        liveModelName: String(localized: "Apple", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                        isCloud: false),
+            Description(id: .whisperLocal, vendorName: "Whisper",
+                        batchModelName: String(localized: "Whisper", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
                         liveModelName: nil, isCloud: false),
-            Description(id: .elevenLabs, vendorName: "ElevenLabs", batchModelName: "ElevenLabs Scribe v3",
-                        liveModelName: "ElevenLabs Scribe v3 Live", isCloud: true)
+            Description(id: .elevenLabs, vendorName: "ElevenLabs", batchModelName: "ElevenLabs",
+                        liveModelName: "ElevenLabs", isCloud: true)
         ]
     }
 

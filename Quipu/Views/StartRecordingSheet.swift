@@ -234,7 +234,9 @@ struct StartRecordingSheet: View {
 
     private var transcriptionNotice: String {
         if let live = options.liveTranscriptionProvider {
-            let notice = String(localized: "El audio se envía a \(live.vendorName) mientras grabas. Si la transcripción queda incompleta, se usa el motor final.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            let notice = live.isCloud
+                ? String(localized: "El audio se envía a \(live.vendorName) mientras grabas. Si la transcripción queda incompleta, se usa el motor final.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                : String(localized: "La transcripción en vivo se hace en esta Mac. Si queda incompleta, se usa el motor final.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             if options.transcriptionProvider.isCloud {
                 return notice + " " + String(localized: "Al usar el motor final, el audio guardado se enviará a \(options.transcriptionProvider.vendorName).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
@@ -242,12 +244,12 @@ struct StartRecordingSheet: View {
         }
         return options.transcriptionProvider.isCloud
             ? String(localized: "Al procesar, el audio se enviará a \(options.transcriptionProvider.vendorName).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-            : String(localized: "El audio se guarda en esta Mac. Podrás transcribirlo con Whisper cuando decidas procesarlo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            : String(localized: "El audio se guarda en esta Mac. Podrás transcribirlo con el motor local cuando decidas procesarlo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
     }
 
     private var transcriptionReady: Bool {
-        model.transcriptionIsReady(for: options.transcriptionProvider) &&
-            (options.liveTranscriptionProvider.map { model.liveTranscriptionIsReady(for: $0) } ?? true)
+        model.transcriptionIsReady(for: options.transcriptionProvider, language: options.transcriptionLanguage) &&
+            (options.liveTranscriptionProvider.map { model.liveTranscriptionIsReady(for: $0, language: options.transcriptionLanguage) } ?? true)
     }
 
     private var analysisReady: Bool {
@@ -357,7 +359,7 @@ private struct RuntimeSummary: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                statusRow(String(localized: "Motor final", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: options.transcriptionProvider.batchModelName, ready: model.transcriptionIsReady(for: options.transcriptionProvider))
+                statusRow(String(localized: "Motor final", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: options.transcriptionProvider.batchModelName, ready: model.transcriptionIsReady(for: options.transcriptionProvider, language: options.transcriptionLanguage))
                 Spacer()
                 Button {
                     Task { await model.refreshRuntimeStatus() }
@@ -369,9 +371,9 @@ private struct RuntimeSummary: View {
             }
             statusRow(String(localized: "Reporte", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: analysisDetail, ready: analysisReady)
             if let live = options.liveTranscriptionProvider {
-                statusRow(String(localized: "En vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: live.liveModelName ?? live.batchModelName, ready: model.liveTranscriptionIsReady(for: live))
+                statusRow(String(localized: "En vivo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), detail: live.liveModelName ?? live.batchModelName, ready: model.liveTranscriptionIsReady(for: live, language: options.transcriptionLanguage))
             }
-            if !model.transcriptionIsReady(for: options.transcriptionProvider) {
+            if !model.transcriptionIsReady(for: options.transcriptionProvider, language: options.transcriptionLanguage) {
                 Text(String(localized: "Puedes grabar. Antes de transcribir, configura el motor final en Ajustes → Transcripción.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     .font(.caption2)
                     .foregroundStyle(.orange)

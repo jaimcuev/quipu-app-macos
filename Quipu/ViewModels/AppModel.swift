@@ -224,7 +224,8 @@ final class AppModel: ObservableObject {
         let savedTranscriptionProvider = TranscriptionProvider(
             rawValue: defaults.string(forKey: "transcriptionProvider") ?? ""
         )
-        self.transcriptionProvider = savedTranscriptionProvider.flatMap { $0.supportsBatch ? $0 : nil } ?? .whisperLocal
+        self.transcriptionProvider = savedTranscriptionProvider.flatMap { $0.supportsBatch ? $0 : nil }
+            ?? AppleSpeechSupport.preferredDefaultProvider
         self.liveTranscriptionProvider = TranscriptionProvider(
             rawValue: defaults.string(forKey: "liveTranscriptionProvider") ?? ""
         ).flatMap { $0.supportsLive ? $0 : nil }
@@ -375,11 +376,109 @@ final class AppModel: ObservableObject {
         guard !directory.customFields.contains(where: { $0.name.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else { return }
         directory.customFields.append(PersonCustomField(name: title))
         directory.customFields.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        persistDirectory(directory, in: organizationID)
+    }
+
+    func renameCustomPersonField(_ fieldID: UUID, to name: String, in organizationID: UUID) {
+        guard canModifyCloudData() else { return }
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        var directory = organizationDirectories[organizationID] ?? OrganizationDirectory(id: organizationID)
+        guard let index = directory.customFields.firstIndex(where: { $0.id == fieldID }) else { return }
+        guard !directory.customFields.contains(where: { $0.id != fieldID && $0.name.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) else {
+            alertMessage = String(localized: "Ya existe un campo con ese nombre.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
+        directory.customFields[index].name = title
+        directory.customFields.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        persistDirectory(directory, in: organizationID)
+    }
+
+    func deleteCustomPersonField(_ fieldID: UUID, in organizationID: UUID) {
+        guard canModifyCloudData() else { return }
+        var directory = organizationDirectories[organizationID] ?? OrganizationDirectory(id: organizationID)
+        guard directory.customFields.contains(where: { $0.id == fieldID }) else { return }
+        directory.customFields.removeAll { $0.id == fieldID }
+        for index in directory.people.indices {
+            directory.people[index].customValues[fieldID] = nil
+        }
+        persistDirectory(directory, in: organizationID)
+    }
+
+    func deletePerson(_ personID: UUID, in organizationID: UUID) {
+        guard canModifyCloudData() else { return }
+        var directory = organizationDirectories[organizationID] ?? OrganizationDirectory(id: organizationID)
+        guard directory.people.contains(where: { $0.id == personID }) else { return }
+        directory.people.removeAll { $0.id == personID }
+        for index in directory.people.indices where directory.people[index].managerID == personID {
+            directory.people[index].managerID = nil
+        }
         do {
-            try organizationDirectoryStore.persist(organizationDirectories.merging([organizationID: directory]) { _, new in new })
-            organizationDirectories[organizationID] = directory
-            scheduleCloudSync(organizationID)
+            try persistDirectoryThrowing(directory, in: organizationID)
+            try participantLinkStore.persist(participantLinkStore.load().filter { $0.personID != personID })
         } catch { alertMessage = error.localizedDescription }
+    }
+
+    func deleteProject(_ project: MeetingProject) async {
+        guard canModifyCloudData(), !project.isDefault else { return }
+        do {
+            for session in sessions where (session.projectID ?? MeetingProject.defaultID) == project.id {
+                _ = try await library.move(session, to: .default)
+            }
+            var updatedProjects = projects.filter { $0.id != project.id }
+            try projectStore.persist(updatedProjects)
+            projects = projectStore.load()
+            if var directory = project.organizationID.flatMap({ organizationDirectories[$0] }) {
+                for index in directory.people.indices {
+                    directory.people[index].projectIDs?.removeAll { $0 == project.id }
+                }
+                try persistDirectoryThrowing(directory, in: directory.id)
+            }
+            var history = projectContextHistory
+            history[project.id] = nil
+            try projectContextStore.persist(history)
+            projectContextHistory = history
+            if selectedProjectID == project.id { selectedProjectID = nil }
+            await reload()
+        } catch { alertMessage = error.localizedDescription }
+    }
+
+    func deleteOrganization(_ organizationID: UUID) {
+        guard canModifyCloudData() else { return }
+        if cloudOrganizations.contains(where: { $0.organizationID == organizationID }) {
+            alertMessage = String(localized: "Esta organización está compartida. No se puede eliminar mientras el directorio siga disponible para las demás personas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return
+        }
+        do {
+            let personIDs = Set((organizationDirectories[organizationID]?.people ?? []).map(\.id))
+            var updatedProjects = projects
+            for index in updatedProjects.indices where updatedProjects[index].organizationID == organizationID {
+                updatedProjects[index].organizationID = nil
+            }
+            try projectStore.persist(updatedProjects)
+            projects = projectStore.load()
+            var directories = organizationDirectories
+            directories[organizationID] = nil
+            try organizationDirectoryStore.persist(directories)
+            organizationDirectories = directories
+            let remaining = organizations.filter { $0.id != organizationID }
+            try organizationStore.persist(remaining)
+            organizations = remaining
+            if !personIDs.isEmpty {
+                try participantLinkStore.persist(participantLinkStore.load().filter { !personIDs.contains($0.personID) })
+            }
+        } catch { alertMessage = error.localizedDescription }
+    }
+
+    private func persistDirectory(_ directory: OrganizationDirectory, in organizationID: UUID) {
+        do { try persistDirectoryThrowing(directory, in: organizationID) }
+        catch { alertMessage = error.localizedDescription }
+    }
+
+    private func persistDirectoryThrowing(_ directory: OrganizationDirectory, in organizationID: UUID) throws {
+        try organizationDirectoryStore.persist(organizationDirectories.merging([organizationID: directory]) { _, new in new })
+        organizationDirectories[organizationID] = directory
+        scheduleCloudSync(organizationID)
     }
 
     func participantLinks(for session: MeetingSession) -> [String: UUID] {
@@ -1723,11 +1822,25 @@ final class AppModel: ObservableObject {
     }
 
     func transcriptionIsReady(for provider: TranscriptionProvider) -> Bool {
-        ProviderCatalog.transcriptionAdapter(for: provider).isBatchReady(runtimeStatus)
+        transcriptionIsReady(for: provider, language: transcriptionLanguage)
+    }
+
+    func transcriptionIsReady(for provider: TranscriptionProvider, language: TranscriptionLanguage) -> Bool {
+        guard ProviderCatalog.transcriptionAdapter(for: provider).isBatchReady(runtimeStatus) else { return false }
+        return languageIsSupported(provider, language: language)
     }
 
     func liveTranscriptionIsReady(for provider: TranscriptionProvider) -> Bool {
-        ProviderCatalog.transcriptionAdapter(for: provider).isLiveReady(runtimeStatus)
+        liveTranscriptionIsReady(for: provider, language: transcriptionLanguage)
+    }
+
+    func liveTranscriptionIsReady(for provider: TranscriptionProvider, language: TranscriptionLanguage) -> Bool {
+        guard ProviderCatalog.transcriptionAdapter(for: provider).isLiveReady(runtimeStatus) else { return false }
+        return languageIsSupported(provider, language: language)
+    }
+
+    private func languageIsSupported(_ provider: TranscriptionProvider, language: TranscriptionLanguage) -> Bool {
+        provider != .appleSpeech || runtimeStatus.appleSpeechSupports(language)
     }
 
     private func transcriptionService(options: RecordingOptions?, participants: [String] = []) -> any TranscriptionService {

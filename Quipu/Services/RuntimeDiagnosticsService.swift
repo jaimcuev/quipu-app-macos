@@ -12,6 +12,8 @@ struct LocalRuntimeStatus: Equatable, Sendable {
     var whisperExecutablePath: String?
     var whisperModelPath: String?
     var whisperModelSize: Int64?
+    var appleSpeechAvailable: Bool
+    var appleSpeechLanguages: Set<String>
     struct ProviderDiagnostic: Equatable, Sendable {
         var executablePath: String?
         var state: AIProviderState
@@ -24,6 +26,8 @@ struct LocalRuntimeStatus: Equatable, Sendable {
         whisperExecutablePath: nil,
         whisperModelPath: nil,
         whisperModelSize: nil,
+        appleSpeechAvailable: false,
+        appleSpeechLanguages: [],
         analysisDiagnostics: [:],
         pyannotePythonPath: nil,
         podmanInstalled: false
@@ -31,6 +35,12 @@ struct LocalRuntimeStatus: Equatable, Sendable {
 
     var whisperReady: Bool {
         whisperExecutablePath != nil && whisperModelPath != nil && (whisperModelSize ?? 0) > 100_000_000
+    }
+
+    var appleSpeechReady: Bool { appleSpeechAvailable }
+
+    func appleSpeechSupports(_ language: TranscriptionLanguage) -> Bool {
+        appleSpeechAvailable && appleSpeechLanguages.contains(language.rawValue)
     }
 
     var diarizationReady: Bool {
@@ -186,6 +196,8 @@ struct RuntimeDiagnosticsService: Sendable {
         }
         let podmanPaths = ["/opt/homebrew/bin/podman", "/usr/local/bin/podman"]
         let podmanInstalled = podmanPaths.contains { fileManager.isExecutableFile(atPath: $0) }
+        let appleSpeechAvailable = AppleSpeechSupport.isAvailable
+        let appleSpeechLanguages = await AppleSpeechSupport.supportedLanguageCodes()
 
         let diagnostics = await withTaskGroup(of: (MeetingAnalysisProvider, LocalRuntimeStatus.ProviderDiagnostic).self) { group in
             for adapter in analysisAdapters {
@@ -208,6 +220,8 @@ struct RuntimeDiagnosticsService: Sendable {
             whisperExecutablePath: executable?.path,
             whisperModelPath: model?.path,
             whisperModelSize: modelSize,
+            appleSpeechAvailable: appleSpeechAvailable,
+            appleSpeechLanguages: appleSpeechLanguages,
             analysisDiagnostics: diagnostics,
             pyannotePythonPath: pyannotePython?.path,
             podmanInstalled: podmanInstalled

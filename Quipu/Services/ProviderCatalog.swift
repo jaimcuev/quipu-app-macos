@@ -66,6 +66,15 @@ enum ProviderCatalog {
             makeLive: nil
         ),
         TranscriptionAdapter(
+            id: .appleSpeech,
+            credential: nil,
+            credentialPresentation: nil,
+            isBatchReady: { $0.appleSpeechReady },
+            isLiveReady: { $0.appleSpeechReady },
+            makeBatch: { AppleSpeechTranscriptionService(language: $0) },
+            makeLive: { AppleSpeechLiveTranscriptionService(language: $0) }
+        ),
+        TranscriptionAdapter(
             id: .elevenLabs,
             credential: ProviderCredentials.elevenLabs,
             credentialPresentation: {
