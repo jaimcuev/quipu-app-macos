@@ -44,6 +44,11 @@ struct SharedOrganizationSnapshotTests {
         let conflict = SharedOrganizationMerge.merge(base: base, local: local, remote: remote)
         #expect(conflict.snapshot == nil)
         #expect(conflict.conflicts.map(\.path) == ["people.\(person.id.uuidString)"])
+        var deleted = base
+        deleted.directory.people = []
+        let accepted = SharedOrganizationMerge.merge(base: base, local: deleted, remote: base)
+        #expect(accepted.snapshot?.directory.people.isEmpty == true)
+        #expect(CloudOrganizationSyncPlanner.plan(base: base, local: deleted, remote: base) == .upload(deleted))
     }
 
     @Test func synchronizationStateRoundTripsAndCorruptionDoesNotLookEmpty() throws {

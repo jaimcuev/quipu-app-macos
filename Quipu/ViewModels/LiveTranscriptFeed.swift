@@ -1,21 +1,6 @@
 import Combine
 import Foundation
 
-/// A question about the meeting asked while it is being recorded. Answers are deliberately
-/// not saved: they are about that moment, and the transcript and reports cover the meeting.
-struct LiveQuestion: Identifiable, Equatable {
-    enum State: Equatable {
-        case pending
-        case answered(String)
-        case failed(String)
-    }
-
-    let id = UUID()
-    let question: String
-    let askedAt: TimeInterval
-    var state: State = .pending
-}
-
 /// The transcript streamed while recording, kept out of `AppModel` for the same reason as
 /// `RecordingElapsedTimer`: it changes several times per second and only the live panel shows it.
 @MainActor

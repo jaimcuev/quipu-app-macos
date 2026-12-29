@@ -25,6 +25,12 @@ struct ProviderFailure: LocalizedError {
             case .invalidResponse: category = .invalidResponse
             case .noAudio: category = .input
             }
+        } else if let failure = error as? AppleSpeechError {
+            switch failure {
+            case .unavailable, .unsupportedLanguage, .modelUnavailable: category = .configuration
+            case .noAudio, .conversionFailed: category = .input
+            case .emptyTranscript: category = .invalidResponse
+            }
         } else if let failure = error as? LocalWhisperTranscriptionService.LocalWhisperError {
             switch failure {
             case .missingExecutable, .missingModel, .incompleteModel: category = .configuration

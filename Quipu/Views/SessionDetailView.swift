@@ -16,12 +16,16 @@ struct SessionDetailView: View {
     enum DetailTab: String, CaseIterable {
         case report = "Reportes"
         case transcript = "Transcripción"
+        case notes = "Notas"
+        case questions = "Preguntas"
         case audio = "Audio"
 
         var title: String {
             switch self {
             case .report: String(localized: "Reportes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .transcript: String(localized: "Transcripción", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .notes: String(localized: "Notas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .questions: String(localized: "Preguntas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .audio: String(localized: "Audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }
         }
@@ -30,6 +34,8 @@ struct SessionDetailView: View {
             switch self {
             case .report: "doc.text"
             case .transcript: "text.quote"
+            case .notes: "note.text"
+            case .questions: "questionmark.bubble"
             case .audio: "waveform"
             }
         }
@@ -67,6 +73,8 @@ struct SessionDetailView: View {
                     LiveTranscriptPanel(
                         feed: model.liveTranscript,
                         providerName: model.analysisProvider.name,
+                        notes: session.personalNotes ?? "",
+                        saveNotes: { text in Task { await model.updatePersonalNotes(text, in: session) } },
                         ask: { model.askLiveQuestion($0) },
                         copy: { model.copyText($0) }
                     )
@@ -104,6 +112,10 @@ struct SessionDetailView: View {
                         ) { from, to in
                             Task { await model.renameSpeaker(in: session, from: from, to: to) }
                         }
+                    case .notes:
+                        SessionNotesEditor(session: session)
+                    case .questions:
+                        SessionQuestionsView(session: session)
                     case .audio:
                         AudioContent(session: session) { model.openFolder(session) }
                     }
@@ -406,10 +418,13 @@ private struct SessionHeader: View {
 private struct LiveTranscriptPanel: View {
     @ObservedObject var feed: LiveTranscriptFeed
     let providerName: String
+    let notes: String
+    let saveNotes: (String) -> Void
     let ask: (String) -> Void
     let copy: (String) -> Void
     @State private var search = ""
     @State private var question = ""
+    @State private var draftNotes = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -417,8 +432,22 @@ private struct LiveTranscriptPanel: View {
             Divider()
             transcript
             Divider()
+            notesEditor
+            Divider()
             questions
         }
+        .onAppear { draftNotes = notes }
+    }
+
+    private var notesEditor: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(String(localized: "Notas personales", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.caption.weight(.medium))
+            TextEditor(text: $draftNotes)
+                .frame(minHeight: 56, maxHeight: 90)
+                .onChange(of: draftNotes) { saveNotes(draftNotes) }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
     }
 
     private var header: some View {
@@ -526,7 +555,7 @@ private struct LiveTranscriptPanel: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            Text(String(localized: "Responde \(providerName) con lo transcrito hasta ahora y el contexto del proyecto. Las respuestas se descartan al detener la grabación.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            Text(String(localized: "Responde \(providerName) con lo transcrito hasta ahora y el contexto del proyecto. Las preguntas se guardan con la reunión.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -1694,5 +1723,74 @@ private struct SessionParticipantsSheet: View {
         }
         .padding(24)
         .frame(width: 560, height: 560)
+    }
+}
+
+private struct SessionNotesEditor: View {
+    @EnvironmentObject private var model: AppModel
+    let session: MeetingSession
+    @State private var notes = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(String(localized: "Notas personales", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+            Text(String(localized: "Estas notas se guardan con la reunión y se incluyen en el informe como dato no confiable.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            TextEditor(text: $notes)
+                .font(.body)
+            Button(String(localized: "Guardar notas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                Task { await model.updatePersonalNotes(notes, in: session) }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(24)
+        .onAppear { notes = session.personalNotes ?? "" }
+        .onChange(of: session.personalNotes) { notes = session.personalNotes ?? "" }
+    }
+}
+
+private struct SessionQuestionsView: View {
+    @EnvironmentObject private var model: AppModel
+    let session: MeetingSession
+    @State private var question = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "Preguntas de la reunión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+            if session.transcript == nil {
+                Text(String(localized: "Transcribe la reunión para preguntar sobre el texto final.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    .foregroundStyle(.secondary)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(session.questions ?? []) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.question).fontWeight(.semibold)
+                            switch item.state {
+                            case .pending: Text(String(localized: "Consultando…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
+                            case .answered(let answer): Text(answer).textSelection(.enabled)
+                            case .failed(let message): Text(message).foregroundStyle(.orange)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                TextField(String(localized: "Pregunta sobre esta reunión", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $question)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(submit)
+                Button(String(localized: "Preguntar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), action: submit)
+                    .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || session.transcript == nil)
+            }
+        }
+        .padding(24)
+    }
+
+    private func submit() {
+        let text = question
+        question = ""
+        Task { await model.askSessionQuestion(text, session: session) }
     }
 }

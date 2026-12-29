@@ -11,8 +11,8 @@ A native meeting recorder for Mac with local transcription, optional live captio
 | Area | Current capabilities |
 | --- | --- |
 | Record | Capture microphone and system audio as separate tracks, use the menu bar controls, mute either source, monitor levels, and receive silence or write-failure warnings. |
-| Transcribe | Run `whisper.cpp` locally or use ElevenLabs Scribe v2 for recorded audio. Choose English, Spanish, or automatic language detection. |
-| Follow meetings live | Stream speech to ElevenLabs Scribe v2 Realtime, search the transcript so far, and ask questions without stopping the recording. |
+| Transcribe | Run `whisper.cpp` or Apple Speech locally, or use ElevenLabs Scribe v3 for recorded audio. Choose from the supported recognition languages, or detect automatically. A local dictionary seeded from people and projects can bias Whisper and ElevenLabs, and is included when generating reports or answering questions. |
+| Follow meetings live | Stream speech to Apple Speech or ElevenLabs Scribe v3 Live, search the transcript so far, and keep questions with the meeting. ElevenLabs can also diarize the system track while recording. |
 | Choose per meeting | Override the final provider, recognition language, live provider, and finalization behavior for one recording without changing your defaults. |
 | Refine transcripts | Edit individual segments with undo/redo, search, filter by speaker, rename speakers, and optionally identify separate voices with local pyannote. |
 | Generate reports | Use Codex, Claude, IBM Bob, or a custom CLI. Define templates with their own text/list sections, generate up to three reports concurrently, and keep previous report versions. |
@@ -26,7 +26,7 @@ A native meeting recorder for Mac with local transcription, optional live captio
 - **Mac:** macOS 26.6 or later; Xcode 27 to build this checkout.
 - **iPhone/iPad companion:** iOS/iPadOS 26 or later; valid signing and an iCloud container for device-to-Mac transfer.
 - Microphone permission, plus **System Settings → Privacy & Security → Screen & System Audio Recording** for system audio on Mac. Quipu records audio only.
-- **Local transcription:** `whisper.cpp` and a multilingual GGML model. Alternatively, configure an ElevenLabs API key for cloud transcription.
+- **Local transcription:** Apple Speech on a supported Mac, or `whisper.cpp` with a multilingual GGML model. Alternatively, configure an ElevenLabs API key for cloud transcription.
 - **Reports and live questions:** an installed, authenticated Codex, Claude, or IBM Bob CLI, or an executable implementing the custom CLI contract. Recording and transcription do not require reports.
 
 ## Build and start
@@ -65,19 +65,27 @@ curl -fL 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.b
 
 Whisper runs locally and uses the recognition language saved with the recording. New installations default to English; select Spanish or automatic detection for other recordings. New microphone segments are labeled **You**, and system/imported audio starts as **Speaker 1**. Processing also recognizes the Spanish speaker labels stored by older builds.
 
-Quipu filters common non-speech annotations and can reprocess sessions whose audio is still available. A mixed recording does not identify individual people by itself.
+Quipu filters common non-speech annotations and can reprocess sessions whose audio is still available. A mixed recording does not identify individual people by itself. When the dictionary has terms, Whisper receives them as an initial prompt so names and uncommon words are more likely to keep their spelling.
+
+### Apple Speech
+
+On a Mac that supports `SpeechTranscriber`, Quipu can transcribe recorded files and live audio with Apple's on-device model. The first use of a language may download a system model; later transcription stays on the Mac. Apple Speech does not identify meeting participants and does not take the term dictionary. Speaker labels still come from the microphone/system tracks and optional pyannote. Languages Apple does not support, such as Catalan, stay on Whisper.
 
 ### ElevenLabs: recorded audio and live transcription
 
 In **Settings → Transcription**, choose the final provider and the optional live provider separately:
 
-- **Final transcription:** local Whisper or ElevenLabs Scribe v2.
-- **Live transcription:** off by default, or ElevenLabs Scribe v2 Realtime with a separate stream for each source.
+- **Final transcription:** local Whisper, Apple Speech, or ElevenLabs Scribe v3.
+- **Live transcription:** off by default, or Apple Speech / ElevenLabs Scribe v3 Live with a separate stream for each source.
 - **When stopping:** use the completed live transcript as final, or transcribe the saved audio again with the final provider. Incomplete live results fall back to the final provider.
 
 Live streaming uses voice gating to reduce silence sent to the service, with short buffers around detected speech and microphone echo suppression. The live panel shows sent-audio usage. Voice detection can still include noise and echo; it is not a billing guarantee.
 
-While recording, search what has been said and ask questions using your selected analysis provider and any available project context. Questions and answers are discarded when recording stops. The audio remains saved locally during recording; the live connection attempts to reconnect after interruptions.
+While recording, search what has been said and ask questions using your selected analysis provider and any available project context. Questions stay with the meeting after you stop, and you can ask again from the saved transcript or across a project's original transcripts. The audio remains saved locally during recording; the live connection attempts to reconnect after interruptions.
+
+Personal notes can be written during or after the meeting and are included in report prompts as untrusted data. Dictionary terms are also included in report and question prompts so the analysis provider can keep uncommon names and words. A built-in follow-up template drafts a recap; it does not send anything on its own.
+
+An optional local MCP server (`Quipu --mcp`) can expose sessions, transcripts, reports, notes, questions, and project context to a client on this Mac. It is read-only and does not return audio or API keys.
 
 The API key is stored in Keychain. Development launches may also use `ELEVENLABS_API_KEY` from the environment. Cloud transcription sends audio to ElevenLabs and uses your account's quota and terms.
 
@@ -95,7 +103,7 @@ Generate multiple templates from one transcript without transcribing again. Each
 
 Projects can include a client name and configurable context sections. A project's living context synthesizes its transcribed meetings, records its source sessions, and keeps previous context versions. You can refresh it manually; processing a new meeting refreshes an existing project context. It is generated from original transcripts rather than repeatedly summarizing earlier summaries.
 
-Organizations group projects and provide a directory of people with roles, email addresses, LinkedIn links, custom fields, and reporting relationships. Participants can be linked to profiles from a meeting. An organization can optionally be shared through iCloud; its directory, project names, profile fields, and relationships are shared, while recordings, transcripts, reports, project context, and links to local meetings remain on the device. Collaboration requires an iCloud account and is currently experimental: two-account sharing, revocation, offline recovery, and conflict handling still need end-to-end verification. See [Cloud sharing](Quipu/Services/CLOUD_SHARING.md) for setup and current limitations.
+Organizations group projects and provide a directory of people with roles, email addresses, LinkedIn links, custom fields, and reporting relationships. Participants can be linked to profiles from a meeting. An organization can optionally be shared through iCloud; its directory, project names, profile fields, and relationships are shared, while recordings, transcripts, reports, project context, and links to local meetings remain on the device. Collaboration requires an iCloud account and is currently experimental: two-account sharing, revocation, offline recovery, and conflict handling still need end-to-end verification. See [Cloud sharing](docs/CLOUD_SHARING.md) for setup and current limitations.
 
 New built-in templates, report headings, project context sections, and report prompts use English. A custom template can explicitly request another output language. Existing user-authored templates, transcripts, reports, and project names are preserved.
 
@@ -157,7 +165,7 @@ scripts/check.sh release  # unsigned Mac Release build
 scripts/check.sh mobile   # unsigned iOS Simulator Release build
 ```
 
-The code is organized into `Quipu/` (Mac app and services), `QuipuMobile/` (mobile recorder), and `Shared/` (models, storage, capture, and localization). Services use protocols and dependency injection. CI runs unit tests, both release builds, and a full-history Gitleaks scan; the UI smoke test runs separately on an interactive Mac. See [Development](docs/DEVELOPMENT.md), [provider integration](docs/PROVIDER_INTEGRATION.md), [performance baseline](docs/PERFORMANCE_BASELINE.md), and the [release readiness review](docs/RELEASE_READINESS.md) for test scope and remaining device/provider checks.
+The code is organized into `Quipu/` (Mac app and services), `QuipuMobile/` (mobile recorder), and `Shared/` (models, storage, capture, and localization). See [Development](docs/DEVELOPMENT.md) to build and test, [Adding a provider](docs/PROVIDER_INTEGRATION.md) to extend transcription or analysis, [Organization sharing](docs/CLOUD_SHARING.md) for iCloud collaboration, and [Releasing](docs/RELEASING.md) for signed builds.
 
 ## Privacy and current limits
 
@@ -171,45 +179,3 @@ The code is organized into `Quipu/` (Mac app and services), `QuipuMobile/` (mobi
 Issues and pull requests are welcome in English or Spanish; repository documentation is maintained in English. Read [CONTRIBUTING.md](CONTRIBUTING.md) and use synthetic examples rather than private meeting data.
 
 Quipu is licensed under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY.md](THIRD_PARTY.md) for attribution and external components. Provider accounts, credits, models, and third-party content have their own terms.
-
----
-
-<!-- EGM Repository Blueprint (Hay). Developer-facing contract index; the sections above are the user guide. -->
-
-## System Overview
-
-Quipu is an Xcode project (`Quipu.xcodeproj`) with two app targets. The macOS `Quipu` target records microphone and system audio, transcribes and diarizes it, and generates reports through external CLIs. The iOS `QuipuMobile` target records microphone audio only and hands finished sessions to the Mac through an iCloud Drive inbox. Both targets compile `Shared/`, which owns the domain model, the service protocols, on-disk session storage, microphone capture, and the iCloud inbox. Mac-only service implementations live in `Quipu/Services` and are orchestrated by a single `AppModel` (`Quipu/ViewModels/AppModel.swift`).
-
-## Subdirectories & System Boundaries
-
-- Quipu: [./Quipu/README.md](./Quipu/README.md) - macOS app target: `QuipuApp` (@main), `ContentView`, and child packages [Services](./Quipu/Services/README.md) (capture, transcription, diarization, analysis CLIs, pipeline, export, Keychain, diagnostics), [ViewModels](./Quipu/ViewModels/README.md) (`AppModel` orchestrator), and [Views](./Quipu/Views/README.md) (SwiftUI screens).
-- QuipuMobile: [./QuipuMobile/README.md](./QuipuMobile/README.md) - iOS recorder: `MobileModel` records with `MicrophoneCaptureService` and syncs `readyToProcess` sessions to the iCloud inbox.
-- Shared: [./Shared/README.md](./Shared/README.md) - code compiled into both targets: [Models](./Shared/Models/README.md) (`MeetingSession`, `ReportTemplate`, `MeetingProject`, `RecordingOptions`, `AppLanguage`, project stores) and [Services](./Shared/Services/README.md) (`ServiceProtocols.swift`, `LocalMeetingRepository`, `MicrophoneCaptureService`, `FragmentedAudioWriter`, `ICloudInbox`). `Shared/Resources` holds only `Localizable.xcstrings`.
-- scripts: [./scripts/README.md](./scripts/README.md) - `check.sh [test|release|mobile]` wraps `xcodebuild` with a temporary DerivedData directory.
-- QuipuTests / QuipuUITests: test targets (no contract).
-- docs: [DEVELOPMENT.md](docs/DEVELOPMENT.md) and [RELEASE_READINESS.md](docs/RELEASE_READINESS.md) (no contract).
-
-## Global Invariants
-
-- Services are consumed through the protocols in `Shared/Services/ServiceProtocols.swift` (`AudioCaptureService`, `TranscriptionService`, `SpeakerDiarizationService`, `MeetingAnalysisService`, `MeetingRepository`); `AppModel.init` accepts injected implementations for tests.
-- Session folders are owned by `LocalMeetingRepository`: `loadSession(in:expectedID:)` requires the ID to match the folder name, and `adopt(folder:)` never overwrites an existing session.
-- An iCloud inbox recording is removed only after `LocalMeetingRepository.adopt` succeeds or returns `nil` because the session already exists on the Mac (`Quipu/Services/ICloudInboxImporter.swift:importReady`). `QuipuMobile` uploads only `readyToProcess` sessions and never the one being recorded (`MobileModel.sync()`).
-- Every external CLI runs through `runCancellable` with a timeout (`Quipu/Services/ProcessExecution.swift`). Transcripts are untrusted prompt input, and `ReportPromptKit.safetyPreamble` is sent with every analysis prompt.
-- `Shared/` must compile for both macOS and iOS; platform-specific code is guarded with `#if os(...)`.
-- `Quipu/`, `Shared/`, and `QuipuMobile/` are Xcode folder-synchronized groups, so every file in them becomes a target member. Contract `README.md` files are excluded through `PBXFileSystemSynchronizedBuildFileExceptionSet` entries in `Quipu.xcodeproj/project.pbxproj`; add any new one there, or duplicate `README.md` resources break the build.
-- Persisted data from older versions stays readable: `ReportTemplate.init(from:)` and `MeetingReport.init(from:)` decode the legacy formats, and `MeetingSession.reportRecords` falls back to the legacy `report` field.
-
-## Global Side Effects
-
-- Local disk: `~/Library/Application Support/Quipu/` (`Sessions/<uuid>/`, `projects.json`, `project-contexts.json`, `pyannote-venv/diarize.py`).
-- iCloud Drive ubiquity container `iCloud.com.morph.Quipu/Inbox` (`Shared/Services/ICloudInbox.swift`).
-- Network: ElevenLabs HTTPS `api.elevenlabs.io/v1/speech-to-text` and WebSocket `wss://api.elevenlabs.io/v1/speech-to-text/realtime`.
-- Child processes: `whisper-cli`, `codex`, `claude`, `bob`, the custom CLI, and pyannote `python3`.
-- Keychain (`KeychainService`: ElevenLabs, Bob, Hugging Face keys), UserDefaults (preferences, `reportTemplates`, `interfaceLanguage`), ScreenCaptureKit and microphone permissions, and `os.Logger` subsystem `com.morph.Quipu`.
-
-## System Verification
-
-- Run: `scripts/check.sh test` (macOS unit tests, `QuipuTests`)
-- Run: `scripts/check.sh ui` (isolated macOS interface smoke test, `QuipuUITests`)
-- Run: `scripts/check.sh release` (unsigned macOS Release build)
-- Run: `scripts/check.sh mobile` (unsigned `QuipuMobile` iOS Simulator build)

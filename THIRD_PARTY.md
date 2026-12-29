@@ -4,7 +4,7 @@ Quipu's Apache 2.0 license applies to the project's own code and documentation. 
 
 | Component | Integration | Reference |
 | --- | --- | --- |
-| Swift, SwiftUI, AVFoundation, ScreenCaptureKit, and iCloud | Apple build tools and frameworks | [Apple Developer](https://developer.apple.com/support/terms/) |
+| Swift, SwiftUI, AVFoundation, ScreenCaptureKit, Speech, and iCloud | Apple build tools and frameworks | [Apple Developer](https://developer.apple.com/support/terms/) |
 | whisper.cpp | User-installed external executable | [Source and MIT license](https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE) |
 | Whisper models converted to GGML | Independent download | [Model repository](https://huggingface.co/ggerganov/whisper.cpp) |
 | pyannote.audio | Optional user-installed Python environment | [Source and license](https://github.com/pyannote/pyannote-audio) |

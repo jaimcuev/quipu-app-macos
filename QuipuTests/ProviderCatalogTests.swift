@@ -59,8 +59,37 @@ struct ProviderCatalogTests {
         }
     }
 
+    @Test func appleSpeechIsALocalBatchAndLiveProvider() {
+        #expect(TranscriptionProvider.appleSpeech.rawValue == "appleSpeech")
+        #expect(TranscriptionProvider.appleSpeech.supportsBatch)
+        #expect(TranscriptionProvider.appleSpeech.supportsLive)
+        #expect(!TranscriptionProvider.appleSpeech.isCloud)
+        #expect(TranscriptionProvider.batchProviders.first == .appleSpeech)
+        #expect(TranscriptionProvider.liveProviders.first == .appleSpeech)
+        #expect(AppleSpeechSupport.preferredDefaultProvider == (AppleSpeechSupport.isAvailable ? .appleSpeech : .whisperLocal))
+        #expect(ProviderCatalog.transcriptionAdapter(for: .appleSpeech).makeLive != nil)
+        #expect(ProviderCatalog.transcriptionAdapter(for: .appleSpeech).credential == nil)
+    }
+
+    @Test func appleSpeechKeepsTheRequestedLanguageAndFallsBackForAutomatic() {
+        let spanishMac = Locale(identifier: "es-MX")
+        #expect(AppleSpeechSupport.requestedLocale(for: .spanish, current: spanishMac).identifier.hasPrefix("es"))
+        #expect(AppleSpeechSupport.requestedLocale(for: .english, current: spanishMac).language.languageCode?.identifier == "en")
+        #expect(AppleSpeechSupport.requestedLocale(for: .automatic, current: spanishMac).identifier == spanishMac.identifier)
+        #expect(AppleSpeechSupport.requestedLocale(for: .catalan, current: spanishMac).language.languageCode?.identifier == "ca")
+    }
+
+    @Test func elevenLabsUsesScribeV3ModelIdentifiers() {
+        #expect(ElevenLabsTranscriptionService.model == "scribe_v3")
+        #expect(ElevenLabsRealtimeTranscriptionService.model == "scribe_v3_live")
+        #expect(TranscriptionProvider.elevenLabs.batchModelName == "ElevenLabs")
+        #expect(TranscriptionProvider.elevenLabs.liveModelName == "ElevenLabs")
+        #expect(TranscriptionProvider.elevenLabs.rawValue == "elevenLabs")
+    }
+
     @Test func existingAdaptersConstructTheExpectedServices() {
         #expect(ProviderCatalog.transcriptionAdapter(for: .whisperLocal).makeBatch?(.spanish) is LocalWhisperTranscriptionService)
+        #expect(ProviderCatalog.transcriptionAdapter(for: .appleSpeech).makeBatch?(.spanish) is AppleSpeechTranscriptionService)
         #expect(ProviderCatalog.transcriptionAdapter(for: .elevenLabs).makeBatch?(.english) is ElevenLabsTranscriptionService)
         let configuration = CustomCLIConfiguration(executablePath: "/example", argumentsText: "")
         #expect(ProviderCatalog.analysisAdapter(for: .codex).makeService(configuration) is CodexCLIMeetingAnalysisService)

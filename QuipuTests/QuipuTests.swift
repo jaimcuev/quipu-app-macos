@@ -1150,7 +1150,7 @@ struct QuipuTests {
     }
 
     @MainActor
-    @Test func liveQuestionsAreAnsweredFromTheTranscriptSoFarAndDiscardedOnStop() async throws {
+    @Test func liveQuestionsAreAnsweredFromTheTranscriptSoFarAndSavedOnStop() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuipuLiveTests-\(UUID().uuidString)", isDirectory: true)
         let model = AppModel(
@@ -1177,6 +1177,9 @@ struct QuipuTests {
 
         await model.stopRecording()
         #expect(model.liveTranscript.questions.isEmpty)
+        let session = try #require(model.sessions.first)
+        #expect(session.questions?.first?.question == "¿Qué se dijo?")
+        #expect(session.questions?.first?.state == .answered("1 frase · ¿Qué se dijo?"))
     }
 
     @Test func scribeWordsAreGroupedBySpeakerAndPause() {

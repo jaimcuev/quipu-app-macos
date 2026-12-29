@@ -38,6 +38,8 @@ struct ContentView: View {
     @State private var isPresentingNewProject = false
     @State private var isShowingProjectWorkspace = false
     @State private var projectBeingEdited: MeetingProject?
+    @State private var projectPendingDeletion: MeetingProject?
+    @State private var organizationPendingDeletion: MeetingOrganization?
     @State private var selectedOrganizationID: UUID?
     @State private var isShowingOrganizationWorkspace = true
 
@@ -50,7 +52,9 @@ struct ContentView: View {
                 sharedOrganizationIDs: Set(model.cloudOrganizations.map(\.organizationID)),
                 sessions: model.sessions,
                 createProject: { isPresentingNewProject = true },
-                editProject: { projectBeingEdited = $0 }
+                editProject: { projectBeingEdited = $0 },
+                deleteProject: { projectPendingDeletion = $0 },
+                deleteOrganization: { organizationPendingDeletion = $0 }
             )
             .navigationSplitViewColumnWidth(min: 210, ideal: 240, max: 280)
         } content: {
@@ -211,6 +215,36 @@ struct ContentView: View {
             EditProjectSheet(project: project, organizationName: model.organization(for: project)?.name ?? project.clientName ?? "", organizations: model.organizations, sharedOrganizationIDs: Set(model.cloudOrganizations.map(\.organizationID))) { name, organizationName, organizationID in
                 model.updateProject(project, name: name, organizationName: organizationName, preferredOrganizationID: organizationID)
             }
+        }
+        .confirmationDialog(
+            String(localized: "¿Eliminar este proyecto?", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            isPresented: Binding(get: { projectPendingDeletion != nil }, set: { if !$0 { projectPendingDeletion = nil } }),
+            presenting: projectPendingDeletion
+        ) { project in
+            Button(String(localized: "Eliminar proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
+                Task { await model.deleteProject(project) }
+            }
+            Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) {}
+        } message: { _ in
+            Text(String(localized: "Las reuniones de este proyecto pasarán a Todas las reuniones. El audio, las transcripciones y los reportes se conservan.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+        }
+        .confirmationDialog(
+            String(localized: "¿Eliminar esta organización?", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+            isPresented: Binding(get: { organizationPendingDeletion != nil }, set: { if !$0 { organizationPendingDeletion = nil } }),
+            presenting: organizationPendingDeletion
+        ) { organization in
+            Button(String(localized: "Eliminar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
+                model.deleteOrganization(organization.id)
+                if selectedOrganizationID == organization.id {
+                    selectedOrganizationID = nil
+                    isShowingOrganizationWorkspace = false
+                }
+            }
+            Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) {}
+        } message: { organization in
+            Text(model.cloudOrganizations.contains(where: { $0.organizationID == organization.id })
+                 ? String(localized: "Esta organización está compartida. No se puede eliminar mientras el directorio siga disponible para las demás personas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+                 : String(localized: "Se eliminará el organigrama. Los proyectos quedarán sin organización y las reuniones no se borran.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         .confirmationDialog(
             String(localized: "¿Eliminar esta reunión permanentemente?", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
@@ -435,6 +469,8 @@ private struct ProjectSidebar: View {
     let sessions: [MeetingSession]
     let createProject: () -> Void
     let editProject: (MeetingProject) -> Void
+    let deleteProject: (MeetingProject) -> Void
+    let deleteOrganization: (MeetingOrganization) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -462,6 +498,9 @@ private struct ProjectSidebar: View {
                             Button(String(localized: "Editar proyecto…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "pencil") {
                                 editProject(project)
                             }
+                            Button(String(localized: "Eliminar proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "trash", role: .destructive) {
+                                deleteProject(project)
+                            }
                         }
                     }
                 }
@@ -481,6 +520,11 @@ private struct ProjectSidebar: View {
                         }
                     } icon: { Image(systemName: "building.2") }
                     .tag(ProjectSidebarSelection.organization(organization.id))
+                    .contextMenu {
+                        Button(String(localized: "Eliminar organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "trash", role: .destructive) {
+                            deleteOrganization(organization)
+                        }
+                    }
                 }
             }
         }
@@ -644,6 +688,9 @@ private struct ProjectWorkspaceView: View {
                     } else {
                         ContentUnavailableView(String(localized: "Sin organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "building.2", description: Text(String(localized: "Asocia este proyecto a una organización para crear su organigrama.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)))
                     }
+                case .questions:
+                    ProjectQuestionsView(project: project)
+                        .environmentObject(model)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
@@ -680,10 +727,42 @@ private struct ProjectWorkspaceView: View {
     }
 }
 
+private struct ProjectQuestionsView: View {
+    @EnvironmentObject private var model: AppModel
+    let project: MeetingProject
+    @State private var question = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "Preguntar al proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.headline)
+            Text(String(localized: "La respuesta usa las transcripciones originales de las reuniones del proyecto, no un resumen de resúmenes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                TextField(String(localized: "Pregunta sobre las reuniones de este proyecto", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $question)
+                    .textFieldStyle(.roundedBorder)
+                Button(String(localized: "Preguntar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                    let text = question
+                    question = ""
+                    Task { await model.askProjectQuestion(text, project: project) }
+                }
+                .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || model.isAskingProjectQuestion)
+            }
+            if model.isAskingProjectQuestion { ProgressView().controlSize(.small) }
+            if let answer = model.projectQuestionAnswer {
+                Text(answer).textSelection(.enabled)
+            }
+            Spacer()
+        }
+        .padding(24)
+    }
+}
+
 private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
     case current
     case history
     case people
+    case questions
 
     var id: Self { self }
     var title: String {
@@ -691,6 +770,7 @@ private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
         case .current: String(localized: "Contexto actual", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .history: String(localized: "Historial", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         case .people: String(localized: "Personas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .questions: String(localized: "Preguntas", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
     var symbol: String {
@@ -698,6 +778,7 @@ private enum ProjectWorkspacePage: String, CaseIterable, Identifiable {
         case .current: "doc.text"
         case .history: "clock.arrow.circlepath"
         case .people: "person.3"
+        case .questions: "questionmark.bubble"
         }
     }
 }
@@ -707,6 +788,7 @@ private struct OrganizationPeopleDirectory: View {
     let organization: MeetingOrganization
     let project: MeetingProject?
     @State private var personBeingEdited: OrganizationPerson?
+    @State private var personPendingDeletion: OrganizationPerson?
     @State private var isCreatingPerson = false
     @State private var isAddingField = false
     @State private var isRenamingOrganization = false
@@ -855,6 +937,7 @@ private struct OrganizationPeopleDirectory: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .contextMenu { personContextMenu(row.person) }
                             .padding(.leading, CGFloat(row.depth) * 25)
                             Text(String(localized: "\(sessions(for: row.person).count) sesiones", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                                 .font(.caption).foregroundStyle(.secondary)
@@ -878,11 +961,48 @@ private struct OrganizationPeopleDirectory: View {
                 OrganizationPersonEditor(organizationID: organization.id, person: nil, people: people, projects: model.projects.filter { $0.organizationID == organization.id }, initialProjectID: project?.id, fields: directory?.customFields ?? []) { model.savePerson($0, in: organization.id) }
             }
             .sheet(item: $personBeingEdited) { person in
-                OrganizationPersonEditor(organizationID: organization.id, person: person, people: people, projects: model.projects.filter { $0.organizationID == organization.id }, initialProjectID: nil, fields: directory?.customFields ?? []) { model.savePerson($0, in: organization.id) }
+                OrganizationPersonEditor(
+                    organizationID: organization.id,
+                    person: person,
+                    people: people,
+                    projects: model.projects.filter { $0.organizationID == organization.id },
+                    initialProjectID: nil,
+                    fields: directory?.customFields ?? [],
+                    savePerson: { model.savePerson($0, in: organization.id) },
+                    deletePerson: { personPendingDeletion = person }
+                )
             }
             .sheet(isPresented: $isAddingField) {
-                CustomPersonFieldSheet { model.addCustomPersonField($0, to: organization.id) }
+                CustomPersonFieldSheet(
+                    fields: directory?.customFields ?? [],
+                    add: { model.addCustomPersonField($0, to: organization.id) },
+                    rename: { model.renameCustomPersonField($0, to: $1, in: organization.id) },
+                    delete: { model.deleteCustomPersonField($0, in: organization.id) }
+                )
             }
+            .confirmationDialog(
+                String(localized: "¿Eliminar a esta persona?", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
+                isPresented: Binding(get: { personPendingDeletion != nil }, set: { if !$0 { personPendingDeletion = nil } }),
+                presenting: personPendingDeletion
+            ) { person in
+                Button(String(localized: "Eliminar persona", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
+                    model.deletePerson(person.id, in: organization.id)
+                }
+                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) {}
+            } message: { person in
+                Text(String(localized: "Se quitará a \(person.name) del organigrama. Las reuniones conservan el nombre del participante.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+            }
+    }
+
+    private func personContextMenu(_ person: OrganizationPerson) -> some View {
+        Group {
+            Button(String(localized: "Editar persona…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "pencil") {
+                personBeingEdited = person
+            }
+            Button(String(localized: "Eliminar persona", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "trash", role: .destructive) {
+                personPendingDeletion = person
+            }
+        }
     }
 
     private var shareOrganizationButton: some View {
@@ -926,6 +1046,7 @@ private struct OrganizationPeopleDirectory: View {
                 .background(QuipuStyle.panel, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(QuipuStyle.accent.opacity(0.3)))
             }.buttonStyle(.plain)
+            .contextMenu { personContextMenu(person) }
             if !children.isEmpty {
                 Rectangle().fill(QuipuStyle.accent.opacity(0.5)).frame(width: 22, height: 1)
                 VStack(alignment: .leading, spacing: 12) {
@@ -961,6 +1082,7 @@ private struct OrganizationPersonEditor: View {
     let fields: [PersonCustomField]
     let isNew: Bool
     let savePerson: (OrganizationPerson) -> Void
+    var deletePerson: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var person: OrganizationPerson
 
@@ -977,13 +1099,14 @@ private struct OrganizationPersonEditor: View {
         return managerChainContains(manager, targetID: targetID, visited: visited.union([candidate.id]))
     }
 
-    init(organizationID: UUID, person: OrganizationPerson?, people: [OrganizationPerson], projects: [MeetingProject], initialProjectID: UUID?, fields: [PersonCustomField], savePerson: @escaping (OrganizationPerson) -> Void) {
+    init(organizationID: UUID, person: OrganizationPerson?, people: [OrganizationPerson], projects: [MeetingProject], initialProjectID: UUID?, fields: [PersonCustomField], savePerson: @escaping (OrganizationPerson) -> Void, deletePerson: (() -> Void)? = nil) {
         self.organizationID = organizationID
         self.people = people
         self.projects = projects
         self.fields = fields
         self.isNew = person == nil
         self.savePerson = savePerson
+        self.deletePerson = deletePerson
         _person = State(initialValue: person ?? OrganizationPerson(name: "", projectIDs: initialProjectID.map { [$0] }))
     }
 
@@ -1023,6 +1146,12 @@ private struct OrganizationPersonEditor: View {
                 }
             }
             HStack {
+                if !isNew, let deletePerson {
+                    Button(String(localized: "Eliminar persona", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
+                        dismiss()
+                        deletePerson()
+                    }
+                }
                 Spacer()
                 Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
                 Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
@@ -1039,22 +1168,55 @@ private struct OrganizationPersonEditor: View {
 }
 
 private struct CustomPersonFieldSheet: View {
-    let save: (String) -> Void
+    let fields: [PersonCustomField]
+    let add: (String) -> Void
+    let rename: (UUID, String) -> Void
+    let delete: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
+    @State private var fieldBeingRenamed: PersonCustomField?
+    @State private var renamedField = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(String(localized: "Agregar campo personalizado", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
+            Text(String(localized: "Campos personalizados", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
             Text(String(localized: "El campo aparecerá en todos los perfiles de esta organización.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).foregroundStyle(.secondary)
+            if !fields.isEmpty {
+                ForEach(fields) { field in
+                    HStack {
+                        Text(field.name)
+                        Spacer()
+                        Button(String(localized: "Renombrar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                            fieldBeingRenamed = field
+                            renamedField = field.name
+                        }
+                        .buttonStyle(.borderless)
+                        Button(String(localized: "Eliminar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .destructive) {
+                            delete(field.id)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
             TextField(String(localized: "Nombre del campo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $name)
             HStack {
                 Spacer()
-                Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
-                Button(String(localized: "Agregar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { save(name); dismiss() }
-                    .buttonStyle(.borderedProminent).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button(String(localized: "Cerrar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
+                Button(String(localized: "Agregar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                    add(name)
+                    name = ""
+                }
+                .buttonStyle(.borderedProminent).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(22).frame(width: 420)
+        .alert(String(localized: "Renombrar campo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isPresented: Binding(get: { fieldBeingRenamed != nil }, set: { if !$0 { fieldBeingRenamed = nil } })) {
+            TextField(String(localized: "Nombre del campo", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), text: $renamedField)
+            Button(String(localized: "Cancelar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), role: .cancel) { fieldBeingRenamed = nil }
+            Button(String(localized: "Guardar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) {
+                if let fieldBeingRenamed { rename(fieldBeingRenamed.id, renamedField) }
+                fieldBeingRenamed = nil
+            }
+        }
     }
 }
 
@@ -1463,6 +1625,9 @@ private struct RecordingActivityBanner: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Grabando · \(elapsedTimer.value.clock)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout.weight(.semibold))
+                    Text(String(localized: "Grabación en curso. Avisa a las personas presentes.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.caption)
+                        .foregroundStyle(.red)
                     HStack(spacing: 10) {
                         sourceStatus(captureStatus.microphone, icon: "mic")
                         sourceStatus(captureStatus.systemAudio, icon: "speaker.wave.2")

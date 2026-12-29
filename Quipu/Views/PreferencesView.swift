@@ -747,6 +747,38 @@ private struct ReportTemplateEditor: View {
 private struct TranscriptionSettingsView: View {
     @EnvironmentObject private var model: AppModel
 
+    private var transcriptionHelp: String {
+        switch model.transcriptionProvider {
+        case .appleSpeech:
+            if model.runtimeStatus.appleSpeechSupports(model.transcriptionLanguage) {
+                return String(localized: "Transcribe en esta Mac, sin instalar nada más.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            }
+            return String(localized: "Apple no puede transcribir este idioma. Elige Whisper o cambia el idioma.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .elevenLabs:
+            return String(localized: "Envía el audio a ElevenLabs para transcribirlo.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        default:
+            return String(localized: "Transcribe en esta Mac. Necesita Whisper instalado.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+    }
+
+    private var dictionaryHelp: String {
+        switch model.transcriptionProvider {
+        case .appleSpeech:
+            return String(localized: "Esta lista se usa en informes y preguntas. Apple no la usa al transcribir.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        case .elevenLabs:
+            return String(localized: "Ayuda a ElevenLabs a escribir bien nombres y términos poco comunes. También se usa en informes y preguntas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        default:
+            return String(localized: "Ayuda a Whisper a escribir bien nombres y términos poco comunes. También se usa en informes y preguntas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+        }
+    }
+
+    private var manualTerms: Binding<String> {
+        Binding(
+            get: { model.termDictionary.manualTerms.joined(separator: "\n") },
+            set: { model.termDictionary.manualTerms = $0.split(whereSeparator: \.isNewline).map(String.init) }
+        )
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
@@ -781,9 +813,31 @@ private struct TranscriptionSettingsView: View {
                         .pickerStyle(.menu)
                         .fixedSize()
                     }
-                    Text(model.transcriptionProvider.isCloud
-                        ? String(localized: "Transcribe los archivos grabados al procesar la reunión. El audio se envía a \(model.transcriptionProvider.vendorName); el idioma solo aplica a este motor.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
-                        : String(localized: "Transcribe los archivos grabados al procesar la reunión, sin que el audio salga de esta Mac. Usa el idioma de reconocimiento seleccionado.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                    Text(transcriptionHelp)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsGroup(title: String(localized: "Diccionario de términos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "character.book.closed", tint: .purple) {
+                    Toggle(String(localized: "Incluir nombres de personas y proyectos", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $model.termDictionary.includePeopleAndProjects)
+                    Text(dictionaryHelp)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: manualTerms)
+                        .font(.body)
+                        .frame(minHeight: 80)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
+                    Text(String(localized: "Un término por línea. Se combinan con participantes, personas de la organización y nombres de proyecto.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsGroup(title: String(localized: "Avisos y acceso local", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "bell", tint: .orange) {
+                    Toggle(String(localized: "Reproducir un tono al iniciar la grabación", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $model.playsRecordingStartTone)
+                    Toggle(String(localized: "Permitir el servidor MCP local de solo lectura", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), isOn: $model.mcpServerEnabled)
+                    Text(String(localized: "Con MCP activo, un cliente local puede leer sesiones, transcripciones, informes, notas y preguntas. No expone audio ni API keys. Arranca Quipu con --mcp.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -811,12 +865,18 @@ private struct TranscriptionSettingsView: View {
                             .pickerStyle(.menu)
                             .fixedSize()
                         }
-                        Text(String(localized: "Muestra el texto mientras hablan. El audio se sigue guardando en esta Mac: si la conexión falla y la transcripción en vivo queda incompleta, Quipu transcribe la grabación con el motor final al detenerla.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
+                        Text(String(localized: "Muestra el texto mientras hablan. El audio se sigue guardando en esta Mac: si la transcripción en vivo queda incompleta, Quipu transcribe la grabación con el motor final al detenerla.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                             .font(.callout)
                             .foregroundStyle(.secondary)
-                        Label(String(localized: "El micrófono y el audio del sistema se envían a \(model.liveTranscriptionProvider?.vendorName ?? "") mientras grabas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "icloud.and.arrow.up")
-                            .font(.callout)
-                            .foregroundStyle(.orange)
+                        if model.liveTranscriptionProvider?.isCloud == true {
+                            Label(String(localized: "El micrófono y el audio del sistema se envían a \(model.liveTranscriptionProvider?.vendorName ?? "") mientras grabas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "icloud.and.arrow.up")
+                                .font(.callout)
+                                .foregroundStyle(.orange)
+                        } else {
+                            Label(String(localized: "El micrófono y el audio del sistema se transcriben en esta Mac mientras grabas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), systemImage: "lock.laptopcomputer")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
                     } else {
                         Text(String(localized: "Elige un proveedor compatible con streaming para ver la transcripción mientras grabas.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                             .font(.callout)
@@ -839,9 +899,11 @@ private struct TranscriptionSettingsView: View {
                             .buttonStyle(.borderless)
                     }
                 ) {
-                    SimpleStatusRow(name: String(localized: "Transcripción local (Whisper)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), ready: model.runtimeStatus.whisperReady)
+                    SimpleStatusRow(name: String(localized: "Apple", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), ready: model.runtimeStatus.appleSpeechReady)
                     Divider()
-                    SimpleStatusRow(name: String(localized: "Identificación de hablantes (pyannote)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), ready: model.runtimeStatus.diarizationReady)
+                    SimpleStatusRow(name: String(localized: "Whisper", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), ready: model.runtimeStatus.whisperReady)
+                    Divider()
+                    SimpleStatusRow(name: String(localized: "Identificación de hablantes", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), ready: model.runtimeStatus.diarizationReady)
                 }
                 if !model.runtimeStatus.whisperReady || !model.runtimeStatus.diarizationReady {
                     LocalSetupGuide(

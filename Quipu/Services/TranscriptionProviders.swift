@@ -48,6 +48,21 @@ protocol LiveTranscriptionService: Sendable {
         speaker: String,
         eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
     ) -> any LiveTranscriptionSession
+    func makeSession(
+        speaker: String,
+        diarize: Bool,
+        eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
+    ) -> any LiveTranscriptionSession
+}
+
+extension LiveTranscriptionService {
+    func makeSession(
+        speaker: String,
+        diarize: Bool,
+        eventHandler: @escaping @Sendable (LiveTranscriptEvent) -> Void
+    ) -> any LiveTranscriptionSession {
+        makeSession(speaker: speaker, eventHandler: eventHandler)
+    }
 }
 
 protocol LiveTranscriptionSession: AnyObject, Sendable {

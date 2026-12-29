@@ -35,6 +35,7 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
     var language: TranscriptionLanguage = .english
     var executableURL: URL?
     var modelURL: URL?
+    var terms: [String] = TermDictionaryStore().seededKeyterms(live: false)
 
     enum LocalWhisperError: LocalizedError {
         case missingExecutable
@@ -172,19 +173,14 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
 
         let process = Process()
         process.executableURL = executableURL
-        process.arguments = [
-            "-m", modelURL.path,
-            "-f", inputURL.path,
-            "-l", language.code ?? "auto",
-            "-oj",
-            "-of", outputBase.path,
-            "-np",
-            // Without this Whisper feeds its previous output back in as a prompt: one "[Música]"
-            // over a silent stretch (waiting for a call to start) then repeated for the rest of
-            // the file, and a 40-minute meeting came back as eight seconds of transcript.
-            "-mc", "0",
-            "-t", String(max(2, ProcessInfo.processInfo.activeProcessorCount - 2))
-        ]
+        process.arguments = Self.cliArguments(
+            modelPath: modelURL.path,
+            inputPath: inputURL.path,
+            language: language.code ?? "auto",
+            outputBase: outputBase.path,
+            threads: String(max(2, ProcessInfo.processInfo.activeProcessorCount - 2)),
+            prompt: TermDictionaryStore().whisperPrompt(terms: terms)
+        )
         process.standardOutput = logHandle
         process.standardError = logHandle
         try process.run()
@@ -251,6 +247,34 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
         let parts = normalized.split(separator: ":").compactMap { Double($0) }
         guard parts.count == 3 else { return 0 }
         return parts[0] * 3_600 + parts[1] * 60 + parts[2]
+    }
+
+    /// whisper-cli flags used for every local transcription. The glossary prompt is optional.
+    static func cliArguments(
+        modelPath: String,
+        inputPath: String,
+        language: String,
+        outputBase: String,
+        threads: String,
+        prompt: String?
+    ) -> [String] {
+        var arguments = [
+            "-m", modelPath,
+            "-f", inputPath,
+            "-l", language,
+            "-oj",
+            "-of", outputBase,
+            "-np",
+            // Without this Whisper feeds its previous output back in as a prompt: one "[Música]"
+            // over a silent stretch (waiting for a call to start) then repeated for the rest of
+            // the file, and a 40-minute meeting came back as eight seconds of transcript.
+            "-mc", "0",
+            "-t", threads
+        ]
+        if let prompt, !prompt.isEmpty {
+            arguments += ["--prompt", prompt, "--carry-initial-prompt"]
+        }
+        return arguments
     }
 }
 
@@ -386,6 +410,7 @@ struct CodexCLIMeetingAnalysisService: MeetingAnalysisService {
         <transcript>
         \(transcript.plainText)
         </transcript>
+        \(ReportPromptKit.sessionContextBlocks(session))
         """
     }
 
@@ -551,6 +576,7 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
         <transcript>
         \(transcript.plainText)
         </transcript>
+        \(ReportPromptKit.sessionContextBlocks(session))
         """
     }
 }
@@ -702,6 +728,7 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
         <transcript>
         \(transcript.plainText)
         </transcript>
+        \(ReportPromptKit.sessionContextBlocks(session))
         """
     }
 

@@ -132,3 +132,140 @@ extension ProjectEditingTests {
         }
     }
 }
+
+extension ProjectEditingTests {
+    @MainActor
+    @Test func deletingAPersonRemovesThemAndClearsReportsAndLinks() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuDeletePerson-\(UUID())")
+        let suite = "QuipuTests.DeletePerson.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let organization = MeetingOrganization(name: "BCP")
+        let manager = OrganizationPerson(name: "Ana")
+        let report = OrganizationPerson(name: "Luis", managerID: manager.id)
+        try OrganizationStore(url: root.appendingPathComponent("organizations.json")).persist([organization])
+        try OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")).persist([
+            organization.id: OrganizationDirectory(id: organization.id, people: [manager, report])
+        ])
+        let sessionID = UUID()
+        try SessionParticipantLinkStore(url: root.appendingPathComponent("links.json")).persist([
+            SessionParticipantPersonLink(sessionID: sessionID, participantName: "Ana", personID: manager.id)
+        ])
+        let model = AppModel(
+            repository: LocalMeetingRepository(rootURL: root.appendingPathComponent("sessions")),
+            projectStore: ProjectStore(url: root.appendingPathComponent("projects.json")),
+            organizationStore: OrganizationStore(url: root.appendingPathComponent("organizations.json")),
+            organizationDirectoryStore: OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")),
+            participantLinkStore: SessionParticipantLinkStore(url: root.appendingPathComponent("links.json")),
+            projectContextStore: ProjectContextStore(url: root.appendingPathComponent("contexts.json")),
+            checksRuntimeOnLaunch: false, preferences: defaults
+        )
+        model.deletePerson(manager.id, in: organization.id)
+        #expect(model.people(in: organization.id).map(\.name) == ["Luis"])
+        #expect(model.people(in: organization.id).first?.managerID == nil)
+        #expect(SessionParticipantLinkStore(url: root.appendingPathComponent("links.json")).load().isEmpty)
+    }
+
+    @MainActor
+    @Test func customFieldsCanBeRenamedAndDeleted() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuCustomFields-\(UUID())")
+        let suite = "QuipuTests.CustomFields.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let organization = MeetingOrganization(name: "BCP")
+        let field = PersonCustomField(name: "Sede")
+        var person = OrganizationPerson(name: "Ana")
+        person.customValues[field.id] = "Lima"
+        try OrganizationStore(url: root.appendingPathComponent("organizations.json")).persist([organization])
+        try OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")).persist([
+            organization.id: OrganizationDirectory(id: organization.id, people: [person], customFields: [field])
+        ])
+        let model = AppModel(
+            repository: LocalMeetingRepository(rootURL: root.appendingPathComponent("sessions")),
+            projectStore: ProjectStore(url: root.appendingPathComponent("projects.json")),
+            organizationStore: OrganizationStore(url: root.appendingPathComponent("organizations.json")),
+            organizationDirectoryStore: OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")),
+            participantLinkStore: SessionParticipantLinkStore(url: root.appendingPathComponent("links.json")),
+            projectContextStore: ProjectContextStore(url: root.appendingPathComponent("contexts.json")),
+            checksRuntimeOnLaunch: false, preferences: defaults
+        )
+        model.renameCustomPersonField(field.id, to: "Oficina", in: organization.id)
+        #expect(model.customPersonFields(in: organization.id).map(\.name) == ["Oficina"])
+        model.deleteCustomPersonField(field.id, in: organization.id)
+        #expect(model.customPersonFields(in: organization.id).isEmpty)
+        #expect(model.people(in: organization.id).first?.customValues[field.id] == nil)
+    }
+
+    @MainActor
+    @Test func deletingAProjectMovesItsMeetingsAndKeepsTheRecordings() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuDeleteProject-\(UUID())")
+        let suite = "QuipuTests.DeleteProject.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let organization = MeetingOrganization(name: "BCP")
+        let project = MeetingProject(name: "Piloto", organizationID: organization.id)
+        var person = OrganizationPerson(name: "Ana", projectIDs: [project.id])
+        try OrganizationStore(url: root.appendingPathComponent("organizations.json")).persist([organization])
+        try ProjectStore(url: root.appendingPathComponent("projects.json")).persist([project])
+        try OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")).persist([
+            organization.id: OrganizationDirectory(id: organization.id, people: [person])
+        ])
+        let repository = LocalMeetingRepository(rootURL: root.appendingPathComponent("sessions"))
+        let session = MeetingSession(projectID: project.id, title: "Kickoff")
+        _ = try await repository.create(session)
+        let model = AppModel(
+            repository: repository,
+            projectStore: ProjectStore(url: root.appendingPathComponent("projects.json")),
+            organizationStore: OrganizationStore(url: root.appendingPathComponent("organizations.json")),
+            organizationDirectoryStore: OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")),
+            participantLinkStore: SessionParticipantLinkStore(url: root.appendingPathComponent("links.json")),
+            projectContextStore: ProjectContextStore(url: root.appendingPathComponent("contexts.json")),
+            checksRuntimeOnLaunch: false, preferences: defaults
+        )
+        await model.reload()
+        await model.deleteProject(project)
+        #expect(!model.projects.contains { $0.id == project.id })
+        #expect(model.sessions.first { $0.id == session.id }?.projectID == MeetingProject.defaultID)
+        #expect(model.people(in: organization.id).first?.projectIDs?.contains(project.id) != true)
+    }
+
+    @MainActor
+    @Test func deletingAnUnsharedOrganizationKeepsProjectsAndMeetings() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("QuipuDeleteOrganization-\(UUID())")
+        let suite = "QuipuTests.DeleteOrganization.\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        let organization = MeetingOrganization(name: "BCP")
+        let project = MeetingProject(name: "Piloto", organizationID: organization.id)
+        try OrganizationStore(url: root.appendingPathComponent("organizations.json")).persist([organization])
+        try ProjectStore(url: root.appendingPathComponent("projects.json")).persist([project])
+        try OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")).persist([
+            organization.id: OrganizationDirectory(id: organization.id, people: [OrganizationPerson(name: "Ana")])
+        ])
+        let model = AppModel(
+            repository: LocalMeetingRepository(rootURL: root.appendingPathComponent("sessions")),
+            projectStore: ProjectStore(url: root.appendingPathComponent("projects.json")),
+            organizationStore: OrganizationStore(url: root.appendingPathComponent("organizations.json")),
+            organizationDirectoryStore: OrganizationDirectoryStore(url: root.appendingPathComponent("directories.json")),
+            participantLinkStore: SessionParticipantLinkStore(url: root.appendingPathComponent("links.json")),
+            projectContextStore: ProjectContextStore(url: root.appendingPathComponent("contexts.json")),
+            checksRuntimeOnLaunch: false, preferences: defaults
+        )
+        model.deleteOrganization(organization.id)
+        #expect(model.organizations.isEmpty)
+        #expect(model.projects.first { $0.id == project.id }?.organizationID == nil)
+        #expect(model.organizationDirectories[organization.id] == nil)
+    }
+}

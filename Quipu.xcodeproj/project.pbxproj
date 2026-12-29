@@ -35,7 +35,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				README.md,
 			);
 			target = 4AB100033066F00000E5DE51 /* QuipuMobile */;
 		};
@@ -43,31 +42,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				README.md,
-				Services/CLOUD_SHARING.md,
-				Services/README.md,
-				ViewModels/README.md,
-				Views/README.md,
 			);
 			target = 4AA4724D3066E8A100E5DE51 /* Quipu */;
-		};
-		4AC100023066F00000E5DE51 /* Exceptions for "Shared" folder in "Quipu" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Models/README.md,
-				README.md,
-				Services/README.md,
-			);
-			target = 4AA4724D3066E8A100E5DE51 /* Quipu */;
-		};
-		4AC100033066F00000E5DE51 /* Exceptions for "Shared" folder in "QuipuMobile" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Models/README.md,
-				README.md,
-				Services/README.md,
-			);
-			target = 4AB100033066F00000E5DE51 /* QuipuMobile */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -92,10 +68,6 @@
 		};
 		4AB100003066F00000E5DE51 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				4AC100023066F00000E5DE51 /* Exceptions for "Shared" folder in "Quipu" target */,
-				4AC100033066F00000E5DE51 /* Exceptions for "Shared" folder in "QuipuMobile" target */,
-			);
 			path = Shared;
 			sourceTree = "<group>";
 		};

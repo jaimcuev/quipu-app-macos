@@ -9,9 +9,10 @@ struct ReportTemplateStore {
     func load() -> [ReportTemplate] {
         guard let data = defaults.data(forKey: Self.key),
               let stored = try? JSONDecoder().decode([ReportTemplate].self, from: data) else {
-            return [.general, .generalSpanish]
+            return ReportTemplate.builtIns
         }
-        return [.general, .generalSpanish] + stored.filter { !$0.isBuiltIn && $0.id != ReportTemplate.general.id }
+        let builtInIDs = Set(ReportTemplate.builtIns.map(\.id))
+        return ReportTemplate.builtIns + stored.filter { !$0.isBuiltIn && !builtInIDs.contains($0.id) }
     }
 
     func persist(_ templates: [ReportTemplate]) {
