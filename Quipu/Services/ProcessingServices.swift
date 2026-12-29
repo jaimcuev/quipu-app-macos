@@ -12,7 +12,7 @@ struct MockTranscriptionService: TranscriptionService {
                     startTime: 0,
                     endTime: end,
                     speaker: TranscriptSpeaker.microphone,
-                    text: "Transcripción simulada. Configura whisper.cpp para obtener el contenido real de esta reunión."
+                    text: String(localized: "Simulated transcription. Configure whisper.cpp to get this meeting's real content.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 )
             ],
             engine: "Mock local"
@@ -25,7 +25,7 @@ struct PassthroughDiarizationService: SpeakerDiarizationService {
         DiarizationResult(
             transcript: transcript,
             status: .unavailable,
-            detail: "No se configuró un motor de identificación de hablantes.",
+            detail: String(localized: "No speaker identification engine is configured.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale),
             detectedSpeakerCount: nil
         )
     }
@@ -192,7 +192,7 @@ struct LocalWhisperTranscriptionService: TranscriptionService {
 
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
-            let message = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
+            let message = (try? String(contentsOf: logURL, encoding: .utf8)) ?? String(localized: "exit status \(process.terminationStatus)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             throw LocalWhisperError.processFailed(LocalProcessSecurity.redactSecrets(in: String(message.suffix(2_000))))
         }
         guard let data = try? Data(contentsOf: jsonURL),
@@ -372,7 +372,7 @@ struct CodexCLIMeetingAnalysisService: MeetingAnalysisService {
 
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
-            let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
+            let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? String(localized: "exit status \(process.terminationStatus)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             throw CodexError.unavailable(LocalProcessSecurity.redactSecrets(in: String(log.suffix(2_000))))
         }
         guard let data = try? Data(contentsOf: outputURL),
@@ -526,7 +526,7 @@ struct BobShellMeetingAnalysisService: MeetingAnalysisService {
 
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
-            let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
+            let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? String(localized: "exit status \(process.terminationStatus)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             throw BobError.unavailable(LocalProcessSecurity.redactSecrets(in: String(log.suffix(2_000))))
         }
         try? outputHandle.synchronize()
@@ -676,7 +676,7 @@ struct ClaudeCLIMeetingAnalysisService: MeetingAnalysisService {
 
         guard process.terminationStatus == 0 else {
             try? logHandle.synchronize()
-            let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? "código \(process.terminationStatus)"
+            let log = (try? String(contentsOf: logURL, encoding: .utf8)) ?? String(localized: "exit status \(process.terminationStatus)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             throw ClaudeError.unavailable(LocalProcessSecurity.redactSecrets(in: String(log.suffix(2_000))))
         }
         try? outputHandle.synchronize()

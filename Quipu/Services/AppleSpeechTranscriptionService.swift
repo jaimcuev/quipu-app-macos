@@ -330,7 +330,7 @@ final class AppleSpeechLiveSession: LiveTranscriptionSession, @unchecked Sendabl
             let options = SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .lingering)
             let analyzer = SpeechAnalyzer(modules: [transcriber], options: options)
             guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
-                throw AppleSpeechError.modelUnavailable("formato de audio")
+                throw AppleSpeechError.modelUnavailable(String(localized: "audio format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
             let converter = AppleSpeechBufferConverter(outputFormat: format)
             let (sequence, builder) = AsyncStream.makeStream(of: AnalyzerInput.self)

@@ -157,7 +157,7 @@ final class MicrophoneCaptureService: AudioCaptureService, @unchecked Sendable {
         guard isRecording, !engine.isRunning else { return }
         do {
             guard engine.inputNode.outputFormat(forBus: 0).sampleRate == recordingSampleRate else {
-                throw CaptureError.writerFailed("cambió la entrada de audio; detén la grabación e inicia otra")
+                throw CaptureError.writerFailed(String(localized: "the audio input changed; stop recording and start another session", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
             try AVAudioSession.sharedInstance().setActive(true)
             try engine.start()

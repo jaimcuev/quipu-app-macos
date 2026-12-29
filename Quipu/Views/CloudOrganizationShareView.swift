@@ -27,20 +27,20 @@ struct CloudConflictView: View {
     private func formatted(_ snapshot: SharedOrganizationSnapshot) -> String {
         let people = Dictionary(snapshot.directory.people.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let fields = Dictionary(snapshot.directory.customFields.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        var sections = ["Organización: \(snapshot.organization.name)"]
+        var sections = [String(localized: "Organization: \(snapshot.organization.name)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)]
         let fieldNames = snapshot.directory.customFields.map(\.name).sorted().joined(separator: ", ")
-        sections.append("Campos personalizados: \(fieldNames.isEmpty ? "Ninguno" : fieldNames)")
+        sections.append(String(localized: "Custom fields: \(fieldNames.isEmpty ? String(localized: "None", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : fieldNames)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         for person in snapshot.directory.people.sorted(by: { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) {
             var lines = [person.name]
-            if !person.role.isEmpty { lines.append("Cargo: \(person.role)") }
-            if !person.department.isEmpty { lines.append("Área: \(person.department)") }
-            if let email = person.email, !email.isEmpty { lines.append("Correo: \(email)") }
+            if !person.role.isEmpty { lines.append(String(localized: "Role: \(person.role)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
+            if !person.department.isEmpty { lines.append(String(localized: "Area: \(person.department)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
+            if let email = person.email, !email.isEmpty { lines.append(String(localized: "Email: \(email)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
             if !person.linkedinURL.isEmpty { lines.append("LinkedIn: \(person.linkedinURL)") }
-            if let managerID = person.managerID { lines.append("Reporta a: \(people[managerID] ?? "Persona no disponible")") }
+            if let managerID = person.managerID { lines.append(String(localized: "Reports to: \(people[managerID] ?? String(localized: "Person unavailable", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
             for (id, value) in person.customValues.sorted(by: { $0.key.uuidString < $1.key.uuidString }) where !value.isEmpty {
-                lines.append("\(fields[id] ?? "Campo no disponible"): \(value)")
+                lines.append("\(fields[id] ?? String(localized: "Field unavailable", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)): \(value)")
             }
-            if !person.notes.isEmpty { lines.append("Notas: \(person.notes)") }
+            if !person.notes.isEmpty { lines.append(String(localized: "Notes: \(person.notes)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
             sections.append(lines.joined(separator: "\n"))
         }
         return sections.joined(separator: "\n\n")
@@ -48,23 +48,23 @@ struct CloudConflictView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Revisar cambios simultáneos").font(.title2.bold())
+            Text(localized("Revisar cambios simultáneos")).font(.title2.bold())
             Text(localized(conflict.base == nil
                  ? "Elige una versión completa. La otra versión será reemplazada; revisa ambos lados antes de continuar."
                  : "Los cambios independientes se combinarán. Elige qué versión tendrá prioridad solo en los datos que entraron en conflicto."))
                 .foregroundStyle(.secondary)
-            Label("Hay cambios en los mismos datos. Compara ambas versiones antes de elegir.", systemImage: "exclamationmark.triangle")
+            Label(localized("Hay cambios en los mismos datos. Compara ambas versiones antes de elegir."), systemImage: "exclamationmark.triangle")
                 .font(.callout).foregroundStyle(.orange)
             if conflict.base != nil {
                 Text("\(localized("En conflicto")): \(conflict.paths.map(conflictDescription).joined(separator: ", "))")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(3)
             }
             HStack(alignment: .top) {
-                column("Esta Mac", text: formatted(conflict.local))
-                column("Compartida en iCloud", text: formatted(conflict.remote))
+                column(localized("This Mac"), text: formatted(conflict.local))
+                column(localized("Shared on iCloud"), text: formatted(conflict.remote))
             }
             HStack {
-                Button("Ahora no") { dismiss() }
+                Button(localized("Ahora no")) { dismiss() }
                 Spacer()
                 Button(localized(conflict.base == nil ? "Conservar la compartida" : "Priorizar la compartida")) { choice = false }
                 Button(localized(conflict.base == nil ? "Conservar la de esta Mac" : "Priorizar esta Mac")) { choice = true }.buttonStyle(.borderedProminent)
@@ -78,7 +78,7 @@ struct CloudConflictView: View {
                 resolve(choice)
                 dismiss()
             }
-            Button("Cancelar", role: .cancel) { choice = nil }
+            Button(localized("Cancelar"), role: .cancel) { choice = nil }
         } message: {
             Text(localized(conflict.base == nil
                  ? "Esta acción reemplazará todos los datos compartidos de la otra versión."
@@ -124,7 +124,7 @@ struct CloudOrganizationShareView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Compartir organización").font(.title2.bold())
+            Text(String(localized: "Compartir organización", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)).font(.title2.bold())
             Text(String(localized: "Las personas invitadas podrán ver los perfiles y relaciones de esta organización. Los proyectos y las reuniones permanecen en cada Mac.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                 .foregroundStyle(.secondary)
             Text(String(localized: "Todos los participantes deben actualizar Quipu para sincronizar esta organización.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
@@ -135,7 +135,7 @@ struct CloudOrganizationShareView: View {
             }
             HStack {
                 Spacer()
-                Button("Cerrar") { dismiss() }
+                Button(String(localized: "Cerrar", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) { dismiss() }
                 CloudSharingButton(presentation: presentation).frame(width: 165, height: 28)
             }
         }.padding(24).frame(width: 480)
@@ -146,11 +146,14 @@ private struct CloudSharingButton: NSViewRepresentable {
     let presentation: CloudSharePresentation
     func makeCoordinator() -> Coordinator { Coordinator(presentation: presentation) }
     func makeNSView(context: Context) -> NSButton {
-        let button = NSButton(title: "Invitar o administrar…", target: context.coordinator, action: #selector(Coordinator.share(_:)))
+        let button = NSButton(title: String(localized: "Invite or manage…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale), target: context.coordinator, action: #selector(Coordinator.share(_:)))
         button.bezelStyle = .rounded
         return button
     }
-    func updateNSView(_ view: NSButton, context: Context) { context.coordinator.presentation = presentation }
+    func updateNSView(_ view: NSButton, context: Context) {
+        context.coordinator.presentation = presentation
+        view.title = String(localized: "Invite or manage…", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+    }
 
     final class Coordinator: NSObject, NSCloudSharingServiceDelegate {
         var presentation: CloudSharePresentation

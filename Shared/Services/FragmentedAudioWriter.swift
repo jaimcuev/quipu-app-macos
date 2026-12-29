@@ -22,7 +22,7 @@ final class FragmentedAudioWriter: @unchecked Sendable {
 
     init(url: URL, sourceFormat: AVAudioFormat) throws {
         guard let monoFormat = AVAudioFormat(standardFormatWithSampleRate: sourceFormat.sampleRate, channels: 1) else {
-            throw CaptureError.writerFailed("formato de micrófono no compatible")
+            throw CaptureError.writerFailed(String(localized: "incompatible microphone format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         var description: CMAudioFormatDescription?
         guard CMAudioFormatDescriptionCreate(
@@ -35,21 +35,21 @@ final class FragmentedAudioWriter: @unchecked Sendable {
             extensions: nil,
             formatDescriptionOut: &description
         ) == noErr, let description else {
-            throw CaptureError.writerFailed("no se pudo describir el formato de audio")
+            throw CaptureError.writerFailed(String(localized: "could not describe the audio format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
 
         try? FileManager.default.removeItem(at: url)
         let writer = try AVAssetWriter(outputURL: url, fileType: .m4a)
         writer.movieFragmentInterval = Self.fragmentInterval
         guard let settings = Self.outputSettings(sampleRate: monoFormat.sampleRate, writer: writer) else {
-            throw CaptureError.writerFailed("el codificador AAC no acepta \(Int(monoFormat.sampleRate)) Hz")
+            throw CaptureError.writerFailed(String(localized: "the AAC encoder does not accept \(Int(monoFormat.sampleRate)) Hz", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
         input.expectsMediaDataInRealTime = true
-        guard writer.canAdd(input) else { throw CaptureError.writerFailed("formato no compatible") }
+        guard writer.canAdd(input) else { throw CaptureError.writerFailed(String(localized: "incompatible format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)) }
         writer.add(input)
         guard writer.startWriting() else {
-            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "error desconocido")
+            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
 
         self.writer = writer
@@ -63,7 +63,7 @@ final class FragmentedAudioWriter: @unchecked Sendable {
     func append(_ buffer: AVAudioPCMBuffer) throws {
         guard !finished, buffer.frameLength > 0 else { return }
         if writer.status == .failed {
-            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "error desconocido")
+            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         if !started {
             writer.startSession(atSourceTime: .zero)
@@ -104,10 +104,10 @@ final class FragmentedAudioWriter: @unchecked Sendable {
             flags: 0,
             bufferList: mono.audioBufferList
         ) == noErr else {
-            throw CaptureError.writerFailed("no se pudo preparar el audio del micrófono")
+            throw CaptureError.writerFailed(String(localized: "could not prepare microphone audio", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         guard input.append(sampleBuffer) else {
-            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? "error desconocido")
+            throw CaptureError.writerFailed(writer.error?.localizedDescription ?? String(localized: "unknown error", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
     }
 
@@ -130,13 +130,13 @@ final class FragmentedAudioWriter: @unchecked Sendable {
             return buffer
         }
         guard let source = buffer.floatChannelData else {
-            throw CaptureError.writerFailed("formato de micrófono no compatible")
+            throw CaptureError.writerFailed(String(localized: "incompatible microphone format", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         if monoBuffer == nil || monoBuffer!.frameCapacity < buffer.frameLength {
             monoBuffer = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: buffer.frameLength)
         }
         guard let monoBuffer, let destination = monoBuffer.floatChannelData else {
-            throw CaptureError.writerFailed("no se pudo reservar memoria de audio")
+            throw CaptureError.writerFailed(String(localized: "could not allocate audio memory", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         }
         let stride = buffer.stride
         for frame in 0..<Int(buffer.frameLength) {

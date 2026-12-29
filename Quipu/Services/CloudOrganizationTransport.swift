@@ -15,11 +15,11 @@ struct CloudOrganizationTransport {
 
         var errorDescription: String? {
             switch self {
-            case .unavailable: "iCloud no está disponible en esta Mac."
-            case .invalidRecord: "El registro compartido no contiene un organigrama válido."
-            case .invalidSnapshot: "El organigrama compartido pertenece a otra organización."
-            case .missingResult: "iCloud no devolvió el resultado de la operación."
-            case .shareUnavailable: "La invitación ya no está disponible. Pide al propietario que vuelva a compartir la organización."
+            case .unavailable: String(localized: "iCloud is not available on this Mac.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .invalidRecord: String(localized: "The shared record does not contain a valid organization chart.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .invalidSnapshot: String(localized: "The shared organization chart belongs to another organization.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .missingResult: String(localized: "iCloud did not return the operation result.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            case .shareUnavailable: String(localized: "The invitation is no longer available. Ask the owner to share the organization again.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .invitationNotFound: String(localized: "No se encontró la invitación en iCloud. Comprueba que ambas Mac usen la misma versión distribuida de Quipu y pide una invitación nueva. También puede que la invitación haya sido revocada.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             case .invitationRemoved: String(localized: "Ya no tienes acceso a esta organización. Pide al propietario una invitación nueva.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             }

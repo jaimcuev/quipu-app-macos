@@ -687,13 +687,13 @@ final class AppModel: ObservableObject {
         } catch {
             cloudAvailable = false
             cloudRecoveryFailed = true
-            alertMessage = "No se pudo recuperar la sincronización de iCloud: \(error.localizedDescription). Reinicia Quipu antes de modificar organizaciones."
+            alertMessage = String(localized: "Could not recover iCloud sync: \(error.localizedDescription). Restart Quipu before changing organizations.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 
     private func canModifyCloudData() -> Bool {
         guard !cloudRecoveryFailed else {
-            alertMessage = "No se pudo recuperar una actualización de iCloud. Reinicia Quipu antes de modificar proyectos u organizaciones."
+            alertMessage = String(localized: "Could not recover an iCloud update. Restart Quipu before changing projects or organizations.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return false
         }
         return true
@@ -718,7 +718,7 @@ final class AppModel: ObservableObject {
 
     func shareOrganization(_ organizationID: UUID) async {
         guard cloudAvailable else {
-            alertMessage = "No se puede compartir sin una app firmada con iCloud configurado."
+            alertMessage = String(localized: "Sharing requires a signed app with iCloud configured.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
             return
         }
         guard !cloudBusy.contains(organizationID) else { return }
@@ -761,7 +761,7 @@ final class AppModel: ObservableObject {
             } else {
                 try await createCloudOrganizationShare(organizationID)
             }
-        } catch { alertMessage = "No se pudo compartir la organización: \(error.localizedDescription)" }
+        } catch { alertMessage = String(localized: "Could not share the organization: \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
     }
 
     private func createCloudOrganizationShare(_ organizationID: UUID) async throws {
@@ -922,7 +922,7 @@ final class AppModel: ObservableObject {
                 sent = snapshot
             case .conflict(let conflicts):
                 let firstEncounter = cloudSyncIssues[id] == nil
-                cloudSyncIssues[id] = "Hay cambios simultáneos que necesitan revisión."
+                cloudSyncIssues[id] = String(localized: "Concurrent changes need review.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 if (showConflict || firstEncounter) && cloudConflict == nil {
                     cloudConflict = CloudConflictPresentation(organizationID: id, local: local, remote: remote.snapshot, paths: conflicts.map(\.path), base: state.acknowledgedSnapshot.withoutPrivateProjects())
                 }
@@ -935,7 +935,7 @@ final class AppModel: ObservableObject {
             }
             let merge = SharedOrganizationMerge.merge(base: local, local: latest, remote: sent)
             guard let applied = merge.snapshot else {
-                alertMessage = "Hay cambios simultáneos en esta organización. Los cambios locales se conservaron; sincronización detenida."
+                alertMessage = String(localized: "Concurrent changes were found in this organization. Local changes were kept and sync stopped.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 return
             }
             let previous = state.acknowledgedSnapshot
@@ -943,7 +943,7 @@ final class AppModel: ObservableObject {
             try commitCloudSnapshot(applied, base: previous, state: state)
             cloudSyncIssues[id] = nil
         } catch {
-            cloudSyncIssues[id] = "No se pudo sincronizar: \(error.localizedDescription). Los cambios locales se conservan."
+            cloudSyncIssues[id] = String(localized: "Could not sync: \(error.localizedDescription). Local changes are kept.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
     }
 
@@ -956,13 +956,13 @@ final class AppModel: ObservableObject {
             let recordID = CKRecord.ID(recordName: state.recordName, zoneID: CKRecordZone.ID(zoneName: state.zoneName, ownerName: state.ownerName))
             let fetched = try await cloudTransport.fetch(id: recordID, shared: state.isSharedDatabase)
             guard fetched.snapshot == conflict.remote, cloudSnapshot(id) == conflict.local else {
-                cloudSyncIssues[id] = "Los datos cambiaron durante la revisión. Vuelve a sincronizar."
+                cloudSyncIssues[id] = String(localized: "The data changed during review. Sync again.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 return
             }
             let chosen: SharedOrganizationSnapshot
             if let base = conflict.base {
                 guard state.acknowledgedSnapshot.withoutPrivateProjects() == base else {
-                    cloudSyncIssues[id] = "Los datos cambiaron durante la revisión. Vuelve a sincronizar."
+                    cloudSyncIssues[id] = String(localized: "The data changed during review. Sync again.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                     return
                 }
                 let result = SharedOrganizationMerge.merge(base: base, local: conflict.local, remote: conflict.remote, preferLocalOnConflict: useLocal)
@@ -981,7 +981,7 @@ final class AppModel: ObservableObject {
                 cloudLegacyOrganizations.remove(id)
             }
             guard cloudSnapshot(id) == conflict.local else {
-                cloudSyncIssues[id] = "Hubo cambios locales durante la revisión. Vuelve a sincronizar."
+                cloudSyncIssues[id] = String(localized: "Local changes happened during review. Sync again.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
                 return
             }
             let previous = state.acknowledgedSnapshot
@@ -989,7 +989,7 @@ final class AppModel: ObservableObject {
             state.environmentVerified = true
             try commitCloudSnapshot(chosen, base: previous, state: state)
             cloudSyncIssues[id] = nil
-        } catch { cloudSyncIssues[id] = "No se pudo resolver el conflicto: \(error.localizedDescription)" }
+        } catch { cloudSyncIssues[id] = String(localized: "Could not resolve the conflict: \(error.localizedDescription)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
     }
 
     func launch() async {

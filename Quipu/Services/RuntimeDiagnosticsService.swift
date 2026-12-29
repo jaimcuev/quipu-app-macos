@@ -263,7 +263,7 @@ struct RuntimeDiagnosticsService: Sendable {
             try? LocalProcessSecurity.createPrivateFile(at: errorURL)
             guard let outputHandle = try? FileHandle(forWritingTo: outputURL),
                   let errorHandle = try? FileHandle(forWritingTo: errorURL) else {
-                return .unavailable("No se pudo preparar la captura de salida del CLI.")
+                return .unavailable(String(localized: "Could not prepare CLI output capture.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             }
             defer {
                 try? outputHandle.close()
@@ -299,7 +299,7 @@ struct RuntimeDiagnosticsService: Sendable {
             if process.terminationStatus == 0 || normalized.contains("not logged") || normalized.contains("logged out") {
                 return .loggedOut
             }
-            return .unavailable(detail.isEmpty ? "El CLI terminó con código \(process.terminationStatus)." : detail)
+            return .unavailable(detail.isEmpty ? String(localized: "The CLI exited with status \(process.terminationStatus).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) : detail)
         }.value
     }
 }

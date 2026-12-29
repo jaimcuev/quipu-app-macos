@@ -80,13 +80,13 @@ struct ScribeRealtimeMessage: Decodable, Sendable {
         let detail = error ?? message ?? messageType
         switch messageType {
         case "auth_error":
-            return .fatal("ElevenLabs rechazó la API key (\(detail)).")
+            return .fatal(String(localized: "ElevenLabs rejected the API key (\(detail)).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         case "quota_exceeded":
-            return .fatal("Se agotó la cuota de ElevenLabs (\(detail)).")
+            return .fatal(String(localized: "ElevenLabs quota is exhausted (\(detail)).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         case "unaccepted_terms":
-            return .fatal("Debes aceptar los términos de ElevenLabs en su sitio web (\(detail)).")
+            return .fatal(String(localized: "Accept the ElevenLabs terms on their website (\(detail)).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         case "invalid_request", "input_error", "chunk_size_exceeded":
-            return .fatal("ElevenLabs no aceptó la solicitud (\(detail)).")
+            return .fatal(String(localized: "ElevenLabs did not accept the request (\(detail)).", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
         case "error", "rate_limited", "queue_overflow", "resource_exhausted",
              "session_time_limit_exceeded", "transcriber_error":
             return .retry(detail)
@@ -296,7 +296,7 @@ final class ElevenLabsRealtimeSession: LiveTranscriptionSession, @unchecked Send
             if !completed {
                 lock.withLock {
                     hadGap = true
-                    if failure == nil { failure = "ElevenLabs no terminó de entregar la transcripción a tiempo." }
+                    if failure == nil { failure = String(localized: "ElevenLabs did not finish delivering the transcript in time.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale) }
                 }
             }
         }
@@ -344,7 +344,7 @@ final class ElevenLabsRealtimeSession: LiveTranscriptionSession, @unchecked Send
                 Self.logger.error("Conexión en vivo interrumpida: \(message, privacy: .public)")
                 let isFinishing = lock.withLock { finishing }
                 if failures > Self.maxConsecutiveFailures || (isFinishing && failures > 2) {
-                    fail("No se pudo mantener la conexión con ElevenLabs: \(message)")
+                    fail(String(localized: "Could not keep the ElevenLabs connection: \(message)", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
                     return
                 }
                 try? await Task.sleep(for: .seconds(min(16, 1 << (failures - 1))))
@@ -380,7 +380,7 @@ final class ElevenLabsRealtimeSession: LiveTranscriptionSession, @unchecked Send
         return await withTaskGroup(of: ConnectionResult.self) { group in
             group.addTask { await self.receiveLoop(socket) }
             group.addTask { await self.sendLoop(socket) }
-            let result = await group.next() ?? .retry("conexión cerrada")
+            let result = await group.next() ?? .retry(String(localized: "connection closed", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale))
             // `receive()` only returns once the socket is closed.
             socket.cancel(with: .normalClosure, reason: nil)
             group.cancelAll()

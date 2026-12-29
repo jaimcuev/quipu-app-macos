@@ -30,7 +30,7 @@ struct CustomCLIConfiguration: Codable, Equatable, Sendable {
             return String(localized: "No se encontró un archivo ejecutable en esa ruta.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
         guard LocalProcessSecurity.isTrustedExecutable(URL(fileURLWithPath: path)) else {
-            return String(localized: "El ejecutable debe pertenecer a tu usuario o a root y no puede ser escribible por grupo u otros.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
+            return String(localized: "The executable must belong to your user or root and must not be writable by group or others.", bundle: AppLanguage.bundle, locale: AppLanguage.current.locale)
         }
         return nil
     }
