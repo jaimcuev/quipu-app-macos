@@ -41,4 +41,4 @@ The DMG is written to `build/release/`, which Git ignores.
 
 ## Cost and availability
 
-The repository is private, so GitHub bills macOS runner minutes at a higher rate than Linux. A release takes roughly 10–15 minutes. The `xcode-27` image is a preview; if it is unavailable the release fails without publishing anything, and the tag can be re-run from the Actions tab.
+A release takes roughly 10–15 minutes. The `xcode-27` image is a preview; if it is unavailable the release fails without publishing anything, and the tag can be re-run from the Actions tab.
